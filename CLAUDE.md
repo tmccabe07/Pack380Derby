@@ -10,7 +10,6 @@ This file is the single source of project conventions for humans and AI agents.
 |------|------|
 | `server/` | NestJS REST API (port 3000). Prisma schema and migrations in `server/prisma/`. API docs at `/api/docs`. |
 | `app/` | Next.js web app (port 3001). Vitest unit tests, Playwright e2e in `app/tests/`. |
-| `mcpserver/` | Sample MCP server (`add`, `find_racer` tools), not wired to the API. Future is tracked in #84. |
 | `tests/`, `playwright.config.ts` | Root-level Playwright UI tests. |
 | `data/`, `test-data/` | Small synthetic seed and import files. The only event data allowed in git. |
 | `iac/` | Terraform. Don't touch unless the issue asks. |

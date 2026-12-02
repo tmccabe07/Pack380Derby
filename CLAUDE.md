@@ -13,6 +13,7 @@ This file is the single source of project conventions for humans and AI agents.
 | `tests/`, `playwright.config.ts` | Root-level Playwright UI tests. |
 | `data/`, `test-data/` | Small synthetic seed and import files. The only event data allowed in git. |
 | `iac/` | Terraform. Don't touch unless the issue asks. |
+| `docs/decisions/` | Decision records. Check before reversing a past decision; add a record for significant new ones. |
 
 Architecture: the API provides REST endpoints for objects; client utilities in `app/src/lib/api/` give typed access to the API; components wrap views of objects; `app/src/app/` pages only do routing and composition.
 

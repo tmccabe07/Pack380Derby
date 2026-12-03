@@ -9,3 +9,4 @@ Short records of significant project decisions and why they were made.
 | # | Decision | Status |
 |---|----------|--------|
 | [0001](0001-remove-mcp-server.md) | Remove the sample MCP server | Accepted |
+| [0002](0002-persist-competition-config.md) | Persist competition configuration and update lanes in one request | Accepted |

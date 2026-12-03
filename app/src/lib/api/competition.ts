@@ -1,5 +1,36 @@
 import { fetchPinewoodAPI } from "./api";
 
+export const LANE_LIST_FORMAT_MESSAGE = "Enter lane numbers separated by commas, for example 1,2,3,4.";
+
+/**
+ * Parses the usable-lanes text box ("1, 2, 4"). Returns null if any entry
+ * isn't a whole number of 1 or more, so typos aren't silently dropped.
+ * Empty entries (e.g. a trailing comma) are ignored.
+ */
+export function parseLaneList(text: string): number[] | null {
+  const parts = text.split(",").map((part) => part.trim()).filter((part) => part !== "");
+  if (!parts.every((part) => /^\d+$/.test(part) && Number(part) >= 1)) return null;
+  return parts.map(Number);
+}
+
+/**
+ * Builds an Error from a failed response, using the server's message when it
+ * sends one. The server writes these for volunteers (e.g. "Lane 6 isn't on a
+ * 5-lane track..."); request validation errors arrive as an array.
+ */
+async function errorFromResponse(res: Response, fallback: string): Promise<Error> {
+  try {
+    const body = await res.json();
+    const message = Array.isArray(body?.message)
+      ? [...new Set(body.message)].join(" ")
+      : body?.message;
+    if (typeof message === "string" && message.trim()) return new Error(message);
+  } catch {
+    // Not JSON: fall through to the generic message.
+  }
+  return new Error(fallback);
+}
+
 // Unified configuration updater
 export async function updateConfiguration({ numLanes, usableLanes }: { numLanes: number; usableLanes: number[] }) {
   // Send lane count and usable lanes in one request: usable lanes are
@@ -10,7 +41,7 @@ export async function updateConfiguration({ numLanes, usableLanes }: { numLanes:
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ numLanes, usableLanes }),
   });
-  if (!res.ok) throw new Error("Failed to update configuration");
+  if (!res.ok) throw await errorFromResponse(res, "Failed to update configuration");
   // Return updated config
   return getConfiguration();
 }
@@ -147,7 +178,7 @@ export async function updateSemifinalMultiplier(multiplier: number) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ multiplier }),
   });
-  if (!res.ok) throw new Error("Failed to update semifinal multiplier");
+  if (!res.ok) throw await errorFromResponse(res, "Failed to update semifinal multiplier");
   return res.json();
 }
 export async function setFinalMultiplier(multiplier: number) {
@@ -165,6 +196,6 @@ export async function updateFinalMultiplier(multiplier: number) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ multiplier }),
   });
-  if (!res.ok) throw new Error("Failed to update final multiplier");
+  if (!res.ok) throw await errorFromResponse(res, "Failed to update final multiplier");
   return res.json();
 }

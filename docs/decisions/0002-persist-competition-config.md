@@ -16,6 +16,7 @@ The settings could also be changed through 15 overlapping routes (`laneconfig`, 
 - Make `GET` and `PUT /competition/config` the one way to read and change settings. `PUT` takes a partial update, and the server checks the lane count, usable lanes, and multipliers together.
 - Usable lanes must be between 1 and the lane count. If the lane count is lowered without a new list of usable lanes, lanes above the new count are dropped. This keeps the earlier behavior.
 - A multiplier is the number of full heats that advance: `numLanes × multiplier` cars move on to the next round. For example, with 6 lanes and multipliers of 2 and 1, a field of 24 cars sends 12 to the semifinal and 6 to the final. A field of 12 sends 6 to each, because only one heat's worth advances when the field fits in that many heats. The count uses the total lane count, not the usable lanes, so losing a lane doesn't change how many cars advance. Multipliers are stored as integers and must be 1 or more.
+- Validation messages are written for volunteers: they say what's wrong and how to fix it, for example "Lane 6 isn't on a 5-lane track. Usable lanes must be between 1 and 5. Remove lane 6 or increase the number of lanes." The server's request-validation messages use the same wording, kept together in `server/src/competition/competition.messages.ts`. The app shows the server's message next to the form that failed, keeps what was typed, and doesn't replace the page.
 - The competition page saves the lane count and usable lanes in one `PUT /competition/config` request, so the two can't be checked out of order.
 - The old routes remain as deprecated aliases until the rest of the app is switched over. They now persist too.
 
@@ -24,5 +25,6 @@ The settings could also be changed through 15 overlapping routes (`laneconfig`, 
 - Settings survive a server restart. An integration test (`server/test/competition-config.e2e-spec.ts`) covers this. It runs against a local database because CI has no database.
 - Usable lanes outside the lane count are rejected with a 400. Before, a list like `5,6` on a 4-lane track was accepted if it wasn't too long.
 - Fractional multipliers are rejected with a 400. Before, the API accepted values like 1.5, which could produce a partial car count (for example 7.5 with 5 lanes) and crash when building the next round. The competition page's inputs already only allow whole numbers.
+- New validation on these settings should follow the same pattern: write the message for a volunteer and let the app display it. #127 applies it to Voting Categories.
 - Calling `total-lanes` and `usable-lanes` separately can still hit the ordering problem. New code should use `/competition/config`. The old routes should be removed once nothing calls them.
 - Database changes need a migration (`server/prisma/migrations/*_competition_config`).

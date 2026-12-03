@@ -79,6 +79,47 @@ describe('resolveSettings', () => {
   });
 });
 
+describe('validation messages', () => {
+  const current: CompetitionSettings = { ...DEFAULT_SETTINGS };
+
+  // Messages are shown to volunteers as-is, so check the exact wording.
+  it.each([
+    [
+      'one lane above the lane count',
+      { numLanes: 5, usableLanes: [1, 3, 4, 5, 6] },
+      "Lane 6 isn't on a 5-lane track. Usable lanes must be between 1 and 5. Remove lane 6 or increase the number of lanes.",
+    ],
+    [
+      'several lanes above the lane count',
+      { numLanes: 4, usableLanes: [6, 1, 5] },
+      "Lanes 5 and 6 aren't on a 4-lane track. Usable lanes must be between 1 and 4. Remove them or increase the number of lanes.",
+    ],
+    [
+      'a duplicate lane',
+      { usableLanes: [1, 2, 1] },
+      'Lane 1 is listed more than once. List each usable lane once.',
+    ],
+    [
+      'an empty lane list',
+      { usableLanes: [] },
+      'At least one lane must be usable. Enter lane numbers separated by commas, for example 1,2,3,4.',
+    ],
+    [
+      'lane 0',
+      { usableLanes: [0, 1] },
+      'Lane numbers must be whole numbers starting at 1. Enter lane numbers separated by commas, for example 1,2,3,4.',
+    ],
+    ['too many lanes', { numLanes: 9 }, 'The track can have 1 to 6 lanes.'],
+    [
+      'a fractional multiplier',
+      { finalMultiplier: 1.5 },
+      'Multipliers must be whole numbers of 1 or more (the number of full heats that advance).',
+    ],
+  ])('explains %s', (_case, changes: Partial<CompetitionSettings>, message) => {
+    expect(() => resolveSettings(current, changes)).toThrow(message);
+  });
+});
+
 describe('CompetitionService', () => {
   let service: CompetitionService;
   // Fake single-row table backing the mocked Prisma client.

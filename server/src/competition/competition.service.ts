@@ -1,9 +1,17 @@
 import { BadRequestException, Injectable, OnModuleInit } from '@nestjs/common';
 import { CompetitionConfig } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  EMPTY_LANES_MESSAGE,
+  INVALID_LANE_NUMBER_MESSAGE,
+  LANE_COUNT_MESSAGE,
+  MAX_LANES,
+  MULTIPLIER_MESSAGE,
+  duplicateLanesMessage,
+  lanesOutOfRangeMessage,
+} from './competition.messages';
 
-/** The physical track supports at most this many lanes. */
-export const MAX_LANES = 6;
+export { MAX_LANES };
 
 /** Competition settings are stored in a single CompetitionConfig row. */
 const CONFIG_ID = 1;
@@ -134,9 +142,7 @@ export function resolveSettings(
 ): CompetitionSettings {
   const numLanes = changes.numLanes ?? current.numLanes;
   if (!Number.isInteger(numLanes) || numLanes < 1 || numLanes > MAX_LANES) {
-    throw new BadRequestException(
-      `Number of lanes must be between 1 and ${MAX_LANES}`,
-    );
+    throw new BadRequestException(LANE_COUNT_MESSAGE);
   }
 
   let usableLanes: number[];
@@ -163,18 +169,24 @@ export function resolveSettings(
 
 function validateUsableLanes(usableLanes: number[], numLanes: number): void {
   if (usableLanes.length === 0) {
-    throw new BadRequestException('At least one lane must be usable');
+    throw new BadRequestException(EMPTY_LANES_MESSAGE);
   }
-  if (new Set(usableLanes).size !== usableLanes.length) {
-    throw new BadRequestException('Duplicate lane numbers are not allowed');
+  if (usableLanes.some((lane) => !Number.isInteger(lane) || lane < 1)) {
+    throw new BadRequestException(INVALID_LANE_NUMBER_MESSAGE);
   }
-  const outOfRange = usableLanes.filter(
-    (lane) => !Number.isInteger(lane) || lane < 1 || lane > numLanes,
-  );
-  if (outOfRange.length > 0) {
-    throw new BadRequestException(
-      `Usable lanes must be between 1 and ${numLanes}; got ${outOfRange.join(', ')}`,
-    );
+  const duplicates = [
+    ...new Set(
+      usableLanes.filter((lane, i) => usableLanes.indexOf(lane) !== i),
+    ),
+  ].sort((a, b) => a - b);
+  if (duplicates.length > 0) {
+    throw new BadRequestException(duplicateLanesMessage(duplicates));
+  }
+  const tooHigh = usableLanes
+    .filter((lane) => lane > numLanes)
+    .sort((a, b) => a - b);
+  if (tooHigh.length > 0) {
+    throw new BadRequestException(lanesOutOfRangeMessage(tooHigh, numLanes));
   }
 }
 
@@ -183,8 +195,6 @@ function validateUsableLanes(usableLanes: number[], numLanes: number): void {
 // fraction would give a partial car count and break the advancing cutoff.
 function validateMultiplier(multiplier: number): void {
   if (!Number.isInteger(multiplier) || multiplier < 1) {
-    throw new BadRequestException(
-      'Multiplier must be a whole number of at least 1',
-    );
+    throw new BadRequestException(MULTIPLIER_MESSAGE);
   }
 }

@@ -10,6 +10,10 @@ import { CompetitionModule } from '../src/competition/competition.module';
  * Verifies competition config survives an application restart. The original
  * config row is restored afterwards so a developer's local setup is untouched.
  */
+/** Error body message: a string from the service, or an array from request validation. */
+const messageOf = (res: request.Response) =>
+  (res.body as { message: string | string[] }).message;
+
 describe('Competition config persistence (e2e)', () => {
   // Real database plus two app startups per test; the 5s default can be too
   // tight on a cold start.
@@ -105,7 +109,18 @@ describe('Competition config persistence (e2e)', () => {
     await request(app.getHttpServer())
       .put('/competition/config')
       .send({ numLanes: 4, usableLanes: [1, 5] })
-      .expect(400);
+      .expect(400)
+      .expect((res) =>
+        expect(messageOf(res)).toMatch(/^Lane 5 isn't on a 4-lane track\./),
+      );
+    // Rejected by request validation before reaching the service.
+    await request(app.getHttpServer())
+      .put('/competition/config')
+      .send({ numLanes: 9 })
+      .expect(400)
+      .expect((res) =>
+        expect(messageOf(res)).toContain('The track can have 1 to 6 lanes.'),
+      );
     await request(app.getHttpServer())
       .put('/competition/usable-lanes')
       .send({ usableLanes: [0] })
@@ -121,6 +136,11 @@ describe('Competition config persistence (e2e)', () => {
     await request(app.getHttpServer())
       .put('/competition/final-multiplier')
       .send({ multiplier: 1.5 })
-      .expect(400);
+      .expect(400)
+      .expect((res) =>
+        expect(messageOf(res)).toContain(
+          'Multipliers must be whole numbers of 1 or more (the number of full heats that advance).',
+        ),
+      );
   });
 });

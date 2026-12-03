@@ -2,11 +2,15 @@ import { fetchPinewoodAPI } from "./api";
 
 // Unified configuration updater
 export async function updateConfiguration({ numLanes, usableLanes }: { numLanes: number; usableLanes: number[] }) {
-  // Update total lanes and usable lanes in parallel
-  await Promise.all([
-    updateTotalLanes(numLanes),
-    updateUsableLanes(usableLanes)
-  ]);
+  // Send lane count and usable lanes in one request: usable lanes are
+  // validated against the lane count, so separate parallel requests could be
+  // checked in the wrong order and fail (see docs/decisions/0002).
+  const res = await fetchPinewoodAPI(`/api/competition/config`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ numLanes, usableLanes }),
+  });
+  if (!res.ok) throw new Error("Failed to update configuration");
   // Return updated config
   return getConfiguration();
 }

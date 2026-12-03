@@ -1,129 +1,190 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, OnModuleInit } from '@nestjs/common';
+import { CompetitionConfig } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
 
+/** The physical track supports at most this many lanes. */
+export const MAX_LANES = 6;
+
+/** Competition settings are stored in a single CompetitionConfig row. */
+const CONFIG_ID = 1;
+
+export interface CompetitionSettings {
+  numLanes: number;
+  usableLanes: number[];
+  semifinalMultiplier: number;
+  finalMultiplier: number;
+}
+
+export interface CompetitionConfigView extends CompetitionSettings {
+  usableLaneCount: number;
+}
+
+export const DEFAULT_SETTINGS: CompetitionSettings = {
+  numLanes: 6,
+  usableLanes: [1, 2, 3, 4, 5, 6],
+  semifinalMultiplier: 2,
+  finalMultiplier: 1,
+};
+
+/**
+ * Track and race settings for the event.
+ *
+ * The database row is the source of truth so a restart mid-event doesn't reset
+ * the lane setup. An in-memory copy is kept so the race services can keep
+ * reading settings synchronously; it is only replaced after a successful write.
+ */
 @Injectable()
-export class CompetitionService {
-  private numLanes: number = 6; // Default total number of lanes
-  private usableLanes: number[] = [1, 2, 3, 4, 5, 6]; // Default usable lanes
-  private semifinalMultiplier: number = 2; // Default semifinal multiplier
-  private finalMultiplier: number = 1; // Default final multiplier
+export class CompetitionService implements OnModuleInit {
+  private settings: CompetitionSettings = cloneSettings(DEFAULT_SETTINGS);
 
-  // Total lanes methods
-  getNumLanes(): number {
-    return this.numLanes;
+  // Serializes updates so two concurrent requests can't each validate against
+  // the same stale settings and overwrite one another.
+  private pendingWrite: Promise<unknown> = Promise.resolve();
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  async onModuleInit(): Promise<void> {
+    // Creates the row with defaults on first run; otherwise just reads it.
+    const row = await this.prisma.competitionConfig.upsert({
+      where: { id: CONFIG_ID },
+      create: { id: CONFIG_ID, ...DEFAULT_SETTINGS },
+      update: {},
+    });
+    this.settings = fromRow(row);
   }
 
-  setNumLanes(lanes: number): number {
-    if (lanes < 1 || lanes > 6) {
-      throw new Error('Number of lanes must be between 1 and 6');
-    }
-
-    this.numLanes = lanes;
-
-    // Adjust usable lanes if they exceed the new total
-    this.usableLanes = this.usableLanes.filter(lane => lane <= lanes);
-    
-    // If no usable lanes remain, default to all lanes being usable
-    if (this.usableLanes.length === 0) {
-      this.usableLanes = Array.from({ length: lanes }, (_, i) => i + 1);
-    }
-
-    return this.numLanes;
-  }
-
-  updateNumLanes(lanes: number): number {
-    return this.setNumLanes(lanes);
-  }
-
-  // Usable lanes methods
-  getUsableLanes(): number[] {
-    return this.usableLanes;
-  }
-
-  getUsableLaneCount(): number {
-    return this.usableLanes.length;
-  }
-
-  setUsableLanes(usableLanes: number[]): number[] {
-    this.validateUsableLanes(usableLanes, this.numLanes);
-    this.usableLanes = [...usableLanes].sort((a, b) => a - b);
-    return this.usableLanes;
-  }
-
-  updateUsableLanes(usableLanes: number[]): number[] {
-    return this.setUsableLanes(usableLanes);
-  }
-
-  // Combined methods (for backward compatibility)
-  setLaneConfiguration(lanes: number, usableLanes?: number[]): { numLanes: number; usableLanes: number[] } {
-    this.setNumLanes(lanes);
-    
-    if (usableLanes) {
-      this.setUsableLanes(usableLanes);
-    }
-
-    return { numLanes: this.numLanes, usableLanes: this.usableLanes };
-  }
-
-  getLaneConfiguration(): { numLanes: number; usableLanes: number[]; usableLaneCount: number } {
+  getConfig(): CompetitionConfigView {
     return {
-      numLanes: this.numLanes,
-      usableLanes: this.usableLanes,
-      usableLaneCount: this.usableLanes.length
+      ...cloneSettings(this.settings),
+      usableLaneCount: this.settings.usableLanes.length,
     };
   }
 
-  private validateUsableLanes(usableLanes: number[], totalLanes: number): void {
-    if (usableLanes.length === 0) {
-      throw new Error('At least one lane must be usable');
-    }
-
-    if (usableLanes.length > totalLanes) {
-      throw new Error('Cannot have more usable lanes than total lanes');
-    }
-
-    const uniqueLanes = new Set(usableLanes);
-    if (uniqueLanes.size !== usableLanes.length) {
-      throw new Error('Duplicate lane numbers are not allowed');
-    }
+  /**
+   * Applies a partial update, validates the result, persists it, then updates
+   * the in-memory copy. Throws BadRequestException for invalid settings.
+   */
+  updateConfig(
+    changes: Partial<CompetitionSettings>,
+  ): Promise<CompetitionConfigView> {
+    const write = this.pendingWrite.then(async () => {
+      const next = resolveSettings(this.settings, changes);
+      const row = await this.prisma.competitionConfig.upsert({
+        where: { id: CONFIG_ID },
+        create: { id: CONFIG_ID, ...next },
+        update: next,
+      });
+      this.settings = fromRow(row);
+      return this.getConfig();
+    });
+    // Keep the queue going even if this write fails.
+    this.pendingWrite = write.catch(() => undefined);
+    return write;
   }
 
-  // Multiplier methods
+  // Read accessors used by the race services.
+  getNumLanes(): number {
+    return this.settings.numLanes;
+  }
+
+  getUsableLanes(): number[] {
+    return [...this.settings.usableLanes];
+  }
+
+  getUsableLaneCount(): number {
+    return this.settings.usableLanes.length;
+  }
+
   getSemifinalMultiplier(): number {
-    return this.semifinalMultiplier;
+    return this.settings.semifinalMultiplier;
   }
 
   getFinalMultiplier(): number {
-    return this.finalMultiplier;
-  }
-
-  setSemifinalMultiplier(multiplier: number): number {
-    if (multiplier < 1) {
-      throw new Error('Multiplier must be at least 1');
-    }
-    this.semifinalMultiplier = multiplier;
-    return this.semifinalMultiplier;
-  }
-
-  setFinalMultiplier(multiplier: number): number {
-    if (multiplier < 1) {
-      throw new Error('Multiplier must be at least 1');
-    }
-    this.finalMultiplier = multiplier;
-    return this.finalMultiplier;
-  }
-
-  updateSemifinalMultiplier(multiplier: number): number {
-    return this.setSemifinalMultiplier(multiplier);
-  }
-
-  updateFinalMultiplier(multiplier: number): number {
-    return this.setFinalMultiplier(multiplier);
+    return this.settings.finalMultiplier;
   }
 
   getMultipliers(): { semifinalMultiplier: number; finalMultiplier: number } {
     return {
-      semifinalMultiplier: this.semifinalMultiplier,
-      finalMultiplier: this.finalMultiplier
+      semifinalMultiplier: this.settings.semifinalMultiplier,
+      finalMultiplier: this.settings.finalMultiplier,
     };
+  }
+}
+
+function cloneSettings(s: CompetitionSettings): CompetitionSettings {
+  return { ...s, usableLanes: [...s.usableLanes] };
+}
+
+function fromRow(row: CompetitionConfig): CompetitionSettings {
+  return {
+    numLanes: row.numLanes,
+    usableLanes: [...row.usableLanes],
+    semifinalMultiplier: row.semifinalMultiplier,
+    finalMultiplier: row.finalMultiplier,
+  };
+}
+
+/**
+ * Merges changes into the current settings and validates the result.
+ * Exported for unit testing.
+ */
+export function resolveSettings(
+  current: CompetitionSettings,
+  changes: Partial<CompetitionSettings>,
+): CompetitionSettings {
+  const numLanes = changes.numLanes ?? current.numLanes;
+  if (!Number.isInteger(numLanes) || numLanes < 1 || numLanes > MAX_LANES) {
+    throw new BadRequestException(
+      `Number of lanes must be between 1 and ${MAX_LANES}`,
+    );
+  }
+
+  let usableLanes: number[];
+  if (changes.usableLanes != null) {
+    validateUsableLanes(changes.usableLanes, numLanes);
+    usableLanes = [...changes.usableLanes].sort((a, b) => a - b);
+  } else {
+    // Lane count changed without an explicit lane list: drop lanes that no
+    // longer exist, falling back to all lanes if none remain.
+    usableLanes = current.usableLanes.filter((lane) => lane <= numLanes);
+    if (usableLanes.length === 0) {
+      usableLanes = Array.from({ length: numLanes }, (_, i) => i + 1);
+    }
+  }
+
+  const semifinalMultiplier =
+    changes.semifinalMultiplier ?? current.semifinalMultiplier;
+  const finalMultiplier = changes.finalMultiplier ?? current.finalMultiplier;
+  validateMultiplier(semifinalMultiplier);
+  validateMultiplier(finalMultiplier);
+
+  return { numLanes, usableLanes, semifinalMultiplier, finalMultiplier };
+}
+
+function validateUsableLanes(usableLanes: number[], numLanes: number): void {
+  if (usableLanes.length === 0) {
+    throw new BadRequestException('At least one lane must be usable');
+  }
+  if (new Set(usableLanes).size !== usableLanes.length) {
+    throw new BadRequestException('Duplicate lane numbers are not allowed');
+  }
+  const outOfRange = usableLanes.filter(
+    (lane) => !Number.isInteger(lane) || lane < 1 || lane > numLanes,
+  );
+  if (outOfRange.length > 0) {
+    throw new BadRequestException(
+      `Usable lanes must be between 1 and ${numLanes}; got ${outOfRange.join(', ')}`,
+    );
+  }
+}
+
+// A multiplier is the number of full heats that advance: numLanes x multiplier
+// cars move on (see RaceProgressionService.calculateAdvancingCount). A
+// fraction would give a partial car count and break the advancing cutoff.
+function validateMultiplier(multiplier: number): void {
+  if (!Number.isInteger(multiplier) || multiplier < 1) {
+    throw new BadRequestException(
+      'Multiplier must be a whole number of at least 1',
+    );
   }
 }

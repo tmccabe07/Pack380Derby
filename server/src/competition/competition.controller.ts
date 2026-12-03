@@ -1,221 +1,169 @@
-import { Controller, Get, Post, Put, Body, HttpException, HttpStatus } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { Controller, Get, Post, Put, Body } from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { CompetitionService } from './competition.service';
+import { UpdateCompetitionConfigDto } from './dto/update-competition-config.dto';
 import { SetLanesDto } from './dto/set-lanes.dto';
 import { SetTotalLanesDto } from './dto/set-total-lanes.dto';
 import { SetUsableLanesDto } from './dto/set-usable-lanes.dto';
 import { SetMultiplierDto } from './dto/set-multiplier.dto';
 
+// Validation errors are thrown by the service as BadRequestException (400);
+// anything else (e.g. a database failure) surfaces as a 500.
 @ApiTags('competition')
 @ApiBearerAuth('bearer')
 @Controller('competition')
 export class CompetitionController {
   constructor(private readonly competitionService: CompetitionService) {}
 
-  // Combined lane configuration endpoints
+  @Get('config')
+  @ApiOperation({ summary: 'Get competition configuration' })
+  @ApiResponse({ status: 200, description: 'Current lanes and multipliers' })
+  getConfig() {
+    return this.competitionService.getConfig();
+  }
+
+  @Put('config')
+  @ApiOperation({
+    summary: 'Update competition configuration',
+    description: 'Partial update; omitted fields keep their current values.',
+  })
+  @ApiResponse({ status: 200, description: 'Updated lanes and multipliers' })
+  @ApiResponse({ status: 400, description: 'Invalid configuration' })
+  updateConfig(@Body() dto: UpdateCompetitionConfigDto) {
+    return this.competitionService.updateConfig(dto);
+  }
+
+  // ---------------------------------------------------------------------
+  // Legacy routes, kept as thin aliases of /competition/config until the app
+  // is switched over. Response shapes are unchanged.
+  // ---------------------------------------------------------------------
+
   @Get('laneconfig')
-  @ApiOperation({ summary: 'Get complete lane configuration' })
-  @ApiResponse({ status: 200, description: 'Lane configuration retrieved successfully' })
+  @ApiOperation({ summary: 'Get lane configuration', deprecated: true })
   getLaneConfiguration() {
-    try {
-      return this.competitionService.getLaneConfiguration();
-    } catch (error) {
-      throw new HttpException(error.message, HttpStatus.INTERNAL_SERVER_ERROR);
-    }
+    return this.laneView();
   }
 
   @Post('laneconfig')
-  @ApiOperation({ summary: 'Set complete lane configuration' })
-  @ApiResponse({ status: 200, description: 'Lane configuration set successfully' })
-  @ApiResponse({ status: 400, description: 'Invalid lane configuration' })
-  setLaneConfiguration(@Body() setLanesDto: SetLanesDto) {
-    try {
-      const result = this.competitionService.setLaneConfiguration(setLanesDto.numLanes, setLanesDto.usableLanes);
-      return { ...result, usableLaneCount: result.usableLanes.length };
-    } catch (error) {
-      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
-    }
+  @ApiOperation({ summary: 'Set lane configuration', deprecated: true })
+  setLaneConfiguration(@Body() dto: SetLanesDto) {
+    return this.updateLanes(dto);
   }
 
   @Put('laneconfig')
-  @ApiOperation({ summary: 'Update complete lane configuration' })
-  @ApiResponse({ status: 200, description: 'Lane configuration updated successfully' })
-  @ApiResponse({ status: 400, description: 'Invalid lane configuration' })
-  updateLaneConfiguration(@Body() setLanesDto: SetLanesDto) {
-    try {
-      const result = this.competitionService.setLaneConfiguration(setLanesDto.numLanes, setLanesDto.usableLanes);
-      return { ...result, usableLaneCount: result.usableLanes.length };
-    } catch (error) {
-      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
-    }
+  @ApiOperation({ summary: 'Update lane configuration', deprecated: true })
+  updateLaneConfiguration(@Body() dto: SetLanesDto) {
+    return this.updateLanes(dto);
   }
 
-  // Total lanes endpoints
   @Get('total-lanes')
-  @ApiOperation({ summary: 'Get total number of lanes' })
-  @ApiResponse({ status: 200, description: 'Total lanes retrieved successfully' })
+  @ApiOperation({ summary: 'Get total number of lanes', deprecated: true })
   getTotalLanes() {
-    try {
-      const numLanes = this.competitionService.getNumLanes();
-      return { numLanes };
-    } catch (error) {
-      throw new HttpException(error.message, HttpStatus.INTERNAL_SERVER_ERROR);
-    }
+    return { numLanes: this.competitionService.getNumLanes() };
   }
 
   @Post('total-lanes')
-  @ApiOperation({ summary: 'Set total number of lanes' })
-  @ApiResponse({ status: 200, description: 'Total lanes set successfully' })
-  @ApiResponse({ status: 400, description: 'Invalid number of lanes' })
-  setTotalLanes(@Body() setTotalLanesDto: SetTotalLanesDto) {
-    try {
-      const numLanes = this.competitionService.setNumLanes(setTotalLanesDto.numLanes);
-      const usableLanes = this.competitionService.getUsableLanes();
-      return { numLanes, usableLanes, usableLaneCount: usableLanes.length };
-    } catch (error) {
-      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
-    }
+  @ApiOperation({ summary: 'Set total number of lanes', deprecated: true })
+  setTotalLanes(@Body() dto: SetTotalLanesDto) {
+    return this.updateLanes({ numLanes: dto.numLanes });
   }
 
   @Put('total-lanes')
-  @ApiOperation({ summary: 'Update total number of lanes' })
-  @ApiResponse({ status: 200, description: 'Total lanes updated successfully' })
-  @ApiResponse({ status: 400, description: 'Invalid number of lanes' })
-  updateTotalLanes(@Body() setTotalLanesDto: SetTotalLanesDto) {
-    try {
-      const numLanes = this.competitionService.updateNumLanes(setTotalLanesDto.numLanes);
-      const usableLanes = this.competitionService.getUsableLanes();
-      return { numLanes, usableLanes, usableLaneCount: usableLanes.length };
-    } catch (error) {
-      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
-    }
+  @ApiOperation({ summary: 'Update total number of lanes', deprecated: true })
+  updateTotalLanes(@Body() dto: SetTotalLanesDto) {
+    return this.updateLanes({ numLanes: dto.numLanes });
   }
 
-  // Usable lanes endpoints
   @Get('usable-lanes')
-  @ApiOperation({ summary: 'Get usable lanes' })
-  @ApiResponse({ status: 200, description: 'Usable lanes retrieved successfully' })
+  @ApiOperation({ summary: 'Get usable lanes', deprecated: true })
   getUsableLanes() {
-    try {
-      const usableLanes = this.competitionService.getUsableLanes();
-      const usableLaneCount = this.competitionService.getUsableLaneCount();
-      return { usableLanes, usableLaneCount };
-    } catch (error) {
-      throw new HttpException(error.message, HttpStatus.INTERNAL_SERVER_ERROR);
-    }
+    const { usableLanes, usableLaneCount } = this.laneView();
+    return { usableLanes, usableLaneCount };
   }
 
   @Post('usable-lanes')
-  @ApiOperation({ summary: 'Set usable lanes' })
-  @ApiResponse({ status: 200, description: 'Usable lanes set successfully' })
-  @ApiResponse({ status: 400, description: 'Invalid usable lanes' })
-  setUsableLanes(@Body() setUsableLanesDto: SetUsableLanesDto) {
-    try {
-      const usableLanes = this.competitionService.setUsableLanes(setUsableLanesDto.usableLanes);
-      return { usableLanes, usableLaneCount: usableLanes.length };
-    } catch (error) {
-      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
-    }
+  @ApiOperation({ summary: 'Set usable lanes', deprecated: true })
+  setUsableLanes(@Body() dto: SetUsableLanesDto) {
+    return this.updateUsableLanes(dto);
   }
 
   @Put('usable-lanes')
-  @ApiOperation({ summary: 'Update usable lanes' })
-  @ApiResponse({ status: 200, description: 'Usable lanes updated successfully' })
-  @ApiResponse({ status: 400, description: 'Invalid usable lanes' })
-  updateUsableLanes(@Body() setUsableLanesDto: SetUsableLanesDto) {
-    try {
-      const usableLanes = this.competitionService.updateUsableLanes(setUsableLanesDto.usableLanes);
-      return { usableLanes, usableLaneCount: usableLanes.length };
-    } catch (error) {
-      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
-    }
+  @ApiOperation({ summary: 'Update usable lanes', deprecated: true })
+  async updateUsableLanes(@Body() dto: SetUsableLanesDto) {
+    const { usableLanes, usableLaneCount } = await this.updateLanes({
+      usableLanes: dto.usableLanes,
+    });
+    return { usableLanes, usableLaneCount };
   }
 
-  // Multiplier endpoints
   @Get('multipliers')
-  @ApiOperation({ summary: 'Get race multipliers' })
-  @ApiResponse({ status: 200, description: 'Race multipliers retrieved successfully' })
+  @ApiOperation({ summary: 'Get race multipliers', deprecated: true })
   getMultipliers() {
-    try {
-      return this.competitionService.getMultipliers();
-    } catch (error) {
-      throw new HttpException(error.message, HttpStatus.INTERNAL_SERVER_ERROR);
-    }
+    return this.competitionService.getMultipliers();
   }
 
   @Get('semifinal-multiplier')
-  @ApiOperation({ summary: 'Get semifinal multiplier' })
-  @ApiResponse({ status: 200, description: 'Semifinal multiplier retrieved successfully' })
+  @ApiOperation({ summary: 'Get semifinal multiplier', deprecated: true })
   getSemifinalMultiplier() {
-    try {
-      const multiplier = this.competitionService.getSemifinalMultiplier();
-      return { semifinalMultiplier: multiplier };
-    } catch (error) {
-      throw new HttpException(error.message, HttpStatus.INTERNAL_SERVER_ERROR);
-    }
+    return {
+      semifinalMultiplier: this.competitionService.getSemifinalMultiplier(),
+    };
   }
 
   @Post('semifinal-multiplier')
-  @ApiOperation({ summary: 'Set semifinal multiplier' })
-  @ApiResponse({ status: 200, description: 'Semifinal multiplier set successfully' })
-  @ApiResponse({ status: 400, description: 'Invalid multiplier value' })
-  setSemifinalMultiplier(@Body() setMultiplierDto: SetMultiplierDto) {
-    try {
-      const multiplier = this.competitionService.setSemifinalMultiplier(setMultiplierDto.multiplier);
-      return { semifinalMultiplier: multiplier };
-    } catch (error) {
-      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
-    }
+  @ApiOperation({ summary: 'Set semifinal multiplier', deprecated: true })
+  setSemifinalMultiplier(@Body() dto: SetMultiplierDto) {
+    return this.updateSemifinalMultiplier(dto);
   }
 
   @Put('semifinal-multiplier')
-  @ApiOperation({ summary: 'Update semifinal multiplier' })
-  @ApiResponse({ status: 200, description: 'Semifinal multiplier updated successfully' })
-  @ApiResponse({ status: 400, description: 'Invalid multiplier value' })
-  updateSemifinalMultiplier(@Body() setMultiplierDto: SetMultiplierDto) {
-    try {
-      const multiplier = this.competitionService.updateSemifinalMultiplier(setMultiplierDto.multiplier);
-      return { semifinalMultiplier: multiplier };
-    } catch (error) {
-      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
-    }
+  @ApiOperation({ summary: 'Update semifinal multiplier', deprecated: true })
+  async updateSemifinalMultiplier(@Body() dto: SetMultiplierDto) {
+    const { semifinalMultiplier } = await this.competitionService.updateConfig({
+      semifinalMultiplier: dto.multiplier,
+    });
+    return { semifinalMultiplier };
   }
 
   @Get('final-multiplier')
-  @ApiOperation({ summary: 'Get final multiplier' })
-  @ApiResponse({ status: 200, description: 'Final multiplier retrieved successfully' })
+  @ApiOperation({ summary: 'Get final multiplier', deprecated: true })
   getFinalMultiplier() {
-    try {
-      const multiplier = this.competitionService.getFinalMultiplier();
-      return { finalMultiplier: multiplier };
-    } catch (error) {
-      throw new HttpException(error.message, HttpStatus.INTERNAL_SERVER_ERROR);
-    }
+    return { finalMultiplier: this.competitionService.getFinalMultiplier() };
   }
 
   @Post('final-multiplier')
-  @ApiOperation({ summary: 'Set final multiplier' })
-  @ApiResponse({ status: 200, description: 'Final multiplier set successfully' })
-  @ApiResponse({ status: 400, description: 'Invalid multiplier value' })
-  setFinalMultiplier(@Body() setMultiplierDto: SetMultiplierDto) {
-    try {
-      const multiplier = this.competitionService.setFinalMultiplier(setMultiplierDto.multiplier);
-      return { finalMultiplier: multiplier };
-    } catch (error) {
-      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
-    }
+  @ApiOperation({ summary: 'Set final multiplier', deprecated: true })
+  setFinalMultiplier(@Body() dto: SetMultiplierDto) {
+    return this.updateFinalMultiplier(dto);
   }
 
   @Put('final-multiplier')
-  @ApiOperation({ summary: 'Update final multiplier' })
-  @ApiResponse({ status: 200, description: 'Final multiplier updated successfully' })
-  @ApiResponse({ status: 400, description: 'Invalid multiplier value' })
-  updateFinalMultiplier(@Body() setMultiplierDto: SetMultiplierDto) {
-    try {
-      const multiplier = this.competitionService.updateFinalMultiplier(setMultiplierDto.multiplier);
-      return { finalMultiplier: multiplier };
-    } catch (error) {
-      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
-    }
+  @ApiOperation({ summary: 'Update final multiplier', deprecated: true })
+  async updateFinalMultiplier(@Body() dto: SetMultiplierDto) {
+    const { finalMultiplier } = await this.competitionService.updateConfig({
+      finalMultiplier: dto.multiplier,
+    });
+    return { finalMultiplier };
+  }
+
+  /** Lane-only view returned by the legacy lane routes. */
+  private laneView() {
+    const { numLanes, usableLanes, usableLaneCount } =
+      this.competitionService.getConfig();
+    return { numLanes, usableLanes, usableLaneCount };
+  }
+
+  private async updateLanes(changes: {
+    numLanes?: number;
+    usableLanes?: number[];
+  }) {
+    const { numLanes, usableLanes, usableLaneCount } =
+      await this.competitionService.updateConfig(changes);
+    return { numLanes, usableLanes, usableLaneCount };
   }
 }

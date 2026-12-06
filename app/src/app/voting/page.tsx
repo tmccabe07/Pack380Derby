@@ -10,10 +10,10 @@ import { submitVote, getVotes } from "@/lib/api/voting";
 import type { VoteSubmission } from "@/types/VoteSubmission";
 import CarCard from "@/components/cars/CarCard";
 import { state } from "@/lib/utils/state";
-import { RacerType } from "@/lib/api/racers";
+import { RacerType, type Racer } from "@/lib/api/racers";
 import RacerLoginSelect from "@/components/racers/RacerLoginSelect";
 
-function getSessionRacer() {
+function getSessionRacer(): Racer | null {
   const stored = state.getItem("logged_in_racer");
   if (!stored) return null;
   try {
@@ -24,7 +24,7 @@ function getSessionRacer() {
 }
 
 export default function VotingPage() {
-  const [sessionRacer, setSessionRacer] = useState<any>(getSessionRacer());
+  const [sessionRacer, setSessionRacer] = useState<Racer | null>(getSessionRacer());
   const isCub = sessionRacer?.racerType === RacerType.CUB;
   const [categories, setCategories] = useState<VotingCategory[]>([]);
   const [cars, setCars] = useState<Car[]>([]);

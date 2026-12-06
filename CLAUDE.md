@@ -47,7 +47,7 @@ Then run `npm run db:migrate` in `server/`, and `npm run start:all` at the root 
 | app | `npm run lint`, `npm test` (Vitest), `npm run test:e2e` (Playwright) |
 | root | `npm run test:playwright` |
 
-Run lint and tests for every package you changed before opening a PR.
+Run lint and tests for every package you changed before opening a PR. CI runs lint for both packages and fails on any error or warning.
 
 ## Conventions
 

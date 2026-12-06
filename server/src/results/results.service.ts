@@ -260,12 +260,6 @@ export class ResultsService {
       }
     >();
 
-    console.log('API: Heat lanes considered for non-finals:', heatLanes);
-    console.log(
-      `API: carHighestStage map before processing:`,
-      Array.from(carHighestStage.entries()),
-    );
-
     heatLanes.forEach((lane) => {
       if (lane.carId && lane.result !== null && lane.raceType !== null) {
         const weightedScore = lane.result * 100;

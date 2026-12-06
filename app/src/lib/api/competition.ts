@@ -1,4 +1,5 @@
 import { fetchPinewoodAPI } from "./api";
+import { errorFromResponse } from "./errors";
 
 export const LANE_LIST_FORMAT_MESSAGE = "Enter lane numbers separated by commas, for example 1,2,3,4.";
 
@@ -11,24 +12,6 @@ export function parseLaneList(text: string): number[] | null {
   const parts = text.split(",").map((part) => part.trim()).filter((part) => part !== "");
   if (!parts.every((part) => /^\d+$/.test(part) && Number(part) >= 1)) return null;
   return parts.map(Number);
-}
-
-/**
- * Builds an Error from a failed response, using the server's message when it
- * sends one. The server writes these for volunteers (e.g. "Lane 6 isn't on a
- * 5-lane track..."); request validation errors arrive as an array.
- */
-async function errorFromResponse(res: Response, fallback: string): Promise<Error> {
-  try {
-    const body = await res.json();
-    const message = Array.isArray(body?.message)
-      ? [...new Set(body.message)].join(" ")
-      : body?.message;
-    if (typeof message === "string" && message.trim()) return new Error(message);
-  } catch {
-    // Not JSON: fall through to the generic message.
-  }
-  return new Error(fallback);
 }
 
 /** Lane and multiplier settings, as returned by GET/PUT /competition/config. */
@@ -83,7 +66,7 @@ export function updateMultipliers({
 // Voting Categories API (now at /api/voting/category)
 export async function getVotingCategories(): Promise<VotingCategory[]> {
   const res = await fetchPinewoodAPI(`/api/voting/category`);
-  if (!res.ok) throw new Error("Failed to fetch voting categories");
+  if (!res.ok) throw await errorFromResponse(res, "Failed to fetch voting categories");
   return res.json();
 }
 
@@ -92,7 +75,7 @@ import type { VotingCategory } from "@/types/VotingCategory";
 export async function updateVotingCategories(categories: Array<Pick<VotingCategory, "name" | "description">>) {
   // Fetch existing categories
   const existingRes = await fetchPinewoodAPI(`/api/voting/category`);
-  if (!existingRes.ok) throw new Error("Failed to fetch existing voting categories");
+  if (!existingRes.ok) throw await errorFromResponse(existingRes, "Failed to fetch existing voting categories");
   const existing = await existingRes.json();
   const categoryList: { id?: number; name: string; description?: string }[] = Array.isArray(existing)
     ? existing

@@ -1,4 +1,5 @@
 import { fetchPinewoodAPI } from "./api";
+import { errorFromResponse } from "./errors";
 import { fetchCarById, Car } from "./cars";
 import { RankType } from "./racers";
 
@@ -18,7 +19,7 @@ export interface ResultItem {
  */
 export async function fetchAllResultsByRank(rank: RankType): Promise<ResultItem[]> {
 	const res = await fetchPinewoodAPI(`/api/results?include=${rank}`);
-	if (!res.ok) throw new Error(`Failed to fetch results for rank ${rank}`);
+	if (!res.ok) throw await errorFromResponse(res, `Failed to fetch results for rank ${rank}`);
 
 
 		const results: Array<Partial<ResultItem>> = await res.json();
@@ -46,7 +47,7 @@ export async function fetchAllResultsByRank(rank: RankType): Promise<ResultItem[
  */
 export async function fetchResultsByRank(rank: RankType): Promise<ResultItem[]> {
 	const res = await fetchPinewoodAPI(`/api/results?include=${rank}`);
-	if (!res.ok) throw new Error(`Failed to fetch results for rank ${rank}`);
+	if (!res.ok) throw await errorFromResponse(res, `Failed to fetch results for rank ${rank}`);
 
 
 		const results: Array<Partial<ResultItem>> = await res.json();
@@ -73,7 +74,7 @@ export async function fetchResultsByRank(rank: RankType): Promise<ResultItem[]> 
  */
 export async function fetchBestOfTheRestResults(rank: RankType): Promise<ResultItem[]> {
 	const res = await fetchPinewoodAPI(`/api/results/best-of-the-rest/${rank}`);
-	if (!res.ok) throw new Error(`Failed to fetch best-of-the-rest results for rank ${rank}`);
+	if (!res.ok) throw await errorFromResponse(res, `Failed to fetch best-of-the-rest results for rank ${rank}`);
 	const results: Array<Partial<ResultItem>> = await res.json();
 	// Attach car and racer info to each result
 	const enriched = await Promise.all(results.map(async (result) => {

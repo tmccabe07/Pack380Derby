@@ -203,7 +203,7 @@ describe('CarController', () => {
         buffer: Buffer.from(
           'name,weight,racerid,year,image\nTest Car,5.0,1,2024,test.jpg',
         ),
-        stream: null as any,
+        stream: null as unknown as Express.Multer.File['stream'],
         destination: '',
         filename: '',
         path: '',
@@ -219,9 +219,9 @@ describe('CarController', () => {
     });
 
     it('should throw BadRequestException when no file is uploaded', async () => {
-      await expect(controller.importRacers(undefined as any)).rejects.toThrow(
-        new BadRequestException('No file uploaded'),
-      );
+      await expect(
+        controller.importRacers(undefined as unknown as Express.Multer.File),
+      ).rejects.toThrow(new BadRequestException('No file uploaded'));
       expect(service.importCarsFromCSV).not.toHaveBeenCalled();
     });
 
@@ -233,7 +233,7 @@ describe('CarController', () => {
         mimetype: 'text/plain',
         size: 1024,
         buffer: Buffer.from('test content'),
-        stream: null as any,
+        stream: null as unknown as Express.Multer.File['stream'],
         destination: '',
         filename: '',
         path: '',

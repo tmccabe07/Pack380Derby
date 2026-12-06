@@ -7,6 +7,7 @@ import {
   Param,
   Delete,
   NotFoundException,
+  ParseIntPipe,
   UseInterceptors,
   UploadedFile,
   BadRequestException,
@@ -64,8 +65,8 @@ export class HeatLaneController {
     description: 'The found record',
     type: HeatLaneResponseDto,
   })
-  async findOne(@Param('id') id: string): Promise<HeatLaneModel> {
-    const oneHeatLane = await this.heatLaneService.findOne(+id);
+  async findOne(@Param('id', ParseIntPipe) id: number): Promise<HeatLaneModel> {
+    const oneHeatLane = await this.heatLaneService.findOne(id);
     if (!oneHeatLane) {
       throw new NotFoundException(`HeatLane with ${id} does not exist.`);
     }
@@ -97,11 +98,11 @@ export class HeatLaneController {
   })
   @ApiBadRequestResponse({ description: 'Bad Request' })
   async update(
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) id: number,
     @Body() updateHeatLaneDto: UpdateHeatLaneDto,
   ): Promise<HeatLaneModel> {
     const updateHeatLane = await this.heatLaneService.update(
-      +id,
+      id,
       updateHeatLaneDto,
     );
     if (!updateHeatLane) {
@@ -118,8 +119,8 @@ export class HeatLaneController {
   })
   @ApiBadRequestResponse({ description: 'Bad Request' })
   async updateResult(
-    @Param('id') id: number,
-    @Param('result') result: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('result', ParseIntPipe) result: number,
   ): Promise<HeatLaneModel> {
     const updateHeatLane = await this.heatLaneService.updateResult(id, result);
     if (!updateHeatLane) {
@@ -136,8 +137,8 @@ export class HeatLaneController {
     type: HeatLaneResponseDto,
   })
   @ApiBadRequestResponse({ description: 'Bad Request' })
-  async remove(@Param('id') id: string): Promise<HeatLaneModel> {
-    const deleteHeatLane = await this.heatLaneService.remove(+id);
+  async remove(@Param('id', ParseIntPipe) id: number): Promise<HeatLaneModel> {
+    const deleteHeatLane = await this.heatLaneService.remove(id);
     if (!deleteHeatLane) {
       throw new NotFoundException(`HeatLane with ${id} does not exist.`);
     }

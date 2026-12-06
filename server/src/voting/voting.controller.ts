@@ -7,6 +7,7 @@ import {
   Param,
   Delete,
   ParseIntPipe,
+  NotFoundException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -123,8 +124,12 @@ export class VotingController {
     type: VoteResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Vote not found' })
-  async findOne(@Param('id', ParseIntPipe) id: number): Promise<Vote | null> {
-    return this.votingService.findOne(id);
+  async findOne(@Param('id', ParseIntPipe) id: number): Promise<Vote> {
+    const vote = await this.votingService.findOne(id);
+    if (!vote) {
+      throw new NotFoundException(`Vote with ${id} does not exist.`);
+    }
+    return vote;
   }
 
   @Delete(':id')
@@ -141,6 +146,12 @@ export class VotingController {
   })
   @ApiResponse({ status: 404, description: 'Vote not found' })
   async remove(@Param('id', ParseIntPipe) id: number): Promise<Vote> {
+    // Check first: deleting a missing row makes Prisma throw, which would
+    // surface as a 500 instead of a 404.
+    const vote = await this.votingService.findOne(id);
+    if (!vote) {
+      throw new NotFoundException(`Vote with ${id} does not exist.`);
+    }
     return this.votingService.remove(id);
   }
 

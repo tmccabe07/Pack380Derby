@@ -32,7 +32,18 @@ $ npm run test:e2e
 
 # test coverage
 $ npm run test:cov
+
+# API smoke test
+$ npm run smoke
 ```
+
+### API smoke test
+
+`npm run smoke` checks the main API flows end to end with synthetic data: auth, racer and car CSV import, race progression from prelims to the final (including a tie at the cutoff), heat lanes, results filters, and not-found handling.
+
+It needs PostgreSQL running and `dev.env` set up. It creates a throwaway `derby_smoke` database on the same PostgreSQL server, applies migrations, builds the server, and starts it on port 3005 (set `SMOKE_PORT` to change it). When the checks finish, or fail, it stops the server and drops the database. It never connects to the database named in `dev.env`.
+
+The checks are in `scripts/smoke/checks.mjs`. Expected values describe current behavior; if you change behavior on purpose, update the matching check in the same PR.
 
 ## API Testing
 

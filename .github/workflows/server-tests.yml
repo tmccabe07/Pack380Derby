@@ -1,0 +1,32 @@
+name: Server tests
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: lts/*
+        cache: npm
+        cache-dependency-path: server/package-lock.json
+    - name: Install dependencies
+      run: npm ci
+    # ts-jest type-checks the specs, so they need the generated Prisma client
+    # types. Generating doesn't connect to a database; the URL only has to be set.
+    - name: Generate Prisma client
+      run: npx prisma generate
+      env:
+        DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+    # Unit tests mock the database. The e2e tests and `npm run smoke` need
+    # PostgreSQL, so they run locally only.
+    - name: Unit tests
+      run: npm test

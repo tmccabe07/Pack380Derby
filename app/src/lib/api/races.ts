@@ -1,4 +1,5 @@
 import { fetchPinewoodAPI } from "./api";
+import { errorFromResponse } from "./errors";
 import { RacerType, RankType } from "./racers";
 import { logger } from "@/lib/utils/log";
 
@@ -52,13 +53,13 @@ export async function createRace(data: {
       method: "POST",
       body: JSON.stringify(data),
     });
-  if (!res.ok) throw new Error("Failed to create race");
+  if (!res.ok) throw await errorFromResponse(res, "Failed to create race");
   return res.json();
 }
 
 export async function fetchRaces(): Promise<Race[]> {
   const res = await fetchPinewoodAPI(`/api/race`);
-  if (!res.ok) throw new Error("Failed to fetch races");
+  if (!res.ok) throw await errorFromResponse(res, "Failed to fetch races");
   const races = await res.json();
   logger.debug("races", "fetchRaces()", races);
   return races
@@ -72,7 +73,7 @@ export async function fetchRaceById(id: string): Promise<Race | null> {
 
 export async function fetchRacesByType(raceType: RaceType): Promise<Race[]> {
   const res = await fetchPinewoodAPI(`/api/race/round/${raceType}`);
-  if (!res.ok) throw new Error(`Failed to fetch races for raceType ${raceType}`);
+  if (!res.ok) throw await errorFromResponse(res, `Failed to fetch races for raceType ${raceType}`);
   return res.json();
 }
 
@@ -92,7 +93,7 @@ export interface RacerSummary { id: number; name?: string; rank?: string; }
 
 export async function fetchHeatsForRace(raceId: number): Promise<Record<RankType, Record<number, HeatLane[]>>> {
   const res = await fetchPinewoodAPI(`/api/race/${raceId}/heats`);
-  if (!res.ok) throw new Error(`Failed to fetch heats for race ${raceId}`);
+  if (!res.ok) throw await errorFromResponse(res, `Failed to fetch heats for race ${raceId}`);
   const heatLanes: HeatLane[] = await res.json();
 
   // Group by rankType, then by heatId
@@ -142,7 +143,7 @@ export async function fetchHeatsForRace(raceId: number): Promise<Record<RankType
 
 export async function fetchHeatLanes(raceId: number, heatId: number): Promise<HeatLane[]> {
   const res = await fetchPinewoodAPI(`/api/race/${raceId}/heat/${heatId}`);
-  if (!res.ok) throw new Error(`Failed to fetch heat lanes for heat ${heatId} race ${raceId}`);
+  if (!res.ok) throw await errorFromResponse(res, `Failed to fetch heat lanes for heat ${heatId} race ${raceId}`);
   return res.json();
 }
 
@@ -164,7 +165,7 @@ export async function fetchResults(
 ): Promise<RaceResult[]> {
   const filters = [raceType, rank, racerType].filter(Boolean).join(",");
   const res = await fetchPinewoodAPI(`/api/results?include=${filters}`);
-  if (!res.ok) throw new Error(`Failed to fetch results for raceType ${raceType} and racerType ${racerType}`);
+  if (!res.ok) throw await errorFromResponse(res, `Failed to fetch results for raceType ${raceType} and racerType ${racerType}`);
   return res.json();
 }
 
@@ -173,7 +174,7 @@ export async function fetchResultsByRank(
   rank: RankType
 ): Promise<RaceResult[]> {
     const res = await fetchPinewoodAPI(`/api/results?include=${raceType},${rank}`);
-  if (!res.ok) throw new Error(`Failed to fetch results for raceType ${raceType} and rank ${rank}`);
+  if (!res.ok) throw await errorFromResponse(res, `Failed to fetch results for raceType ${raceType} and rank ${rank}`);
   return res.json();
 }
 
@@ -182,6 +183,6 @@ export async function fetchResultsByRacerType(
   racerType: RacerType
 ): Promise<RaceResult[]> {
     const res = await fetchPinewoodAPI(`/api/results?include=${raceType},${racerType}`);
-  if (!res.ok) throw new Error(`Failed to fetch results for raceType ${raceType} and racerType ${racerType}`);
+  if (!res.ok) throw await errorFromResponse(res, `Failed to fetch results for raceType ${raceType} and racerType ${racerType}`);
   return res.json();
 }

@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsInt, IsIn, IsBoolean } from 'class-validator';
+import { IsString, IsNotEmpty, IsInt, IsIn } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateRaceDto {

@@ -3,6 +3,30 @@ import { PrismaService } from '../prisma/prisma.service';
 import { Racer } from '@prisma/client';
 import { CreateRacerDto } from './dto/create-racer.dto';
 import { UpdateRacerDto } from './dto/update-racer.dto';
+import { errorMessage, errorStack } from '../common/utils/error';
+
+// Same ranks the create-racer API accepts (CreateRacerDto).
+const VALID_RANKS = [
+  'lion',
+  'tiger',
+  'wolf',
+  'bear',
+  'webelos',
+  'aol',
+  'sibling',
+  'adult',
+];
+
+// Spreadsheets often put N/A, or nothing, as the rank for siblings and adults.
+// The app stores their rank as their racer type, so import them the same way
+// (docs/decisions/0005-sibling-adult-rank.md). Cubs still need a scout rank.
+function normalizeImportRank(rank: string, racerType: string): string {
+  const normalized = rank.toLowerCase();
+  if (racerType !== 'cub' && (normalized === '' || normalized === 'n/a')) {
+    return racerType;
+  }
+  return normalized;
+}
 
 @Injectable()
 export class RacerService {
@@ -19,7 +43,7 @@ export class RacerService {
     });
   }
 
-  async update(id: number, updateData: UpdateRacerDto): Promise<Racer> {
+  async update(id: number, updateData: UpdateRacerDto): Promise<Racer | null> {
     const checkIndex = await this.prisma.racer.findUnique({
       where: {
         id: id,
@@ -27,7 +51,7 @@ export class RacerService {
     });
 
     if (checkIndex === null) {
-      return null as any;
+      return null;
     }
 
     return await this.prisma.racer.update({
@@ -58,7 +82,7 @@ export class RacerService {
     });
   }
 
-  async findOne(id: number): Promise<Racer> {
+  async findOne(id: number): Promise<Racer | null> {
     const oneValue = await this.prisma.racer.findUnique({
       where: {
         id: id,
@@ -66,13 +90,13 @@ export class RacerService {
     });
 
     if (oneValue === null) {
-      return null as any;
+      return null;
     }
 
     return oneValue;
   }
 
-  async remove(id: number): Promise<Racer> {
+  async remove(id: number): Promise<Racer | null> {
     const checkIndex = await this.prisma.racer.findUnique({
       where: {
         id: id,
@@ -80,7 +104,7 @@ export class RacerService {
     });
 
     if (checkIndex === null) {
-      return null as any;
+      return null;
     }
 
     return await this.prisma.racer.delete({
@@ -149,28 +173,18 @@ export class RacerService {
             throw new Error('Name is required');
           }
 
-          // Validate rank
-          const validRanks = [
-            'lion',
-            'tiger',
-            'wolf',
-            'bear',
-            'webelos',
-            'aol',
-            'N/A',
-          ];
-          const normalizedRank = rank.toLowerCase();
-          if (!validRanks.includes(normalizedRank)) {
-            throw new Error(
-              `Invalid rank: ${rank}. Must be one of: ${validRanks.join(', ')}`,
-            );
-          }
-
           const validRacerTypes = ['cub', 'sibling', 'adult'];
           const normalizedRacerType = racerType.toLowerCase();
           if (!validRacerTypes.includes(normalizedRacerType)) {
             throw new Error(
               `Invalid racerType: ${racerType}. Must be one of: ${validRacerTypes.join(', ')}`,
+            );
+          }
+
+          const normalizedRank = normalizeImportRank(rank, normalizedRacerType);
+          if (!VALID_RANKS.includes(normalizedRank)) {
+            throw new Error(
+              `Invalid rank: ${rank}. Must be one of: ${VALID_RANKS.join(', ')}. Siblings and adults can also use N/A or leave it blank.`,
             );
           }
           // Create racer
@@ -184,16 +198,21 @@ export class RacerService {
           this.logger.log(`Successfully created racer: ${name}`);
           results.success++;
         } catch (error) {
-          this.logger.error(`Error processing line: ${line}`, error.stack);
+          this.logger.error(
+            `Error processing line: ${line}`,
+            errorStack(error),
+          );
           results.failed++;
           results.errors.push(
-            `Failed to import racer from line: ${line}. Error: ${error.message}`,
+            `Failed to import racer from line: ${line}. Error: ${errorMessage(error)}`,
           );
         }
       }
     } catch (error) {
-      this.logger.error('Fatal error during import:', error.stack);
-      throw new BadRequestException(`CSV import failed: ${error.message}`);
+      this.logger.error('Fatal error during import:', errorStack(error));
+      throw new BadRequestException(
+        `CSV import failed: ${errorMessage(error)}`,
+      );
     }
 
     this.logger.log(`Import completed: ${JSON.stringify(results)}`);

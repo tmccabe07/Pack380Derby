@@ -16,6 +16,7 @@ describe('RaceController', () => {
     findOne: jest.fn(),
     update: jest.fn(),
     remove: jest.fn(),
+    findHeatsForRace: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -75,6 +76,24 @@ describe('RaceController', () => {
     it('throws NotFoundException when the race does not exist', async () => {
       raceService.remove.mockResolvedValue(null);
       await expect(controller.remove('999')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('findHeatsForRace', () => {
+    it('returns the heats for the race', async () => {
+      const heats = [{ id: 1, raceId: 1, heatId: 1, lane: 1 }];
+      raceService.findOne.mockResolvedValue(race);
+      raceService.findHeatsForRace.mockResolvedValue(heats);
+      await expect(controller.findHeatsForRace(1)).resolves.toEqual(heats);
+      expect(raceService.findHeatsForRace).toHaveBeenCalledWith(1);
+    });
+
+    it('throws NotFoundException and skips the heat lookup when the race does not exist', async () => {
+      raceService.findOne.mockResolvedValue(null);
+      await expect(controller.findHeatsForRace(999)).rejects.toThrow(
+        new NotFoundException('Race with ID 999 does not exist.'),
+      );
+      expect(raceService.findHeatsForRace).not.toHaveBeenCalled();
     });
   });
 });

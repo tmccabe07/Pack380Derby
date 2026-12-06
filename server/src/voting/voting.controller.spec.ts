@@ -4,11 +4,9 @@ import { VotingService } from './voting.service';
 import { CreateVoteDto } from './dto/create-vote.dto';
 import { CreateVoteCategoryDto } from './dto/create-vote-category.dto';
 import { UpdateVoteCategoryDto } from './dto/update-vote-category.dto';
-import { PrismaService } from '../prisma/prisma.service';
 
 describe('VotingController', () => {
   let controller: VotingController;
-  let service: VotingService;
 
   const mockVotingService = {
     createCategory: jest.fn(),
@@ -37,7 +35,6 @@ describe('VotingController', () => {
     }).compile();
 
     controller = module.get<VotingController>(VotingController);
-    service = module.get<VotingService>(VotingService);
   });
 
   it('should be defined', () => {

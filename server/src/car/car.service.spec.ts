@@ -8,7 +8,6 @@ import { PrismaService } from '../prisma/prisma.service';
 
 describe('CarService', () => {
   let service: CarService;
-  let prismaService: PrismaService;
 
   const mockCar: Car = {
     id: 1,
@@ -41,7 +40,6 @@ describe('CarService', () => {
     }).compile();
 
     service = module.get<CarService>(CarService);
-    prismaService = module.get<PrismaService>(PrismaService);
   });
 
   afterEach(() => {

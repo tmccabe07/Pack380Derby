@@ -145,14 +145,14 @@ export class RaceProgressionService {
     return null;
   }
 
-  async determineAdvancingResults(
+  determineAdvancingResults(
     results: RaceResult[],
     targetCount: number,
-  ): Promise<{
+  ): {
     advancing: number[];
     needsTiebreaker: boolean;
     tiedCarIds: number[];
-  }> {
+  } {
     // Handle empty results
     if (!results.length) {
       return { advancing: [], needsTiebreaker: false, tiedCarIds: [] };

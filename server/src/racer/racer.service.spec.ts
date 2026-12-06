@@ -78,23 +78,23 @@ describe('RacerService', () => {
   });
 
   describe('getOne', () => {
-    it('should get a single racer', () => {
-      expect(service.findOne(1)).resolves.toEqual(oneRacer);
+    it('should get a single racer', async () => {
+      await expect(service.findOne(1)).resolves.toEqual(oneRacer);
     });
 
-    it('should return error message due to invalid id', () => {
-      const dbSpy = jest
+    it('should return error message due to invalid id', async () => {
+      jest
         .spyOn(prisma.racer, 'findUnique')
         .mockRejectedValueOnce(new Error('Racer with 4 does not exist.'));
-      expect(service.findOne(4)).rejects.toThrow(
+      await expect(service.findOne(4)).rejects.toThrow(
         'Racer with 4 does not exist.',
       );
     });
   });
 
   describe('createOne', () => {
-    it('should successfully create a cub', () => {
-      expect(
+    it('should successfully create a cub', async () => {
+      await expect(
         service.createRacer({
           name: 'Racer 1',
           den: '8',
@@ -104,10 +104,10 @@ describe('RacerService', () => {
     });
 
     it('should return error message due to invalid rank', async () => {
-      const dbSpy = jest
+      jest
         .spyOn(prisma.racer, 'create')
         .mockRejectedValueOnce(new Error('Invalid Rank'));
-      expect(
+      await expect(
         service.createRacer({ name: 'Racer 1', den: '8', rank: 'tigger' }),
       ).rejects.toThrow('Invalid Rank');
     });
@@ -124,25 +124,27 @@ describe('RacerService', () => {
     });
 
     it('should return error message due to invalid id', async () => {
-      const dbSpy = jest
+      jest
         .spyOn(prisma.racer, 'update')
         .mockRejectedValueOnce(new Error('Racer with 4 does not exist.'));
-      expect(
+      await expect(
         service.update(4, { name: 'Racer 1', den: '8', rank: 'tiger' }),
       ).rejects.toThrow('Racer with 4 does not exist.');
     });
   });
 
   describe('deleteOne', () => {
-    it('should return value of deleted', () => {
-      expect(service.remove(1)).resolves.toEqual(oneRacer);
+    it('should return value of deleted', async () => {
+      await expect(service.remove(1)).resolves.toEqual(oneRacer);
     });
 
-    it('should return error message due to invalid id', () => {
-      const dbSpy = jest
+    it('should return error message due to invalid id', async () => {
+      jest
         .spyOn(prisma.racer, 'delete')
         .mockRejectedValueOnce(new Error('Racer with 4 does not exist.'));
-      expect(service.remove(4)).rejects.toThrow('Racer with 4 does not exist.');
+      await expect(service.remove(4)).rejects.toThrow(
+        'Racer with 4 does not exist.',
+      );
     });
   });
 
@@ -153,7 +155,6 @@ describe('RacerService', () => {
 
 describe('RacerServiceAdult', () => {
   let service: RacerService;
-  let prisma: PrismaService;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -167,12 +168,11 @@ describe('RacerServiceAdult', () => {
     }).compile();
 
     service = module.get<RacerService>(RacerService);
-    prisma = module.get<PrismaService>(PrismaService);
   });
 
   describe('createAdult', () => {
-    it('should successfully create an adult', () => {
-      expect(
+    it('should successfully create an adult', async () => {
+      await expect(
         service.createRacer({
           name: 'Racer 3',
           den: 'adult',
@@ -185,7 +185,6 @@ describe('RacerServiceAdult', () => {
 
 describe('RacerServiceSibling', () => {
   let service: RacerService;
-  let prisma: PrismaService;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -199,12 +198,11 @@ describe('RacerServiceSibling', () => {
     }).compile();
 
     service = module.get<RacerService>(RacerService);
-    prisma = module.get<PrismaService>(PrismaService);
   });
 
   describe('createAdult', () => {
-    it('should successfully create a sibling', () => {
-      expect(
+    it('should successfully create a sibling', async () => {
+      await expect(
         service.createRacer({
           name: 'Racer 4',
           den: 'sibling',

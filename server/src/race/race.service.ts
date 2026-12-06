@@ -7,6 +7,7 @@ import { RaceStage, RacerType } from '../common/types/race.types';
 import { RaceProgressionService } from './services/race-progression.service';
 import { RaceGenerationService } from './services/race-generation.service';
 import { CompetitionService } from '../competition/competition.service';
+import { errorMessage } from '../common/utils/error';
 
 @Injectable()
 export class RaceService {
@@ -82,14 +83,11 @@ export class RaceService {
       );
 
       // Determine who definitely advances and who was tied from prelims
-      const {
-        advancing: definitelyAdvancing,
-        needsTiebreaker,
-        tiedCarIds,
-      } = await this.progression.determineAdvancingResults(
-        prelimResults,
-        advancingCount,
-      );
+      const { advancing: definitelyAdvancing, tiedCarIds } =
+        this.progression.determineAdvancingResults(
+          prelimResults,
+          advancingCount,
+        );
 
       this.logger.debug(
         `definitelyAdvancing from prelims: ${JSON.stringify(definitelyAdvancing)}`,
@@ -148,10 +146,7 @@ export class RaceService {
       );
 
       const { advancing, needsTiebreaker, tiedCarIds } =
-        await this.progression.determineAdvancingResults(
-          results,
-          advancingCount,
-        );
+        this.progression.determineAdvancingResults(results, advancingCount);
 
       this.logger.debug(`needsTiebreaker: ${needsTiebreaker}`);
       this.logger.debug(`tiedCarIds: ${JSON.stringify(tiedCarIds)}`);
@@ -192,7 +187,7 @@ export class RaceService {
     });
   }
 
-  async findOne(id: number): Promise<Race> {
+  async findOne(id: number): Promise<Race | null> {
     const oneValue = await this.prisma.race.findUnique({
       where: {
         id: id,
@@ -200,7 +195,7 @@ export class RaceService {
     });
 
     if (oneValue === null) {
-      return null as any;
+      return null;
     }
 
     return oneValue;
@@ -386,7 +381,7 @@ export class RaceService {
     }));
   }
 
-  async update(id: number, updateRaceDto: UpdateRaceDto): Promise<Race> {
+  async update(id: number, updateRaceDto: UpdateRaceDto): Promise<Race | null> {
     const checkIndex = await this.prisma.race.findUnique({
       where: {
         id: id,
@@ -394,7 +389,7 @@ export class RaceService {
     });
 
     if (checkIndex === null) {
-      return null as any;
+      return null;
     }
 
     return await this.prisma.race.update({
@@ -405,7 +400,7 @@ export class RaceService {
     });
   }
 
-  async remove(id: number): Promise<Race> {
+  async remove(id: number): Promise<Race | null> {
     const checkIndex = await this.prisma.race.findUnique({
       where: {
         id: id,
@@ -413,7 +408,7 @@ export class RaceService {
     });
 
     if (checkIndex === null) {
-      return null as any;
+      return null;
     }
 
     // Delete associated HeatLane records first due to foreign key constraint
@@ -533,13 +528,15 @@ export class RaceService {
           console.error('Error processing line:', line, error);
           results.failed++;
           results.errors.push(
-            `Failed to import race from line: ${line}. Error: ${error.message}`,
+            `Failed to import race from line: ${line}. Error: ${errorMessage(error)}`,
           );
         }
       }
     } catch (error) {
       console.error('Fatal error during import:', error);
-      throw new BadRequestException(`CSV import failed: ${error.message}`);
+      throw new BadRequestException(
+        `CSV import failed: ${errorMessage(error)}`,
+      );
     }
 
     console.log('Import completed:', results);

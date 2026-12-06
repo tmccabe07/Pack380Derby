@@ -54,7 +54,7 @@ export class RaceController {
     description: 'The found race',
     type: RaceResponseDto,
   })
-  async findOne(@Param('id') id: string): Promise<Race> {
+  async findOne(@Param('id') id: string): Promise<Race | null> {
     return await this.raceService.findOne(+id);
   }
 

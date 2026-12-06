@@ -3,6 +3,7 @@ import { CreateHeatLaneDto } from './dto/create-heat-lane.dto';
 import { UpdateHeatLaneDto } from './dto/update-heat-lane.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { HeatLane, Prisma } from '@prisma/client';
+import { errorMessage, errorStack } from '../common/utils/error';
 
 @Injectable()
 export class HeatLaneService {
@@ -11,7 +12,10 @@ export class HeatLaneService {
   constructor(private prisma: PrismaService) {}
 
   async create(createHeatLaneDto: CreateHeatLaneDto): Promise<HeatLane> {
-    const data: any = {
+    // car and race are connected only when their ids are given, as before. If
+    // either is missing, Prisma rejects the create because both are required.
+    const data: Omit<Prisma.HeatLaneCreateInput, 'car' | 'race'> &
+      Partial<Pick<Prisma.HeatLaneCreateInput, 'car' | 'race'>> = {
       lane: createHeatLaneDto.lane,
       result: createHeatLaneDto.result,
       heatId: createHeatLaneDto.heatId,
@@ -27,7 +31,9 @@ export class HeatLaneService {
       data.race = { connect: { id: createHeatLaneDto.raceId } };
     }
 
-    return await this.prisma.heatLane.create({ data });
+    return await this.prisma.heatLane.create({
+      data: data as Prisma.HeatLaneCreateInput,
+    });
   }
 
   async findAll(): Promise<HeatLane[]> {
@@ -47,7 +53,7 @@ export class HeatLaneService {
     });
   }
 
-  async findOne(id: number): Promise<HeatLane> {
+  async findOne(id: number): Promise<HeatLane | null> {
     const oneValue = await this.prisma.heatLane.findUnique({
       where: {
         id: id,
@@ -62,7 +68,7 @@ export class HeatLaneService {
     });
 
     if (oneValue === null) {
-      return null as any;
+      return null;
     }
 
     return oneValue;
@@ -92,7 +98,7 @@ export class HeatLaneService {
   async update(
     id: number,
     updateHeatLaneDto: UpdateHeatLaneDto,
-  ): Promise<HeatLane> {
+  ): Promise<HeatLane | null> {
     const checkIndex = await this.prisma.heatLane.findUnique({
       where: {
         id: id,
@@ -100,7 +106,7 @@ export class HeatLaneService {
     });
 
     if (checkIndex === null) {
-      return null as any;
+      return null;
     }
 
     return await this.prisma.heatLane.update({
@@ -111,7 +117,7 @@ export class HeatLaneService {
     });
   }
 
-  async updateResult(id: number, result: number): Promise<HeatLane> {
+  async updateResult(id: number, result: number): Promise<HeatLane | null> {
     const checkIndex = await this.prisma.heatLane.findUnique({
       where: {
         id: id,
@@ -119,7 +125,7 @@ export class HeatLaneService {
     });
 
     if (checkIndex === null) {
-      return null as any;
+      return null;
     }
 
     const data = {
@@ -140,7 +146,7 @@ export class HeatLaneService {
     });
   }
 
-  async remove(id: number): Promise<HeatLane> {
+  async remove(id: number): Promise<HeatLane | null> {
     const checkIndex = await this.prisma.heatLane.findUnique({
       where: {
         id: id,
@@ -148,7 +154,7 @@ export class HeatLaneService {
     });
 
     if (checkIndex === null) {
-      return null as any;
+      return null;
     }
 
     return await this.prisma.heatLane.delete({
@@ -284,16 +290,21 @@ export class HeatLaneService {
           );
           results.success++;
         } catch (error) {
-          this.logger.error(`Error processing line: ${line}`, error.stack);
+          this.logger.error(
+            `Error processing line: ${line}`,
+            errorStack(error),
+          );
           results.failed++;
           results.errors.push(
-            `Failed to import heat lane from line: ${line}. Error: ${error.message}`,
+            `Failed to import heat lane from line: ${line}. Error: ${errorMessage(error)}`,
           );
         }
       }
     } catch (error) {
-      this.logger.error('Fatal error during import:', error.stack);
-      throw new BadRequestException(`CSV import failed: ${error.message}`);
+      this.logger.error('Fatal error during import:', errorStack(error));
+      throw new BadRequestException(
+        `CSV import failed: ${errorMessage(error)}`,
+      );
     }
 
     this.logger.log(`Import completed: ${JSON.stringify(results)}`);

@@ -44,12 +44,12 @@ API_BEARER_TOKEN="a8f5c9e2b1d4a7c3f6e9b2d5a8c1f4e7"
 
 ### Step 3: Configure the Next.js Client
 
-1. Open `app/.env.local` (create it if it doesn't exist)
-2. Set the `NEXT_PUBLIC_API_BEARER_TOKEN` to **the same token** from Step 2:
+1. Open `app/.env` (if it doesn't exist, copy it from `app/env.example`)
+2. Set the `NEXT_PUBLIC_DERBY_API_TOKEN` to **the same token** from Step 2:
 
 ```env
 NEXT_PUBLIC_DERBY_API_URL="http://localhost:3000"
-NEXT_PUBLIC_API_BEARER_TOKEN="a8f5c9e2b1d4a7c3f6e9b2d5a8c1f4e7"
+NEXT_PUBLIC_DERBY_API_TOKEN="a8f5c9e2b1d4a7c3f6e9b2d5a8c1f4e7"
 ```
 
 **Important:** The tokens must match exactly between server and client!
@@ -110,8 +110,8 @@ Expected response: JSON array of racers
 ### Problem: Getting 401 errors in Next.js app
 
 **Solutions:**
-1. Verify `.env.local` exists in the `app` directory
-2. Verify `NEXT_PUBLIC_API_BEARER_TOKEN` is set correctly
+1. Verify `.env` exists in the `app` directory
+2. Verify `NEXT_PUBLIC_DERBY_API_TOKEN` is set correctly
 3. Verify the token matches the server's `API_BEARER_TOKEN`
 4. Restart the Next.js dev server (`npm run dev`)
 5. Hard refresh the browser (Ctrl+Shift+R or Cmd+Shift+R)
@@ -147,7 +147,7 @@ Expected response: JSON array of racers
 
 **Vercel (Next.js):**
 1. Go to Project Settings → Environment Variables
-2. Add `NEXT_PUBLIC_API_BEARER_TOKEN` with your production token
+2. Add `NEXT_PUBLIC_DERBY_API_TOKEN` with your production token
 3. Add `NEXT_PUBLIC_DERBY_API_URL` with your production API URL
 4. Redeploy
 
@@ -181,7 +181,7 @@ export class HealthController {
 ┌─────────────────┐                    ┌──────────────────┐
 │  Next.js Client │                    │  NestJS Server   │
 │                 │                    │                  │
-│  .env.local:    │                    │  dev.env:        │
+│  .env:          │                    │  dev.env:        │
 │  TOKEN="abc123" │    HTTP Request    │  TOKEN="abc123"  │
 │                 │───────────────────>│                  │
 │  API Client     │  Authorization:    │  Auth Guard      │

@@ -1,5 +1,6 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { Prisma } from '@prisma/client';
 import { RankResultsResponseDto } from './dto/rank-results-response.dto';
 import { UnifiedResultsResponseDto } from './dto/unified-results-response.dto';
 
@@ -63,7 +64,7 @@ export class ResultsService {
     }
 
     // Build the where clause based on filters
-    const whereClause: any = {
+    const whereClause: Prisma.HeatLaneWhereInput = {
       result: {
         not: 0, // Only include records with actual results
       },
@@ -258,12 +259,6 @@ export class ResultsService {
         totalPlace: number;
       }
     >();
-
-    console.log('API: Heat lanes considered for non-finals:', heatLanes);
-    console.log(
-      `API: carHighestStage map before processing:`,
-      Array.from(carHighestStage.entries()),
-    );
 
     heatLanes.forEach((lane) => {
       if (lane.carId && lane.result !== null && lane.raceType !== null) {

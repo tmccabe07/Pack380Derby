@@ -1,14 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { NotFoundException } from '@nestjs/common';
 import { VotingController } from './voting.controller';
 import { VotingService } from './voting.service';
 import { CreateVoteDto } from './dto/create-vote.dto';
 import { CreateVoteCategoryDto } from './dto/create-vote-category.dto';
 import { UpdateVoteCategoryDto } from './dto/update-vote-category.dto';
-import { PrismaService } from '../prisma/prisma.service';
 
 describe('VotingController', () => {
   let controller: VotingController;
-  let service: VotingService;
 
   const mockVotingService = {
     createCategory: jest.fn(),
@@ -26,6 +25,7 @@ describe('VotingController', () => {
   };
 
   beforeEach(async () => {
+    jest.resetAllMocks();
     const module: TestingModule = await Test.createTestingModule({
       controllers: [VotingController],
       providers: [
@@ -37,7 +37,6 @@ describe('VotingController', () => {
     }).compile();
 
     controller = module.get<VotingController>(VotingController);
-    service = module.get<VotingService>(VotingService);
   });
 
   it('should be defined', () => {
@@ -230,13 +229,13 @@ describe('VotingController', () => {
       expect(mockVotingService.findOne).toHaveBeenCalledWith(voteId);
     });
 
-    it('should return null for non-existent vote', async () => {
+    it('should throw NotFoundException for non-existent vote', async () => {
       const voteId = 999;
       mockVotingService.findOne.mockResolvedValue(null);
 
-      const result = await controller.findOne(voteId);
-
-      expect(result).toBeNull();
+      await expect(controller.findOne(voteId)).rejects.toThrow(
+        new NotFoundException('Vote with 999 does not exist.'),
+      );
       expect(mockVotingService.findOne).toHaveBeenCalledWith(voteId);
     });
   });
@@ -252,12 +251,20 @@ describe('VotingController', () => {
         score: 8,
       };
 
+      mockVotingService.findOne.mockResolvedValue(expectedResult);
       mockVotingService.remove.mockResolvedValue(expectedResult);
 
       const result = await controller.remove(voteId);
 
       expect(result).toEqual(expectedResult);
       expect(mockVotingService.remove).toHaveBeenCalledWith(voteId);
+    });
+
+    it('should throw NotFoundException and not delete a non-existent vote', async () => {
+      mockVotingService.findOne.mockResolvedValue(null);
+
+      await expect(controller.remove(999)).rejects.toThrow(NotFoundException);
+      expect(mockVotingService.remove).not.toHaveBeenCalled();
     });
   });
 });

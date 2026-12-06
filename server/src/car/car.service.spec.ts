@@ -3,12 +3,10 @@ import { CarService } from './car.service';
 import { Car } from '@prisma/client';
 import { CreateCarDto } from './dto/create-car.dto';
 import { UpdateCarDto } from './dto/update-car.dto';
-import { NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 describe('CarService', () => {
   let service: CarService;
-  let prismaService: PrismaService;
 
   const mockCar: Car = {
     id: 1,
@@ -41,7 +39,6 @@ describe('CarService', () => {
     }).compile();
 
     service = module.get<CarService>(CarService);
-    prismaService = module.get<PrismaService>(PrismaService);
   });
 
   afterEach(() => {
@@ -124,9 +121,9 @@ describe('CarService', () => {
       expect(result).toEqual(mockCar);
     });
 
-    // Documents current behaviour: the service resolves null for a missing car.
-    // Switching to NotFoundException is tracked in issue #80.
-    it('should resolve null when car not found', async () => {
+    // The service returns null for a missing car; CarController turns that
+    // into a 404 (covered in car.controller.spec.ts).
+    it('should return null when car not found', async () => {
       mockPrismaService.car.findUnique.mockResolvedValue(null);
 
       await expect(service.findOne(999)).resolves.toBeNull();
@@ -156,14 +153,13 @@ describe('CarService', () => {
       expect(result).toEqual(updatedCar);
     });
 
-    // Documents current behaviour: the service resolves null for a missing car.
-    // Switching to NotFoundException is tracked in issue #80.
-    it('should resolve null when updating non-existent car', async () => {
+    it('should return null and not update when car not found', async () => {
       const updateCarDto: UpdateCarDto = { name: 'Updated Car' };
 
       mockPrismaService.car.findUnique.mockResolvedValue(null);
 
       await expect(service.update(999, updateCarDto)).resolves.toBeNull();
+      expect(mockPrismaService.car.update).not.toHaveBeenCalled();
     });
   });
 
@@ -182,12 +178,11 @@ describe('CarService', () => {
       });
     });
 
-    // Documents current behaviour: the service resolves null for a missing car.
-    // Switching to NotFoundException is tracked in issue #80.
-    it('should resolve null when removing non-existent car', async () => {
+    it('should return null and not delete when car not found', async () => {
       mockPrismaService.car.findUnique.mockResolvedValue(null);
 
       await expect(service.remove(999)).resolves.toBeNull();
+      expect(mockPrismaService.car.delete).not.toHaveBeenCalled();
     });
   });
 });

@@ -11,7 +11,8 @@ This file is the single source of project conventions for humans and AI agents.
 | `server/` | NestJS REST API (port 3000). Prisma schema and migrations in `server/prisma/`. API docs at `/api/docs`. |
 | `app/` | Next.js web app (port 3001). Vitest unit tests, Playwright e2e in `app/tests/`. |
 | `tests/`, `playwright.config.ts` | Root-level Playwright UI tests. |
-| `data/`, `test-data/` | Small synthetic seed and import files. The only event data allowed in git. |
+| `server/test/fixtures/`, `test-data/` | Small synthetic seed and import files. The only event data allowed in git. |
+| `data/`, `backup/` | Local-only real exports and backups. Git-ignored; see README "Event data and exports". |
 | `iac/` | Terraform. Don't touch unless the issue asks. |
 | `docs/decisions/` | Decision records. Check before reversing a past decision; add a record for significant new ones. |
 
@@ -60,7 +61,7 @@ Run lint and tests for every package you changed before opening a PR.
 
 - `.env`, `*.env`, tokens, passwords, certificates, `iac/derby.pem`
 - Terraform state or `*.tfvars`
-- Real event data: scout names, registrations, race results. Use synthetic data in `data/` or `test-data/`.
+- Real event data: scout names, registrations, race results. Use synthetic data in `server/test/fixtures/` or `test-data/`; make fixtures from real exports with `server/scripts/anonymize-export.ts`.
 - Build output (`dist/`, `build/`, `.next/`), `.vs/`
 
 ## Workflow and definition of done

@@ -1,0 +1,13 @@
+# Decision records
+
+Short records of significant project decisions and why they were made.
+
+- One file per decision: `NNNN-short-title.md`, numbered in order.
+- Sections: Status, Date, Issue / PR, Context, Decision, Consequences.
+- Don't rewrite an accepted record. To change a decision, add a new record and mark the old one `Superseded by NNNN`.
+
+| # | Decision | Status |
+|---|----------|--------|
+| [0001](0001-remove-mcp-server.md) | Remove the sample MCP server | Accepted |
+| [0002](0002-persist-competition-config.md) | Persist competition configuration and update lanes in one request | Accepted |
+| [0003](0003-line-endings.md) | Use LF line endings in every checkout | Accepted |

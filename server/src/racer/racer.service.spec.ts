@@ -3,10 +3,10 @@ import { RacerService } from './racer.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 const racerArray = [
-  { name: 'Racer 1', den: '8', rank: 'tiger'},
-  { name: 'Racer 2', den: '10', rank: 'lion'},
-  { name: 'Racer 3', den: 'adult', rank: 'adult'},
-  { name: 'Racer 4', den: 'sibling', rank: 'sibling'},
+  { name: 'Racer 1', den: '8', rank: 'tiger' },
+  { name: 'Racer 2', den: '10', rank: 'lion' },
+  { name: 'Racer 3', den: 'adult', rank: 'adult' },
+  { name: 'Racer 4', den: 'sibling', rank: 'sibling' },
 ];
 
 const oneRacer = racerArray[0];
@@ -35,7 +35,7 @@ const adultdb = {
     update: jest.fn().mockResolvedValue(oneAdult),
     delete: jest.fn().mockResolvedValue(oneAdult),
   },
-}
+};
 
 const oneSibling = racerArray[3];
 
@@ -49,8 +49,7 @@ const siblingdb = {
     update: jest.fn().mockResolvedValue(oneSibling),
     delete: jest.fn().mockResolvedValue(oneSibling),
   },
-}
-
+};
 
 describe('RacerService', () => {
   let service: RacerService;
@@ -87,11 +86,13 @@ describe('RacerService', () => {
       const dbSpy = jest
         .spyOn(prisma.racer, 'findUnique')
         .mockRejectedValueOnce(new Error('Racer with 4 does not exist.'));
-      expect(service.findOne(4)).rejects.toThrow('Racer with 4 does not exist.')
+      expect(service.findOne(4)).rejects.toThrow(
+        'Racer with 4 does not exist.',
+      );
     });
   });
 
-   describe('createOne', () => {
+  describe('createOne', () => {
     it('should successfully create a cub', () => {
       expect(
         service.createRacer({
@@ -106,7 +107,9 @@ describe('RacerService', () => {
       const dbSpy = jest
         .spyOn(prisma.racer, 'create')
         .mockRejectedValueOnce(new Error('Invalid Rank'));
-      expect(service.createRacer({name: 'Racer 1', den: '8', rank: 'tigger'})).rejects.toThrow('Invalid Rank')
+      expect(
+        service.createRacer({ name: 'Racer 1', den: '8', rank: 'tigger' }),
+      ).rejects.toThrow('Invalid Rank');
     });
   });
 
@@ -125,7 +128,9 @@ describe('RacerService', () => {
       const dbSpy = jest
         .spyOn(prisma.racer, 'update')
         .mockRejectedValueOnce(new Error('Racer with 4 does not exist.'));
-      expect(service.update(4, {id: 4, name: 'Racer 1', den: '8', rank: 'tiger'})).rejects.toThrow('Racer with 4 does not exist.')
+      expect(
+        service.update(4, { id: 4, name: 'Racer 1', den: '8', rank: 'tiger' }),
+      ).rejects.toThrow('Racer with 4 does not exist.');
     });
   });
 
@@ -138,22 +143,20 @@ describe('RacerService', () => {
       const dbSpy = jest
         .spyOn(prisma.racer, 'delete')
         .mockRejectedValueOnce(new Error('Racer with 4 does not exist.'));
-      expect(service.remove(4)).rejects.toThrow('Racer with 4 does not exist.')
+      expect(service.remove(4)).rejects.toThrow('Racer with 4 does not exist.');
     });
   });
 
   /*it('should be defined', () => {
     expect(service).toBeDefined();
   });*/
-
-
 });
 
 describe('RacerServiceAdult', () => {
   let service: RacerService;
   let prisma: PrismaService;
 
-beforeEach(async () => {
+  beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RacerService,
@@ -168,7 +171,6 @@ beforeEach(async () => {
     prisma = module.get<PrismaService>(PrismaService);
   });
 
-
   describe('createAdult', () => {
     it('should successfully create an adult', () => {
       expect(
@@ -180,14 +182,13 @@ beforeEach(async () => {
       ).resolves.toEqual(oneAdult);
     });
   });
-
 });
 
 describe('RacerServiceSibling', () => {
   let service: RacerService;
   let prisma: PrismaService;
 
-beforeEach(async () => {
+  beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RacerService,
@@ -202,7 +203,6 @@ beforeEach(async () => {
     prisma = module.get<PrismaService>(PrismaService);
   });
 
-
   describe('createAdult', () => {
     it('should successfully create a sibling', () => {
       expect(
@@ -214,5 +214,4 @@ beforeEach(async () => {
       ).resolves.toEqual(oneSibling);
     });
   });
-
 });

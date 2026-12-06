@@ -6,6 +6,6 @@ import { CarController } from './car.controller';
 @Module({
   controllers: [CarController],
   providers: [CarService, PrismaService],
-  exports: [CarService]
+  exports: [CarService],
 })
 export class CarModule {}

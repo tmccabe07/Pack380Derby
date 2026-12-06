@@ -123,6 +123,12 @@ dist
 # Stores VSCode versions used for testing VSCode extensions
 .vscode-test
 
+# Visual Studio local settings and caches (#132)
+.vs/
+
+# macOS Finder metadata, in any folder
+.DS_Store
+
 # yarn v2
 .yarn/cache
 .yarn/unplugged
@@ -130,11 +136,18 @@ dist
 .yarn/install-state.gz
 .pnp.*
 
-# Playwright
-/test-results/
-/playwright-report/
-/blob-report/
+# Playwright output, in any folder (root, app/, ...)
+test-results/
+playwright-report/
+blob-report/
 /playwright/.cache/
+
+# Real event data: database exports and backups contain scout names and
+# photos. Ignore the whole folders rather than filename patterns, so an
+# export with any suffix stays local. Synthetic fixtures live in
+# server/test/fixtures/ instead. See README "Event data and exports".
+/data/
+/backup/
 
 # Terraform
 .terraform/

@@ -2,13 +2,14 @@
 import { VotingCategory } from "@/types/VotingCategory";
 import { useEffect, useState } from "react";
 import {
-  getConfiguration,
+  getCompetitionConfig,
   updateConfiguration,
-  getMultipliers,
-  updateSemifinalMultiplier,
-  updateFinalMultiplier,
+  updateMultipliers,
+  type CompetitionConfig as CompetitionConfigData,
   getVotingCategories,
   updateVotingCategories,
+  parseLaneList,
+  LANE_LIST_FORMAT_MESSAGE,
 } from "@/lib/api/competition";
 import { useAdmin } from "@/hooks/useAdmin";
 import { log } from "@/lib/utils/log";
@@ -19,13 +20,16 @@ export default function CompetitionConfig() {
   const [votingCategories, setVotingCategories] = useState<VotingCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Save errors are shown next to their form (not in place of the page) so the
+  // volunteer keeps what they typed and can correct it.
+  const [laneError, setLaneError] = useState<string | null>(null);
+  const [multiplierError, setMultiplierError] = useState<string | null>(null);
   const { isAdmin } = useAdmin();
 
   useEffect(() => {
-    Promise.all([getConfiguration(), getMultipliers(), getVotingCategories()])
-      .then(([cfg, mult, categories]) => {
-        setConfig(cfg);
-        setMultipliers(mult);
+    Promise.all([getCompetitionConfig(), getVotingCategories()])
+      .then(([cfg, categories]) => {
+        showConfig(cfg);
         // cats.categories is expected to be array of { name, description }
         log("Fetched voting categories:", categories);
         setVotingCategories(categories || []);
@@ -33,6 +37,12 @@ export default function CompetitionConfig() {
       .catch(() => setError("Failed to load competition config"))
       .finally(() => setLoading(false));
   }, []);
+
+  // Lanes and multipliers come from the same /competition/config response.
+  function showConfig(cfg: CompetitionConfigData) {
+    setConfig({ numLanes: cfg.numLanes, usableLanes: cfg.usableLanes });
+    setMultipliers({ semifinalMultiplier: cfg.semifinalMultiplier, finalMultiplier: cfg.finalMultiplier });
+  }
 
   async function handleVotingCategoriesUpdate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -56,12 +66,16 @@ export default function CompetitionConfig() {
     e.preventDefault();
     const form = e.currentTarget;
     const numLanes = Number((form.numLanes as HTMLInputElement).value);
-    const usableLanes = (form.usableLanes as HTMLInputElement).value.split(",").map((n: string) => Number(n.trim())).filter(Boolean);
+    const usableLanes = parseLaneList((form.usableLanes as HTMLInputElement).value);
+    if (usableLanes === null) {
+      setLaneError(LANE_LIST_FORMAT_MESSAGE);
+      return;
+    }
     try {
-      await updateConfiguration({ numLanes, usableLanes });
-      setConfig(await getConfiguration());
-    } catch {
-      setError("Failed to update configuration");
+      showConfig(await updateConfiguration({ numLanes, usableLanes }));
+      setLaneError(null);
+    } catch (err) {
+      setLaneError(err instanceof Error ? err.message : "Failed to update configuration");
     }
   }
 
@@ -71,11 +85,11 @@ export default function CompetitionConfig() {
     const semi = Number((form.semifinal as HTMLInputElement).value);
     const final = Number((form.final as HTMLInputElement).value);
     try {
-      await updateSemifinalMultiplier(semi);
-      await updateFinalMultiplier(final);
-      setMultipliers(await getMultipliers());
-    } catch {
-      setError("Failed to update multipliers");
+      // One request, so a rejected value can't leave the other one half-saved.
+      showConfig(await updateMultipliers({ semifinalMultiplier: semi, finalMultiplier: final }));
+      setMultiplierError(null);
+    } catch (err) {
+      setMultiplierError(err instanceof Error ? err.message : "Failed to update multipliers");
     }
   }
 
@@ -150,6 +164,7 @@ export default function CompetitionConfig() {
               <input name="numLanes" type="number" min={1} max={6} defaultValue={config.numLanes} className="border p-2 w-24 mr-2" disabled={!isAdmin} />
               <input name="usableLanes" type="text" defaultValue={config.usableLanes?.join(", ")} className="border p-2 w-48 mr-2" disabled={!isAdmin} />
               <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700" disabled={!isAdmin}>Update</button>
+              {laneError && <p role="alert" className="text-red-600">{laneError}</p>}
             </form>
           </>
         ) : (
@@ -167,6 +182,7 @@ export default function CompetitionConfig() {
               <input name="semifinal" type="number" min={1} max={10} defaultValue={multipliers.semifinalMultiplier} className="border p-2 w-24 mr-2" disabled={!isAdmin} />
               <input name="final" type="number" min={1} max={10} defaultValue={multipliers.finalMultiplier} className="border p-2 w-24 mr-2" disabled={!isAdmin} />
               <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700" disabled={!isAdmin}>Update</button>
+              {multiplierError && <p role="alert" className="text-red-600">{multiplierError}</p>}
             </form>
           </>
         ) : (

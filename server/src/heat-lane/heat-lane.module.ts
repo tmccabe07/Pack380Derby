@@ -6,6 +6,6 @@ import { PrismaService } from '../prisma/prisma.service';
 @Module({
   controllers: [HeatLaneController],
   providers: [HeatLaneService, PrismaService],
-  exports: [HeatLaneService]
+  exports: [HeatLaneService],
 })
 export class HeatLaneModule {}

@@ -1,18 +1,14 @@
-import { DERBY_API_URL, DERBY_API_TOKEN } from "../config/apiConfig";
-import { getSessionPassword, getApiAuthToken } from "@/lib/auth/session";
+import { DERBY_API_URL } from "../config/apiConfig";
+import { getSessionPassword } from "@/lib/auth/session";
 
 export async function fetchPinewoodAPI(path: string, options: RequestInit = {}) {
+  // The password typed at login is the bearer token. There's deliberately no
+  // fallback token built into the app: anything in NEXT_PUBLIC_* ships to every
+  // browser. A caller may pass its own Authorization header (login does).
   const sessionPassword = getSessionPassword();
-  let authHeader = undefined;
-  if (sessionPassword) {
-    authHeader = `Bearer ${getApiAuthToken(sessionPassword)}`;
-  } else if (DERBY_API_TOKEN) {
-    authHeader = `Bearer ${DERBY_API_TOKEN}`;
-  }
-
   const headers = {
+    ...(sessionPassword ? { Authorization: `Bearer ${sessionPassword}` } : {}),
     ...(options.headers || {}),
-    ...(authHeader ? { Authorization: authHeader } : {}),
     "Content-Type": "application/json",
   };
   const url = `${DERBY_API_URL}${path}`;

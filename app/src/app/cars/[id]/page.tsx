@@ -16,7 +16,7 @@ export default function CarViewPage({ params }: { params: Promise<{ id: string }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
-  const { isAdmin, withAdmin } = useAdmin();
+  const { isAdmin } = useAdmin();
 
   useEffect(() => {
     let ignore = false;
@@ -52,7 +52,7 @@ export default function CarViewPage({ params }: { params: Promise<{ id: string }
     if (!confirm("Are you sure you want to delete this car?")) return;
     const ok = await deleteCarById(car.id);
     if (ok) {
-      router.push(withAdmin("/cars"));
+      router.push("/cars");
     } else {
       alert("Failed to delete car");
     }

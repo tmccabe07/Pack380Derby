@@ -7,12 +7,12 @@ import { useAdmin } from "@/hooks/useAdmin";
 
 export default function CreateRacerPage() {
   const router = useRouter();
-  const { isAdmin, withAdmin } = useAdmin();
+  const { isAdmin } = useAdmin();
 
   async function handleCreateRacer(racer: Racer) {
     try {
       await createRacer(racer);
-      router.push(withAdmin("/racers"));
+      router.push("/racers");
     } catch (error) {
       console.error(error);
       alert("Failed to create racer");

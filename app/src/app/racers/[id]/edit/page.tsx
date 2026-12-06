@@ -9,7 +9,7 @@ import { useAdmin } from "@/hooks/useAdmin";
 export default function EditRacerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
-  const { isAdmin, withAdmin } = useAdmin();
+  const { isAdmin } = useAdmin();
   const [racer, setRacer] = useState<Racer | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +37,7 @@ export default function EditRacerPage({ params }: { params: Promise<{ id: string
     if (!id) return;
     try {
       await updateRacer(id, updatedRacer);
-      router.push(withAdmin("/racers"));
+      router.push("/racers");
     } catch (error) {
       console.error(error);
       alert("Failed to update racer");

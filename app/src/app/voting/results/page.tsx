@@ -5,13 +5,14 @@ import { getVotingCategories } from "@/lib/api/competition";
 import { getVoteScoresByCategory } from "@/lib/api/voting";
 import { fetchCars, Car } from "@/lib/api/cars";
 import CarCard from "@/components/cars/CarCard";
-// import { useAdmin } from "@/hooks/useAdmin";
+import { useAdmin } from "@/hooks/useAdmin";
 import { VoteScore } from "@/lib/api/voting";
 import { VotingCategory } from "@/types/VotingCategory";
 import { log } from "@/lib/utils/log";
 
 export default function VotingAdminPage() {
-  // const { isAdmin } = useAdmin();
+  // Vote totals are organizer only; the API returns 403 to participants.
+  const { isAdmin } = useAdmin();
   const [categories, setCategories] = useState<VotingCategory[]>([]);
   const [results, setResults] = useState<{ [cat: string]: { carId: string | number; votes: number }[] }>({});
   const [loading, setLoading] = useState(true);
@@ -46,13 +47,13 @@ export default function VotingAdminPage() {
     return () => { cancelled = true; };
   }, []);
 
-  // if (!isAdmin) return <Layout><div className="text-center text-red-600">Admin access required.</div></Layout>;
   const [cars, setCars] = useState<Car[]>([]);
 
   useEffect(() => {
     fetchCars().then(setCars).catch(() => setError("Failed to load cars"));
   }, []);
 
+  if (!isAdmin) return <Layout><div className="text-center text-red-600">Organizer access required.</div></Layout>;
   if (loading) return <Layout><div className="text-center text-gray-500">Loading...</div></Layout>;
   if (error) return <Layout><div className="text-center text-red-500">{error}</div></Layout>;
 

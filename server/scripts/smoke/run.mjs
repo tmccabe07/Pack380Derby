@@ -55,8 +55,14 @@ if (!existsSync('dev.env')) {
   process.exit(1);
 }
 const devEnv = readEnvFile('dev.env');
-if (!devEnv.DATABASE_URL || !devEnv.API_BEARER_TOKEN) {
-  console.error('dev.env needs DATABASE_URL and API_BEARER_TOKEN.');
+if (
+  !devEnv.DATABASE_URL ||
+  !devEnv.API_BEARER_TOKEN ||
+  !devEnv.ORGANIZER_TOKEN
+) {
+  console.error(
+    'dev.env needs DATABASE_URL, API_BEARER_TOKEN and ORGANIZER_TOKEN.',
+  );
   process.exit(1);
 }
 if (new URL(devEnv.DATABASE_URL).pathname === `/${SMOKE_DB}`) {
@@ -132,7 +138,10 @@ try {
   await waitForServer();
 
   console.log('Running checks...\n');
-  const results = await runChecks(BASE, devEnv.API_BEARER_TOKEN);
+  const results = await runChecks(BASE, {
+    participant: devEnv.API_BEARER_TOKEN,
+    organizer: devEnv.ORGANIZER_TOKEN,
+  });
   failed = results.filter((r) => !r.pass).length;
   console.log(`\n${results.length - failed} passed, ${failed} failed`);
 } catch (error) {

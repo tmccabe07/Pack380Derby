@@ -3,6 +3,7 @@ import { CreateCarDto } from './dto/create-car.dto';
 import { UpdateCarDto } from './dto/update-car.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { Car } from '@prisma/client';
+import { errorMessage, errorStack } from '../common/utils/error';
 
 @Injectable()
 export class CarService {
@@ -67,7 +68,7 @@ export class CarService {
     });
   }
 
-  async findOne(id: number): Promise<Car> {
+  async findOne(id: number): Promise<Car | null> {
     const oneValue = await this.prisma.car.findUnique({
       where: {
         id: id,
@@ -78,13 +79,13 @@ export class CarService {
     });
 
     if (oneValue === null) {
-      return null as any;
+      return null;
     }
 
     return oneValue;
   }
 
-  async update(id: number, updateCarDto: UpdateCarDto): Promise<Car> {
+  async update(id: number, updateCarDto: UpdateCarDto): Promise<Car | null> {
     const checkIndex = await this.prisma.car.findUnique({
       where: {
         id: id,
@@ -92,7 +93,7 @@ export class CarService {
     });
 
     if (checkIndex === null) {
-      return null as any;
+      return null;
     }
 
     return await this.prisma.car.update({
@@ -103,7 +104,7 @@ export class CarService {
     });
   }
 
-  async remove(id: number): Promise<Car> {
+  async remove(id: number): Promise<Car | null> {
     const checkIndex = await this.prisma.car.findUnique({
       where: {
         id: id,
@@ -111,7 +112,7 @@ export class CarService {
     });
 
     if (checkIndex === null) {
-      return null as any;
+      return null;
     }
 
     return await this.prisma.car.delete({
@@ -216,16 +217,21 @@ export class CarService {
           this.logger.log(`Successfully created car: ${name}`);
           results.success++;
         } catch (error) {
-          this.logger.error(`Error processing line: ${line}`, error.stack);
+          this.logger.error(
+            `Error processing line: ${line}`,
+            errorStack(error),
+          );
           results.failed++;
           results.errors.push(
-            `Failed to import car from line: ${line}. Error: ${error.message}`,
+            `Failed to import car from line: ${line}. Error: ${errorMessage(error)}`,
           );
         }
       }
     } catch (error) {
-      this.logger.error('Fatal error during import:', error.stack);
-      throw new BadRequestException(`CSV import failed: ${error.message}`);
+      this.logger.error('Fatal error during import:', errorStack(error));
+      throw new BadRequestException(
+        `CSV import failed: ${errorMessage(error)}`,
+      );
     }
 
     this.logger.log(`Import completed: ${JSON.stringify(results)}`);

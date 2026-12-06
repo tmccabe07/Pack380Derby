@@ -13,7 +13,7 @@ export class RaceGenerationService {
     private competitionService: CompetitionService,
   ) {}
 
-  private async shuffleCars(cars: Car[]): Promise<Car[]> {
+  private shuffleCars(cars: Car[]): Car[] {
     const shuffled = [...cars];
     for (let i = shuffled.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -135,7 +135,7 @@ export class RaceGenerationService {
     );
 
     // Optionally shuffle the cars
-    const finalCars = await this.shuffleCars(processedCars);
+    const finalCars = this.shuffleCars(processedCars);
 
     // Create heats
     const numHeats = Math.ceil(finalCars.length / effectiveLanesPerHeat);

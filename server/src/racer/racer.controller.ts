@@ -15,7 +15,6 @@ import {
 } from '@nestjs/common';
 import {
   ApiOperation,
-  ApiParam,
   ApiCreatedResponse,
   ApiBadRequestResponse,
   ApiResponse,
@@ -154,7 +153,4 @@ export class RacerController {
 
     return this.racerService.importRacersFromCSV(file.buffer);
   }
-}
-function search(arg0: any, q: any, string: any) {
-  throw new Error('Function not implemented.');
 }

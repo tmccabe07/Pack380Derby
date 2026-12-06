@@ -85,29 +85,38 @@ export async function runChecks(base, token) {
     [200, 4, [1, 2, 3, 4]],
   );
 
-  // --- Racer CSV import: 10 cubs, 9 siblings, one bad rank.
-  // Siblings use a real rank because the import rejects N/A (#139).
+  // --- Racer CSV import: 10 cubs, 9 siblings with rank N/A, an adult with a
+  // blank rank, and two bad rows (an unknown rank, and a cub without one).
   const ranks = ['lion', 'tiger', 'wolf', 'bear', 'webelos'];
   let racerCsv = 'name,den,rank,racertype\n';
   for (let i = 1; i <= 10; i++)
     racerCsv += `Smoke Cub ${i},${i},${ranks[i % 5]},cub\n`;
   for (let i = 1; i <= 9; i++)
-    racerCsv += `Smoke Sib ${i},sibling,lion,sibling\n`;
+    racerCsv += `Smoke Sib ${i},sibling,N/A,sibling\n`;
+  racerCsv += 'Smoke Adult,adult,,adult\n';
   racerCsv += 'Smoke Bad,1,tigger,cub\n';
+  racerCsv += 'Smoke No Rank,1,N/A,cub\n';
   const racerImport = await call(
     'POST',
     '/api/racer/import',
     csv('racers.csv', racerCsv),
   );
   check(
-    'racer import: good rows imported, bad row reported',
+    'racer import: good rows imported, bad rows reported',
     [racerImport.status, racerImport.json?.success, racerImport.json?.failed],
-    [201, 19, 1],
+    [201, 20, 2],
   );
   check(
-    'racer import: error names the bad rank',
-    /Smoke Bad.*Invalid rank: tigger/.test(racerImport.json?.errors?.[0] ?? ''),
-    true,
+    'racer import: errors name the bad ranks',
+    [
+      /Smoke Bad.*Invalid rank: tigger/.test(
+        racerImport.json?.errors?.[0] ?? '',
+      ),
+      /Smoke No Rank.*Invalid rank: N\/A/.test(
+        racerImport.json?.errors?.[1] ?? '',
+      ),
+    ],
+    [true, true],
   );
   const badHeader = await call(
     'POST',
@@ -127,6 +136,14 @@ export async function runChecks(base, token) {
     r.name.startsWith('Smoke'),
   );
   const racerId = Object.fromEntries(racers.map((r) => [r.name, r.id]));
+  // Siblings and adults with N/A or a blank rank get their racer type as rank,
+  // matching racers created in the app.
+  const rankOf = (name) => racers.find((r) => r.name === name)?.rank;
+  check(
+    'racer import: ranks stored as expected',
+    [rankOf('Smoke Cub 1'), rankOf('Smoke Sib 1'), rankOf('Smoke Adult')],
+    ['tiger', 'sibling', 'adult'],
+  );
 
   // --- Car CSV import: one car per racer, plus one for a racer that doesn't exist
   let carCsv = 'name,weight,racerid,year,image\n';

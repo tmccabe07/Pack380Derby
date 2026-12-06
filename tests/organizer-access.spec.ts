@@ -1,0 +1,86 @@
+import { test, expect, type Page } from '@playwright/test';
+
+// Checks which controls the app shows for each role. The API is mocked, so
+// only the app needs to be running (http://localhost:3001); the server's
+// enforcement of the same rules is tested in server/test/auth.e2e-spec.ts.
+const APP = 'http://localhost:3001';
+const PASSWORDS: Record<string, string> = {
+  'organizer-pw': 'organizer',
+  'participant-pw': 'participant',
+};
+
+async function mockApi(page: Page) {
+  await page.route(
+    (url) => url.pathname.startsWith('/api/') && url.port !== '3001',
+    async (route) => {
+      const auth = route.request().headers()['authorization'] ?? '';
+      const role = PASSWORDS[auth.replace(/^Bearer /, '')];
+      if (!role) return route.fulfill({ status: 401, json: {} });
+      if (new URL(route.request().url()).pathname === '/api/auth/me') {
+        return route.fulfill({ json: { role } });
+      }
+      // Every list the pages load can be empty for these checks.
+      return route.fulfill({ json: [] });
+    },
+  );
+}
+
+async function logIn(page: Page, password: string, path = '/racers') {
+  await mockApi(page);
+  await page.goto(APP + path);
+  await page.locator('input[type=password]').fill(password);
+  await page.getByRole('button', { name: 'Login' }).click();
+}
+
+test('a wrong password is rejected', async ({ page }) => {
+  await logIn(page, 'guess');
+  await expect(page.getByText('Incorrect password')).toBeVisible();
+});
+
+test('participants do not see organizer controls', async ({ page }) => {
+  await logIn(page, 'participant-pw');
+  await expect(page.getByRole('link', { name: /Dashboard/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Create Racer/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Competition/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Registration/ })).toHaveCount(0);
+  await expect(page.getByText('ADMIN', { exact: true })).toHaveCount(0);
+});
+
+test('the old ?admin=true toggle does nothing', async ({ page }) => {
+  await logIn(page, 'participant-pw', '/racers?admin=true');
+  await expect(page.getByRole('link', { name: /Dashboard/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Create Racer/ })).toHaveCount(0);
+});
+
+test('participants who open the competition page get a message, not the form', async ({
+  page,
+}) => {
+  await logIn(page, 'participant-pw', '/competition?admin=true');
+  await expect(page.getByText('Organizer access required.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Update' })).toHaveCount(0);
+});
+
+test('organizers see organizer controls', async ({ page }) => {
+  await logIn(page, 'organizer-pw');
+  await expect(page.getByRole('link', { name: /Create Racer/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Competition/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Registration/ })).toBeVisible();
+});
+
+test('the organizer password is not kept after the tab closes', async ({
+  page,
+}) => {
+  await logIn(page, 'organizer-pw');
+  await expect(page.getByRole('link', { name: /Competition/ })).toBeVisible();
+  const stored = await page.evaluate(() => ({
+    session: sessionStorage.getItem('organizer_password'),
+    local: localStorage.getItem('shared_password'),
+  }));
+  expect(stored).toEqual({ session: 'organizer-pw', local: null });
+});
+
+test('logging out returns to the login screen', async ({ page }) => {
+  await logIn(page, 'organizer-pw');
+  await page.getByRole('button', { name: /Log out/ }).click();
+  await expect(page.getByRole('button', { name: 'Login' })).toBeVisible();
+});

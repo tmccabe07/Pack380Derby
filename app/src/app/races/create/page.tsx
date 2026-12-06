@@ -7,7 +7,7 @@ import { useAdmin } from "@/hooks/useAdmin";
 
 export default function CreateRacePage() {
   const router = useRouter();
-  const { isAdmin, withAdmin } = useAdmin();
+  const { isAdmin } = useAdmin();
 
   async function handleCreateRace(race: Omit<Race, "id">) {
     try {
@@ -21,7 +21,7 @@ export default function CreateRacePage() {
         racerType: race.racerType,
         groupByRank: race.groupByRank,
       });
-      router.push(withAdmin(`/races/${created.id}`));
+      router.push(`/races/${created.id}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       alert(`Failed to create race: ${message}`);

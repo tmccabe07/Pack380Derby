@@ -5,7 +5,7 @@ import { useAdmin } from "@/hooks/useAdmin";
 import { useState } from "react";
 
 export default function Sidebar() {
-  const { isAdmin, withAdmin } = useAdmin();
+  const { isAdmin, logout } = useAdmin();
   const [open, setOpen] = useState(false);
 
   return (
@@ -34,20 +34,27 @@ export default function Sidebar() {
         </button>
         <h2 className="text-2xl font-bold mb-8 mt-8 md:mt-0">🏎️ Pinewood Derby {isAdmin && <span className="ml-1 text-xs bg-white/20 px-2 py-0.5 rounded">ADMIN</span>}</h2>
         <nav className="flex flex-col space-y-4">
-          <Link href={withAdmin("/")} className="hover:underline">🧭 Dashboard</Link>
-          <Link href={withAdmin("/cars")} className="hover:underline">🚗 Cars</Link>
-          <Link href={withAdmin("/racers")} className="hover:underline">🧑‍🎤 Racers</Link>
-          <Link href={withAdmin("/races")} className="hover:underline">🏁 Races</Link>
-          <Link href={withAdmin("/voting")} className="hover:underline">🗳️ Voting</Link>
-          <Link href={withAdmin("/results")} className="hover:underline">🏆 Results</Link>
+          <Link href="/" className="hover:underline">🧭 Dashboard</Link>
+          <Link href="/cars" className="hover:underline">🚗 Cars</Link>
+          <Link href="/racers" className="hover:underline">🧑‍🎤 Racers</Link>
+          <Link href="/races" className="hover:underline">🏁 Races</Link>
+          <Link href="/voting" className="hover:underline">🗳️ Voting</Link>
+          <Link href="/results" className="hover:underline">🏆 Results</Link>
           {isAdmin && (
             <>
               <hr className="my-4" />
-              <Link href={withAdmin("/competition")} className="hover:underline">⚙️ Competition</Link>
-              <Link href={withAdmin("/cars/registration")} className="hover:underline">📝 Registration</Link>
+              <Link href="/competition" className="hover:underline">⚙️ Competition</Link>
+              <Link href="/cars/registration" className="hover:underline">📝 Registration</Link>
             </>
           )}
         </nav>
+        <button
+          type="button"
+          onClick={logout}
+          className="mt-auto pt-8 text-left text-sm hover:underline"
+        >
+          🔒 Log out {isAdmin ? "(organizer)" : ""}
+        </button>
       </div>
 
       {/* Overlay for mobile when sidebar is open */}

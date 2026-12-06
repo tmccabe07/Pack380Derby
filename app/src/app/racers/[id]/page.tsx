@@ -20,7 +20,7 @@ export default function RacerViewPage({ params }: { params: Promise<{ id: string
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
-  const { isAdmin, withAdmin } = useAdmin();
+  const { isAdmin } = useAdmin();
 
   useEffect(() => {
     let ignore = false;
@@ -59,7 +59,7 @@ export default function RacerViewPage({ params }: { params: Promise<{ id: string
     if (!confirm("Are you sure you want to delete this racer?")) return;
     try {
       await deleteRacerById(racer.id);
-      router.push(withAdmin("/racers"));
+      router.push("/racers");
     } catch {
       alert("Failed to delete racer");
     }
@@ -85,7 +85,7 @@ export default function RacerViewPage({ params }: { params: Promise<{ id: string
             {isAdmin && (
               <div className="flex flex-col gap-3 w-full md:w-auto md:items-end">
                 <Link
-                  href={`/racers/${racer.id}/edit?admin=${isAdmin}`}
+                  href={`/racers/${racer.id}/edit`}
                   className="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/50 focus-visible:ring-offset-2"
                 >
                   Edit

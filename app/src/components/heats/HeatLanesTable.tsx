@@ -31,7 +31,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
   emptyMessage,
   compact,
 }) => {
-  const { isAdmin, withAdmin } = useAdmin();
+  const { isAdmin } = useAdmin();
   const [editResults, setEditResults] = useState<{ [key: string]: number }>({});
   const [saving, setSaving] = useState<{ [key: string]: boolean }>({});
   // savedState: 'false' | 'true' | 'failure'
@@ -149,8 +149,8 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                       <span>Heat {Number(group.heatId) + 1}</span>
                       {raceId && (
                         <div className="flex flex-col gap-1">
-                          <Link href={withAdmin(`/races/${raceId}/heats/${group.heatId}`)} className="text-blue-600 hover:underline text-xs">View Heat</Link>
-                          <Link href={withAdmin(`/races/${raceId}`)} className="text-blue-600 hover:underline text-xs">View Race</Link>
+                          <Link href={`/races/${raceId}/heats/${group.heatId}`} className="text-blue-600 hover:underline text-xs">View Heat</Link>
+                          <Link href={`/races/${raceId}`} className="text-blue-600 hover:underline text-xs">View Race</Link>
                         </div>
                       )}
                     </div>

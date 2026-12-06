@@ -9,7 +9,12 @@ test.describe('Racer CRUD UI', () => {
     const racerName = `Playwright Racer ${timestamp}`;
     const denName = `5`;
     // Go to racers list
-    await page.goto('http://localhost:3001/racers?admin=true');
+    // Log in as organizer with ORGANIZER_TOKEN from server/dev.env.
+    await page.goto('http://localhost:3001/racers');
+    await page
+      .locator('input[type=password]')
+      .fill(process.env.ORGANIZER_TOKEN ?? '');
+    await page.getByRole('button', { name: 'Login' }).click();
     await expect(page).toHaveTitle(/Pinewood Derby/);
 
     // Click to add a new racer

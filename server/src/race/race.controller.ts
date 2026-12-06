@@ -54,8 +54,13 @@ export class RaceController {
     description: 'The found race',
     type: RaceResponseDto,
   })
-  async findOne(@Param('id') id: string): Promise<Race | null> {
-    return await this.raceService.findOne(+id);
+  @ApiResponse({ status: 404, description: 'Race not found' })
+  async findOne(@Param('id') id: string): Promise<Race> {
+    const race = await this.raceService.findOne(+id);
+    if (!race) {
+      throw new NotFoundException(`Race with ${id} does not exist.`);
+    }
+    return race;
   }
 
   @Patch(':id')
@@ -65,8 +70,13 @@ export class RaceController {
     description: 'The updated race',
     type: RaceResponseDto,
   })
+  @ApiResponse({ status: 404, description: 'Race not found' })
   async update(@Param('id') id: string, @Body() updateRaceDto: UpdateRaceDto) {
-    return await this.raceService.update(+id, updateRaceDto);
+    const race = await this.raceService.update(+id, updateRaceDto);
+    if (!race) {
+      throw new NotFoundException(`Race with ${id} does not exist.`);
+    }
+    return race;
   }
 
   @Delete(':id')
@@ -76,8 +86,13 @@ export class RaceController {
     description: 'The deleted race',
     type: RaceResponseDto,
   })
+  @ApiResponse({ status: 404, description: 'Race not found' })
   async remove(@Param('id') id: string) {
-    return await this.raceService.remove(+id);
+    const race = await this.raceService.remove(+id);
+    if (!race) {
+      throw new NotFoundException(`Race with ${id} does not exist.`);
+    }
+    return race;
   }
 
   @Delete('deleteall/clear')

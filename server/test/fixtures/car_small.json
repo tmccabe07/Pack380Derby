@@ -1,0 +1,12 @@
+[
+  { "id": 1, "name": "Car 1", "weight": "5oz", "racerId": 1, "year": 2025, "image": null },
+  { "id": 2, "name": "Car 2", "weight": "5oz", "racerId": 2, "year": 2025, "image": null },
+  { "id": 3, "name": "Car 3", "weight": "5oz", "racerId": 3, "year": 2025, "image": null },
+  { "id": 4, "name": "Car 4", "weight": "5oz", "racerId": 4, "year": 2025, "image": null },
+  { "id": 5, "name": "Car 5", "weight": "5oz", "racerId": 5, "year": 2025, "image": null },
+  { "id": 6, "name": "Car 6", "weight": "5oz", "racerId": 6, "year": 2025, "image": null },
+  { "id": 7, "name": "Car 7", "weight": "5oz", "racerId": 7, "year": 2025, "image": null },
+  { "id": 8, "name": "Car 8", "weight": "5oz", "racerId": 8, "year": 2025, "image": null },
+  { "id": 9, "name": "Car 9", "weight": "5oz", "racerId": 9, "year": 2025, "image": null },
+  { "id": 10, "name": "Car 10", "weight": "5oz", "racerId": 10, "year": 2025, "image": null }
+]

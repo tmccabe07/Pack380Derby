@@ -13,7 +13,10 @@ Contains 11 test racers across different dens and ranks:
 - 2 Webelos (Den 5)
 - 1 Arrow of Light (Den 5)
 
-**Format:** `name,den,rank`
+**Format:** `name,den,rank,racertype`
+
+- `racertype` is `cub`, `sibling`, or `adult`.
+- `rank` for a cub is `lion`, `tiger`, `wolf`, `bear`, `webelos`, or `aol`. For a sibling or adult, use `sibling` or `adult`, or `N/A`, or leave it blank; `N/A` and blank are stored as the racer type, the same as racers added in the app.
 
 ### cars-import.csv
 Contains 11 test cars, one for each racer (racerIds 1-11).

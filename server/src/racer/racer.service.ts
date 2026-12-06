@@ -5,6 +5,29 @@ import { CreateRacerDto } from './dto/create-racer.dto';
 import { UpdateRacerDto } from './dto/update-racer.dto';
 import { errorMessage, errorStack } from '../common/utils/error';
 
+// Same ranks the create-racer API accepts (CreateRacerDto).
+const VALID_RANKS = [
+  'lion',
+  'tiger',
+  'wolf',
+  'bear',
+  'webelos',
+  'aol',
+  'sibling',
+  'adult',
+];
+
+// Spreadsheets often put N/A, or nothing, as the rank for siblings and adults.
+// The app stores their rank as their racer type, so import them the same way
+// (docs/decisions/0005-sibling-adult-rank.md). Cubs still need a scout rank.
+function normalizeImportRank(rank: string, racerType: string): string {
+  const normalized = rank.toLowerCase();
+  if (racerType !== 'cub' && (normalized === '' || normalized === 'n/a')) {
+    return racerType;
+  }
+  return normalized;
+}
+
 @Injectable()
 export class RacerService {
   private readonly logger = new Logger(RacerService.name);
@@ -150,28 +173,18 @@ export class RacerService {
             throw new Error('Name is required');
           }
 
-          // Validate rank
-          const validRanks = [
-            'lion',
-            'tiger',
-            'wolf',
-            'bear',
-            'webelos',
-            'aol',
-            'N/A',
-          ];
-          const normalizedRank = rank.toLowerCase();
-          if (!validRanks.includes(normalizedRank)) {
-            throw new Error(
-              `Invalid rank: ${rank}. Must be one of: ${validRanks.join(', ')}`,
-            );
-          }
-
           const validRacerTypes = ['cub', 'sibling', 'adult'];
           const normalizedRacerType = racerType.toLowerCase();
           if (!validRacerTypes.includes(normalizedRacerType)) {
             throw new Error(
               `Invalid racerType: ${racerType}. Must be one of: ${validRacerTypes.join(', ')}`,
+            );
+          }
+
+          const normalizedRank = normalizeImportRank(rank, normalizedRacerType);
+          if (!VALID_RANKS.includes(normalizedRank)) {
+            throw new Error(
+              `Invalid rank: ${rank}. Must be one of: ${VALID_RANKS.join(', ')}. Siblings and adults can also use N/A or leave it blank.`,
             );
           }
           // Create racer

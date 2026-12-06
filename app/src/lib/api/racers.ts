@@ -1,5 +1,6 @@
 // lib/api/Racers.js
 import { fetchPinewoodAPI } from "./api";
+import { errorFromResponse } from "./errors";
 
 export enum RankType {
   Lion = "lion",
@@ -31,14 +32,14 @@ export interface Racer {
 export async function fetchRacerById(racerId: string): Promise<Racer> {
   const res = await fetchPinewoodAPI(`/api/racer/${racerId}`);
   if (!res.ok) {
-    throw new Error("Failed to fetch racer");
+    throw await errorFromResponse(res, "Failed to fetch racer");
   }
   return res.json();
 }
 export async function fetchRacers() {
   const res = await fetchPinewoodAPI(`/api/racer`);
   if (!res.ok) {
-    throw new Error("Failed to fetch Racers");
+    throw await errorFromResponse(res, "Failed to fetch Racers");
   }
   const results = res.json();
   const racers = await results;
@@ -55,7 +56,7 @@ export async function createRacer(racer: Racer): Promise<Racer> {
   });
 
   if (!res.ok) {
-    throw new Error("Failed to create Racer");
+    throw await errorFromResponse(res, "Failed to create Racer");
   }
 
   return res.json();
@@ -71,7 +72,7 @@ export async function updateRacer(id: string, racer: Racer): Promise<Racer> {
   });
 
   if (!res.ok) {
-    throw new Error("Failed to update Racer");
+    throw await errorFromResponse(res, "Failed to update Racer");
   }
 
   return res.json();
@@ -86,14 +87,14 @@ export async function deleteRacerById(id?: string): Promise<void> {
   });
 
   if (!res.ok) {
-    throw new Error("Failed to delete Racer");
+    throw await errorFromResponse(res, "Failed to delete Racer");
   }
 }
 
 export async function searchRacers(query: string): Promise<Racer[]> {
   const res = await fetchPinewoodAPI(`/api/racer/search?q=${encodeURIComponent(query)}`);
   if (!res.ok) {
-    throw new Error("Failed to search Racers");
+    throw await errorFromResponse(res, "Failed to search Racers");
   }
   return res.json();
 }

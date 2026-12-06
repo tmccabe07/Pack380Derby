@@ -1,4 +1,5 @@
 import { fetchPinewoodAPI } from "./api";
+import { errorFromResponse } from "./errors";
 import { logger } from "@/lib/utils/log";
 
 // Define what a Heat looks like
@@ -40,7 +41,7 @@ export function groupHeatLanes(lanes: HeatEntry[]): Record<string, HeatEntry[]> 
  */
 export async function fetchHeatsByRace(raceId: string): Promise<Heat[]> {
   const res = await fetchPinewoodAPI(`/api/race/${raceId}/heats`);
-  if (!res.ok) throw new Error("Failed to fetch heats for race");
+  if (!res.ok) throw await errorFromResponse(res, "Failed to fetch heats for race");
   const heats = await res.json();
   logger.debug("heats", `fetchHeatsByRace(${raceId})`, heats);
   return heats;
@@ -53,7 +54,7 @@ export async function fetchHeatsByRace(raceId: string): Promise<Heat[]> {
  */
 export async function fetchHeatByRaceHeat(raceId: string, heatId: string): Promise<Heat> {
   const res = await fetchPinewoodAPI(`/api/race/${raceId}/heat/${heatId}`);
-  if (!res.ok) throw new Error(`Failed to fetch heat ${heatId} for race ${raceId}`);
+  if (!res.ok) throw await errorFromResponse(res, `Failed to fetch heat ${heatId} for race ${raceId}`);
   const heat: Heat = { id: heatId, entries: await res.json() };
   logger.debug("heats", `fetchHeatByRaceHeat(${raceId}, ${heatId})`, heat);
   return heat;
@@ -87,7 +88,7 @@ export async function reportHeat(id: string, results: { lane: number; result: nu
     body: JSON.stringify({ results }),
   });
   if (!res.ok) {
-    throw new Error("Failed to report heat results");
+    throw await errorFromResponse(res, "Failed to report heat results");
   }
   return res.json();
 }
@@ -100,7 +101,7 @@ export async function reportHeat(id: string, results: { lane: number; result: nu
 export async function fetchHeats() {
   const res = await fetchPinewoodAPI(`/api/heat-lane`);
   if (!res.ok) {
-    throw new Error("Failed to fetch heats");
+    throw await errorFromResponse(res, "Failed to fetch heats");
   }
   return res.json();
 }
@@ -134,7 +135,7 @@ export async function createHeat(entries: HeatEntry[], raceId?: string): Promise
     body: JSON.stringify(raceId ? { entries, raceId } : { entries }),
   });
   if (!res.ok) {
-    throw new Error("Failed to create heat");
+    throw await errorFromResponse(res, "Failed to create heat");
   }
   return res.json();
 }
@@ -154,7 +155,7 @@ export async function updateHeat(id: string, entries: HeatEntry[]): Promise<Heat
       headers: { "Content-Type": "application/json" },
     });
     if (!res.ok) {
-      throw new Error("Failed to update heat entry");
+      throw await errorFromResponse(res, "Failed to update heat entry");
     }
     results.push(await res.json());
   }

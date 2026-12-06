@@ -19,6 +19,4 @@ export class CarResponseDto implements CarModel {
 
   @ApiProperty()
   image: string;
-
- 
 }

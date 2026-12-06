@@ -7,7 +7,7 @@ import { UpdateRacerDto } from './dto/update-racer.dto';
 @Injectable()
 export class RacerService {
   private readonly logger = new Logger(RacerService.name);
-  
+
   constructor(private prisma: PrismaService) {}
 
   async createRacer(data: CreateRacerDto): Promise<Racer> {
@@ -24,19 +24,18 @@ export class RacerService {
       where: {
         id: id,
       },
-    })
+    });
 
     if (checkIndex === null) {
       return null as any;
-    } 
-    
-    return await this.prisma.racer.update({
-        where: {
-          id: id,
-        },
-        data: updateData,
-    });
+    }
 
+    return await this.prisma.racer.update({
+      where: {
+        id: id,
+      },
+      data: updateData,
+    });
   }
 
   async searchByName(q: string): Promise<Racer[]> {
@@ -49,57 +48,58 @@ export class RacerService {
       },
     });
   }
-  async findAll() : Promise<Racer[]> {
+  async findAll(): Promise<Racer[]> {
     return this.prisma.racer.findMany({
       orderBy: [
         {
           id: 'asc',
         },
       ],
-    })
+    });
   }
 
-  async findOne(id: number) : Promise<Racer> {
+  async findOne(id: number): Promise<Racer> {
     const oneValue = await this.prisma.racer.findUnique({
       where: {
         id: id,
-      }
+      },
     });
 
     if (oneValue === null) {
       return null as any;
-    } 
-    
+    }
+
     return oneValue;
   }
 
-  async remove(id: number) : Promise<Racer> {
-    
+  async remove(id: number): Promise<Racer> {
     const checkIndex = await this.prisma.racer.findUnique({
       where: {
         id: id,
       },
-    })
+    });
 
     if (checkIndex === null) {
       return null as any;
-    } 
-    
-    return await this.prisma.racer.delete({
-        where: {
-          id: id,
-        },
-    });
+    }
 
+    return await this.prisma.racer.delete({
+      where: {
+        id: id,
+      },
+    });
   }
 
   async clearRacerTable(): Promise<string> {
     await this.prisma.$queryRaw`DELETE FROM public."Racer"`;
-    await this.prisma.$queryRaw`ALTER SEQUENCE public."Racer_id_seq" RESTART WITH 1`;
-    return "Racer table dropped and sequence restarted";
+    await this.prisma
+      .$queryRaw`ALTER SEQUENCE public."Racer_id_seq" RESTART WITH 1`;
+    return 'Racer table dropped and sequence restarted';
   }
 
-  async importRacersFromCSV(fileBuffer: Buffer): Promise<{ success: number; failed: number; errors: string[] }> {
+  async importRacersFromCSV(
+    fileBuffer: Buffer,
+  ): Promise<{ success: number; failed: number; errors: string[] }> {
     const results = {
       success: 0,
       failed: 0,
@@ -110,11 +110,13 @@ export class RacerService {
       // Convert buffer to string and normalize line endings
       const content = fileBuffer.toString('utf-8').replace(/\r\n/g, '\n');
       this.logger.debug(`Raw content: ${content}`);
-      
+
       // Split into lines and remove empty lines
-      const lines = content.split('\n').filter(line => line.trim().length > 0);
+      const lines = content
+        .split('\n')
+        .filter((line) => line.trim().length > 0);
       this.logger.debug(`Lines after split: ${JSON.stringify(lines)}`);
-      
+
       if (lines.length === 0) {
         throw new BadRequestException('CSV file is empty');
       }
@@ -123,19 +125,23 @@ export class RacerService {
       const header = lines[0].toLowerCase().trim();
       this.logger.debug(`Header: ${header}`);
       if (header !== 'name,den,rank,racertype') {
-        throw new BadRequestException(`Invalid CSV header. Expected: 'name,den,rank,racertype', Got: '${header}'`);
+        throw new BadRequestException(
+          `Invalid CSV header. Expected: 'name,den,rank,racertype', Got: '${header}'`,
+        );
       }
 
       // Process each line
       for (const line of lines.slice(1)) {
         try {
           this.logger.debug(`Processing line: ${line}`);
-          
-          const fields = line.split(',').map(field => field.trim());
+
+          const fields = line.split(',').map((field) => field.trim());
           this.logger.debug(`Split fields: ${JSON.stringify(fields)}`);
-          
+
           if (fields.length !== 4) {
-            throw new Error(`Expected 4 fields (name,den,rank,racertype), but got ${fields.length} fields`);
+            throw new Error(
+              `Expected 4 fields (name,den,rank,racertype), but got ${fields.length} fields`,
+            );
           }
 
           const [name, den, rank, racerType] = fields;
@@ -144,21 +150,33 @@ export class RacerService {
           }
 
           // Validate rank
-          const validRanks = ['lion', 'tiger', 'wolf', 'bear', 'webelos', 'aol', 'N/A'];
+          const validRanks = [
+            'lion',
+            'tiger',
+            'wolf',
+            'bear',
+            'webelos',
+            'aol',
+            'N/A',
+          ];
           const normalizedRank = rank.toLowerCase();
           if (!validRanks.includes(normalizedRank)) {
-            throw new Error(`Invalid rank: ${rank}. Must be one of: ${validRanks.join(', ')}`);
+            throw new Error(
+              `Invalid rank: ${rank}. Must be one of: ${validRanks.join(', ')}`,
+            );
           }
 
           const validRacerTypes = ['cub', 'sibling', 'adult'];
           const normalizedRacerType = racerType.toLowerCase();
           if (!validRacerTypes.includes(normalizedRacerType)) {
-            throw new Error(`Invalid racerType: ${racerType}. Must be one of: ${validRacerTypes.join(', ')}`);
+            throw new Error(
+              `Invalid racerType: ${racerType}. Must be one of: ${validRacerTypes.join(', ')}`,
+            );
           }
           // Create racer
           await this.createRacer({
             name,
-            den: den, 
+            den: den,
             rank: normalizedRank,
             racerType: normalizedRacerType,
           });
@@ -168,7 +186,9 @@ export class RacerService {
         } catch (error) {
           this.logger.error(`Error processing line: ${line}`, error.stack);
           results.failed++;
-          results.errors.push(`Failed to import racer from line: ${line}. Error: ${error.message}`);
+          results.errors.push(
+            `Failed to import racer from line: ${line}. Error: ${error.message}`,
+          );
         }
       }
     } catch (error) {

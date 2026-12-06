@@ -7,10 +7,10 @@ import { HeatLane, Prisma } from '@prisma/client';
 @Injectable()
 export class HeatLaneService {
   private readonly logger = new Logger(HeatLaneService.name);
-  
+
   constructor(private prisma: PrismaService) {}
-  
-  async create(createHeatLaneDto: CreateHeatLaneDto) : Promise<HeatLane> {
+
+  async create(createHeatLaneDto: CreateHeatLaneDto): Promise<HeatLane> {
     const data: any = {
       lane: createHeatLaneDto.lane,
       result: createHeatLaneDto.result,
@@ -30,13 +30,13 @@ export class HeatLaneService {
     return await this.prisma.heatLane.create({ data });
   }
 
-  async findAll() : Promise<HeatLane[]> {
+  async findAll(): Promise<HeatLane[]> {
     return await this.prisma.heatLane.findMany({
       include: {
         car: {
           include: {
-            racer : true,
-          }
+            racer: true,
+          },
         },
       },
       orderBy: [
@@ -44,10 +44,10 @@ export class HeatLaneService {
           id: 'asc',
         },
       ],
-    })
+    });
   }
 
-  async findOne(id: number) : Promise<HeatLane> {
+  async findOne(id: number): Promise<HeatLane> {
     const oneValue = await this.prisma.heatLane.findUnique({
       where: {
         id: id,
@@ -55,71 +55,72 @@ export class HeatLaneService {
       include: {
         car: {
           include: {
-            racer : true,
+            racer: true,
           },
-        }
-      }
+        },
+      },
     });
 
     if (oneValue === null) {
       return null as any;
-    } 
-    
+    }
+
     return oneValue;
   }
 
-  async findRaceType(raceType: number) : Promise<HeatLane[]> {  
+  async findRaceType(raceType: number): Promise<HeatLane[]> {
     return await this.prisma.heatLane.findMany({
-      where:{
+      where: {
         raceType: raceType,
       },
       include: {
         car: {
           include: {
-            racer : true,
-          }
+            racer: true,
+          },
         },
-        race: {
-          
-        }
+        race: {},
       },
       orderBy: [
         {
           id: 'asc',
         },
       ],
-    })
+    });
   }
 
-  async update(id: number, updateHeatLaneDto: UpdateHeatLaneDto) : Promise<HeatLane> {
+  async update(
+    id: number,
+    updateHeatLaneDto: UpdateHeatLaneDto,
+  ): Promise<HeatLane> {
     const checkIndex = await this.prisma.heatLane.findUnique({
       where: {
-        id: id, 
+        id: id,
       },
-    })
+    });
 
     if (checkIndex === null) {
       return null as any;
-    } 
-    
+    }
+
     return await this.prisma.heatLane.update({
-        where: {
-          id: id,
-        },
-        data: updateHeatLaneDto,
+      where: {
+        id: id,
+      },
+      data: updateHeatLaneDto,
     });
   }
 
   async updateResult(id: number, result: number): Promise<HeatLane> {
     const checkIndex = await this.prisma.heatLane.findUnique({
       where: {
-        id: id, 
+        id: id,
       },
-    })
+    });
 
     if (checkIndex === null) {
       return null as any;
-    } 
+    }
 
     const data = {
       lane: checkIndex.lane,
@@ -128,43 +129,45 @@ export class HeatLaneService {
       heatId: checkIndex.heatId,
       raceId: checkIndex.raceId,
       raceType: checkIndex.raceType,
-      racerType: checkIndex.racerType
-    }
+      racerType: checkIndex.racerType,
+    };
 
     return await this.prisma.heatLane.update({
       where: {
         id: id,
       },
       data: data,
-  });
-
+    });
   }
 
-  async remove(id: number) : Promise<HeatLane> {
+  async remove(id: number): Promise<HeatLane> {
     const checkIndex = await this.prisma.heatLane.findUnique({
       where: {
         id: id,
       },
-    })
+    });
 
     if (checkIndex === null) {
       return null as any;
-    } 
-    
+    }
+
     return await this.prisma.heatLane.delete({
-        where: {
-          id: id,
-        },
+      where: {
+        id: id,
+      },
     });
   }
 
   async clearHeatLaneTable(): Promise<string> {
-    await this.prisma.$queryRaw`DELETE FROM public."HeatLane"`
-    await this.prisma.$queryRaw`ALTER SEQUENCE public."HeatLane_id_seq" RESTART WITH 1`;
-    return "HeatLane table dropped and sequence restarted";
+    await this.prisma.$queryRaw`DELETE FROM public."HeatLane"`;
+    await this.prisma
+      .$queryRaw`ALTER SEQUENCE public."HeatLane_id_seq" RESTART WITH 1`;
+    return 'HeatLane table dropped and sequence restarted';
   }
 
-  async importHeatLanesFromCSV(fileBuffer: Buffer): Promise<{ success: number; failed: number; errors: string[] }> {
+  async importHeatLanesFromCSV(
+    fileBuffer: Buffer,
+  ): Promise<{ success: number; failed: number; errors: string[] }> {
     const results = {
       success: 0,
       failed: 0,
@@ -175,11 +178,13 @@ export class HeatLaneService {
       // Convert buffer to string and normalize line endings
       const content = fileBuffer.toString('utf-8').replace(/\r\n/g, '\n');
       this.logger.debug(`Raw content: ${content}`);
-      
+
       // Split into lines and remove empty lines
-      const lines = content.split('\n').filter(line => line.trim().length > 0);
+      const lines = content
+        .split('\n')
+        .filter((line) => line.trim().length > 0);
       this.logger.debug(`Lines after split: ${JSON.stringify(lines)}`);
-      
+
       if (lines.length === 0) {
         throw new BadRequestException('CSV file is empty');
       }
@@ -189,7 +194,7 @@ export class HeatLaneService {
       this.logger.debug(`Header: ${header}`);
       if (header !== 'lane,result,carid,heatid,raceid,racetype,racertype') {
         throw new BadRequestException(
-          `Invalid CSV header. Expected: 'lane,result,carid,heatid,raceid,racetype,racertype', Got: '${header}'`
+          `Invalid CSV header. Expected: 'lane,result,carid,heatid,raceid,racetype,racertype', Got: '${header}'`,
         );
       }
 
@@ -197,15 +202,25 @@ export class HeatLaneService {
       for (const line of lines.slice(1)) {
         try {
           this.logger.debug(`Processing line: ${line}`);
-          
-          const fields = line.split(',').map(field => field.trim());
+
+          const fields = line.split(',').map((field) => field.trim());
           this.logger.debug(`Split fields: ${JSON.stringify(fields)}`);
-          
+
           if (fields.length !== 7) {
-            throw new Error(`Expected 7 fields, but got ${fields.length} fields`);
+            throw new Error(
+              `Expected 7 fields, but got ${fields.length} fields`,
+            );
           }
 
-          const [laneStr, resultStr, carIdStr, heatIdStr, raceIdStr, raceTypeStr, racerType] = fields;
+          const [
+            laneStr,
+            resultStr,
+            carIdStr,
+            heatIdStr,
+            raceIdStr,
+            raceTypeStr,
+            racerType,
+          ] = fields;
 
           // Convert and validate numeric fields
           const lane = parseInt(laneStr);
@@ -225,18 +240,21 @@ export class HeatLaneService {
           if (isNaN(raceId)) throw new Error(`Invalid raceId: ${raceIdStr}`);
 
           const raceType = parseInt(raceTypeStr);
-          if (isNaN(raceType)) throw new Error(`Invalid raceType: ${raceTypeStr}`);
+          if (isNaN(raceType))
+            throw new Error(`Invalid raceType: ${raceTypeStr}`);
 
           // Validate racerType
           const validRacerTypes = ['cub', 'sibling', 'adult'];
           const normalizedRacerType = racerType.toLowerCase();
           if (!validRacerTypes.includes(normalizedRacerType)) {
-            throw new Error(`Invalid racerType: ${racerType}. Must be one of: ${validRacerTypes.join(', ')}`);
+            throw new Error(
+              `Invalid racerType: ${racerType}. Must be one of: ${validRacerTypes.join(', ')}`,
+            );
           }
 
           // Validate that referenced car exists
           const car = await this.prisma.car.findUnique({
-            where: { id: carId }
+            where: { id: carId },
           });
           if (!car) {
             throw new Error(`Car with ID ${carId} not found`);
@@ -244,7 +262,7 @@ export class HeatLaneService {
 
           // Validate that referenced race exists
           const race = await this.prisma.race.findUnique({
-            where: { id: raceId }
+            where: { id: raceId },
           });
           if (!race) {
             throw new Error(`Race with ID ${raceId} not found`);
@@ -258,15 +276,19 @@ export class HeatLaneService {
             heatId,
             raceId,
             raceType,
-            racerType: normalizedRacerType
+            racerType: normalizedRacerType,
           });
 
-          this.logger.log(`Successfully created heat lane: lane=${lane}, heatId=${heatId}, raceId=${raceId}`);
+          this.logger.log(
+            `Successfully created heat lane: lane=${lane}, heatId=${heatId}, raceId=${raceId}`,
+          );
           results.success++;
         } catch (error) {
           this.logger.error(`Error processing line: ${line}`, error.stack);
           results.failed++;
-          results.errors.push(`Failed to import heat lane from line: ${line}. Error: ${error.message}`);
+          results.errors.push(
+            `Failed to import heat lane from line: ${line}. Error: ${error.message}`,
+          );
         }
       }
     } catch (error) {

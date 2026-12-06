@@ -62,7 +62,9 @@ describe('VotingController', () => {
       const result = await controller.createCategory(createCategoryDto);
 
       expect(result).toEqual(expectedResult);
-      expect(mockVotingService.createCategory).toHaveBeenCalledWith(createCategoryDto);
+      expect(mockVotingService.createCategory).toHaveBeenCalledWith(
+        createCategoryDto,
+      );
     });
   });
 
@@ -127,7 +129,9 @@ describe('VotingController', () => {
       const result = await controller.getVotesByCategoryId(categoryId);
 
       expect(result).toEqual(expectedVotes);
-      expect(mockVotingService.getVotesByCategoryId).toHaveBeenCalledWith(categoryId);
+      expect(mockVotingService.getVotesByCategoryId).toHaveBeenCalledWith(
+        categoryId,
+      );
     });
   });
 
@@ -146,10 +150,16 @@ describe('VotingController', () => {
 
       mockVotingService.updateCategory.mockResolvedValue(expectedResult);
 
-      const result = await controller.updateCategory(categoryId, updateCategoryDto);
+      const result = await controller.updateCategory(
+        categoryId,
+        updateCategoryDto,
+      );
 
       expect(result).toEqual(expectedResult);
-      expect(mockVotingService.updateCategory).toHaveBeenCalledWith(categoryId, updateCategoryDto);
+      expect(mockVotingService.updateCategory).toHaveBeenCalledWith(
+        categoryId,
+        updateCategoryDto,
+      );
     });
   });
 
@@ -187,12 +197,16 @@ describe('VotingController', () => {
         },
       ];
 
-      mockVotingService.getSumScoresByCategory.mockResolvedValue(expectedResult);
+      mockVotingService.getSumScoresByCategory.mockResolvedValue(
+        expectedResult,
+      );
 
       const result = await controller.getSumScoresByCategory(categoryId);
 
       expect(result).toEqual(expectedResult);
-      expect(mockVotingService.getSumScoresByCategory).toHaveBeenCalledWith(categoryId);
+      expect(mockVotingService.getSumScoresByCategory).toHaveBeenCalledWith(
+        categoryId,
+      );
     });
   });
 

@@ -43,7 +43,7 @@ Then run `npm run db:migrate` in `server/`, and `npm run start:all` at the root 
 
 | Package | Commands |
 |---------|----------|
-| server | `npm run lint`, `npm test` (Jest, `*.spec.ts` next to source), `npm run test:e2e` |
+| server | `npm run lint` (`lint:fix` to auto-fix), `npm test` (Jest, `*.spec.ts` next to source), `npm run test:e2e` |
 | app | `npm run lint`, `npm test` (Vitest), `npm run test:e2e` (Playwright) |
 | root | `npm run test:playwright` |
 

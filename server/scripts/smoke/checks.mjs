@@ -208,6 +208,22 @@ export async function runChecks(base, token) {
       404,
     );
   }
+  // Votes have GET and DELETE by id but no PATCH.
+  check(
+    'not found: GET voting returns 404',
+    (await call('GET', '/api/voting/99999')).status,
+    404,
+  );
+  check(
+    'not found: DELETE voting returns 404',
+    (await call('DELETE', '/api/voting/99999')).status,
+    404,
+  );
+  check(
+    'not found: non-numeric heat-lane id returns 400',
+    (await call('GET', '/api/heat-lane/abc')).status,
+    400,
+  );
   check(
     'not found: PATCH heat-lane result returns 404',
     (await call('PATCH', '/api/heat-lane/99999/1')).status,

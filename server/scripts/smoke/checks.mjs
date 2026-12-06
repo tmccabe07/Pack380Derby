@@ -189,15 +189,17 @@ export async function runChecks(base, token) {
       ?.weight,
     '4.9',
   );
-  for (const p of ['racer', 'car', 'heat-lane']) {
+  for (const p of ['racer', 'car', 'heat-lane', 'race']) {
     check(
       `not found: GET ${p} returns 404`,
       (await call('GET', `/api/${p}/99999`)).status,
       404,
     );
+    // An empty body is valid for every update DTO, so a 404 can't be a 400
+    // from validation in disguise.
     check(
       `not found: PATCH ${p} returns 404`,
-      (await call('PATCH', `/api/${p}/99999`, { name: 'x' })).status,
+      (await call('PATCH', `/api/${p}/99999`, {})).status,
       404,
     );
     check(
@@ -210,23 +212,6 @@ export async function runChecks(base, token) {
     'not found: PATCH heat-lane result returns 404',
     (await call('PATCH', '/api/heat-lane/99999/1')).status,
     404,
-  );
-  // Races return 200 with an empty body instead of 404 (see #140).
-  const raceGet = await call('GET', '/api/race/99999');
-  check(
-    'not found: GET race returns 200 with no body (current behavior)',
-    [raceGet.status, raceGet.json],
-    [200, null],
-  );
-  check(
-    'not found: PATCH race returns 200 (current behavior)',
-    (await call('PATCH', '/api/race/99999', {})).status,
-    200,
-  );
-  check(
-    'not found: DELETE race returns 200 (current behavior)',
-    (await call('DELETE', '/api/race/99999')).status,
-    200,
   );
 
   // --- Races

@@ -61,40 +61,6 @@ export async function fetchHeatByRaceHeat(raceId: string, heatId: string): Promi
 }
 
 /**
- * Fetch heats grouped by rank for a given raceId
- * @param raceId Race ID
- * @returns Record of heats grouped by rank
- */
-export async function fetchHeatsByRank(raceId: string): Promise<Record<string, Heat[]>> {
-  const heats = await fetchHeatsByRace(raceId);
-  return heats.reduce<Record<string, Heat[]>>((acc, heat) => {
-    const rank = heat.rank ?? "unknown";
-    if (!acc[rank]) acc[rank] = [];
-    acc[rank].push(heat);
-    return acc;
-  }, {});
-}
-
-/**
- * Report results for a heat by ID.
- * @param id - Heat ID
- * @param results - Array of lane/result objects
- * @returns Updated Heat object
- */
-export async function reportHeat(id: string, results: { lane: number; result: number }[]): Promise<Heat> {
-  const res = await fetchPinewoodAPI(`/api/heat-lane/${id}/report`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ results }),
-  });
-  if (!res.ok) {
-    throw await errorFromResponse(res, "Failed to report heat results");
-  }
-  return res.json();
-}
-
-
-/**
  * Fetch all heats.
  * @returns Array of Heat objects
  */
@@ -122,23 +88,6 @@ export async function fetchHeatById(id: string): Promise<Heat | null> {
 }
 
 
-/**
- * Create a new heat with entries and optional raceId.
- * @param entries - Array of HeatEntry objects
- * @param raceId - Optional race ID
- * @returns Created Heat object
- */
-export async function createHeat(entries: HeatEntry[], raceId?: string): Promise<Heat> {
-  const res = await fetchPinewoodAPI(`/api/heat-lane`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(raceId ? { entries, raceId } : { entries }),
-  });
-  if (!res.ok) {
-    throw await errorFromResponse(res, "Failed to create heat");
-  }
-  return res.json();
-}
 /**
  * Update heat entries by ID.
  * @param id - Heat ID

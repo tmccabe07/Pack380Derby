@@ -1,0 +1,6 @@
+# Check out text files with LF on every OS so Prettier (which expects LF)
+# passes on Windows too. See docs/decisions/0003-line-endings.md.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary

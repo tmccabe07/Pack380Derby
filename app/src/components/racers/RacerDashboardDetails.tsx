@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import { state } from "@/lib/utils/state";
-import { fetchCarById, Car } from "@/lib/api/cars";
+import { Car } from "@/lib/api/cars";
+import { Racer } from "@/lib/api/racers";
 import CarCard from "@/components/cars/CarCard";
 import CarHeatResults from "@/components/cars/CarHeatResults";
 
 export default function RacerDashboardDetails() {
-  const [racer, setRacer] = useState<any>(null);
+  const [racer, setRacer] = useState<Racer | null>(null);
   const [car, setCar] = useState<Car | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

@@ -3,7 +3,6 @@ import { state } from "@/lib/utils/state";
 import { RaceType, fetchResults } from "@/lib/api/races";
 import CarCell from "./CarCell";
 import RacerCell from "./RacerCell";
-import { logger } from "@/lib/utils/log";
 import { RankType, RacerType } from "@/lib/api/racers";
 interface LeaderboardEntry {
   carId: number;

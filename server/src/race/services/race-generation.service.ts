@@ -5,6 +5,51 @@ import { RaceStage, RacerType } from '../../common/types/race.types';
 import { Race, Car, HeatLane } from '@prisma/client';
 import { RaceProgressionService } from './race-progression.service';
 
+/**
+ * Splits cars into the fewest heats that fit them, with real cars spread as
+ * evenly as possible (heat sizes differ by at most one), then tops each heat up
+ * to lanesPerHeat with blanks.
+ *
+ * Advancement is based on the total lane count while heats use only the usable
+ * lanes (see decision 0002), so a round can have a few more cars than fit in
+ * whole heats. For example, 6 finalists on 5 usable lanes become 3 + 3 rather
+ * than 5 + 1, so no car races alone against blanks.
+ *
+ * Expects exactly heats x lanesPerHeat - cars.length blanks. Order within each
+ * heat is cars first, then blanks; the caller shuffles for lane assignment.
+ * Exported for unit testing.
+ */
+export function buildBalancedHeats<T>(
+  cars: T[],
+  blanks: T[],
+  lanesPerHeat: number,
+): T[][] {
+  const numHeats = Math.ceil(cars.length / lanesPerHeat);
+  if (blanks.length !== numHeats * lanesPerHeat - cars.length) {
+    throw new Error(
+      `Expected ${numHeats * lanesPerHeat - cars.length} blanks for ${cars.length} cars on ${lanesPerHeat} lanes, got ${blanks.length}`,
+    );
+  }
+
+  const baseSize = Math.floor(cars.length / numHeats);
+  const largerHeats = cars.length % numHeats;
+  const heats: T[][] = [];
+  let carIndex = 0;
+  let blankIndex = 0;
+
+  for (let h = 0; h < numHeats; h++) {
+    const realCount = baseSize + (h < largerHeats ? 1 : 0);
+    const heat = cars.slice(carIndex, carIndex + realCount);
+    carIndex += realCount;
+    while (heat.length < lanesPerHeat) {
+      heat.push(blanks[blankIndex++]);
+    }
+    heats.push(heat);
+  }
+
+  return heats;
+}
+
 @Injectable()
 export class RaceGenerationService {
   constructor(
@@ -13,7 +58,7 @@ export class RaceGenerationService {
     private competitionService: CompetitionService,
   ) {}
 
-  private shuffleCars(cars: Car[]): Car[] {
+  private shuffleCars<T>(cars: T[]): T[] {
     const shuffled = [...cars];
     for (let i = shuffled.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -42,23 +87,6 @@ export class RaceGenerationService {
         image: 'blank',
       },
     });
-  }
-
-  private async fillLanes(
-    cars: Car[],
-    lanesPerHeat: number,
-    racerType: string,
-  ): Promise<Car[]> {
-    const filledCars = [...cars];
-    const blanksNeeded = lanesPerHeat - (cars.length % lanesPerHeat);
-
-    if (blanksNeeded < lanesPerHeat) {
-      for (let i = 0; i < blanksNeeded; i++) {
-        filledCars.push(await this.createBlankCar(racerType));
-      }
-    }
-
-    return filledCars;
   }
 
   // Ensure Postgres ID sequences are in sync with table max(id)
@@ -126,26 +154,24 @@ export class RaceGenerationService {
       },
     });
 
-    // Optionally fill lanes with blank cars if needed
-    let processedCars = cars;
-    processedCars = await this.fillLanes(
-      cars,
+    // Every heat fills all usable lanes, so add blanks for the empty spots.
+    const numHeats = Math.ceil(cars.length / effectiveLanesPerHeat);
+    const blanks: Car[] = [];
+    for (let i = 0; i < numHeats * effectiveLanesPerHeat - cars.length; i++) {
+      blanks.push(await this.createBlankCar(racerType));
+    }
+
+    // Shuffle who races together, spread real cars evenly across heats, then
+    // shuffle within each heat so lanes (and blank positions) are random.
+    const heats = buildBalancedHeats(
+      this.shuffleCars(cars),
+      blanks,
       effectiveLanesPerHeat,
-      racerType,
-    );
-
-    // Optionally shuffle the cars
-    const finalCars = this.shuffleCars(processedCars);
-
-    // Create heats
-    const numHeats = Math.ceil(finalCars.length / effectiveLanesPerHeat);
+    ).map((heat) => this.shuffleCars(heat));
     const heatLanes: HeatLane[] = [];
 
-    for (let heatIndex = 0; heatIndex < numHeats; heatIndex++) {
-      const heatCars = finalCars.slice(
-        heatIndex * effectiveLanesPerHeat,
-        (heatIndex + 1) * effectiveLanesPerHeat,
-      );
+    for (let heatIndex = 0; heatIndex < heats.length; heatIndex++) {
+      const heatCars = heats[heatIndex];
 
       for (let laneIndex = 0; laneIndex < heatCars.length; laneIndex++) {
         // Use the actual usable lane number instead of sequential numbering

@@ -16,7 +16,7 @@ describe('CarService', () => {
     weight: '5.0',
     racerId: 1,
     year: 2024,
-    image: "string",
+    image: 'string',
   };
 
   const mockPrismaService = {
@@ -59,7 +59,7 @@ describe('CarService', () => {
         weight: '5.0',
         racerId: 1,
         year: 2024,
-        image: "string"
+        image: 'string',
       };
 
       mockPrismaService.car.create.mockResolvedValue(mockCar);
@@ -78,12 +78,16 @@ describe('CarService', () => {
         weight: '5.0',
         racerId: 1,
         year: 2024,
-        image: "string"
+        image: 'string',
       };
 
-      mockPrismaService.car.create.mockRejectedValue(new Error('Database error'));
+      mockPrismaService.car.create.mockRejectedValue(
+        new Error('Database error'),
+      );
 
-      await expect(service.create(createCarDto)).rejects.toThrow('Database error');
+      await expect(service.create(createCarDto)).rejects.toThrow(
+        'Database error',
+      );
     });
   });
 
@@ -151,10 +155,12 @@ describe('CarService', () => {
 
     it('should throw NotFoundException when updating non-existent car', async () => {
       const updateCarDto: UpdateCarDto = { name: 'Updated Car' };
-      
+
       mockPrismaService.car.findUnique.mockResolvedValue(null);
 
-      await expect(service.update(999, updateCarDto)).rejects.toThrow(NotFoundException);
+      await expect(service.update(999, updateCarDto)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
@@ -179,5 +185,4 @@ describe('CarService', () => {
       await expect(service.remove(999)).rejects.toThrow(NotFoundException);
     });
   });
-
 });

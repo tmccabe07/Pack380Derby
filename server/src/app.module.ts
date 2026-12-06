@@ -15,13 +15,21 @@ import { AuthGuard } from './common/guards/auth.guard';
 import { configuration } from '../configuration';
 
 @Module({
-  imports: [RacerModule, ConfigModule.forRoot(
-    { 
+  imports: [
+    RacerModule,
+    ConfigModule.forRoot({
       envFilePath: `${process.cwd()}/config/env/${process.env.NODE_ENV}.env`,
       isGlobal: true,
-      load: [configuration] 
-    }
-  ), PrismaModule, CarModule, HeatLaneModule, RaceModule, ResultsModule, VotingModule, CompetitionModule],
+      load: [configuration],
+    }),
+    PrismaModule,
+    CarModule,
+    HeatLaneModule,
+    RaceModule,
+    ResultsModule,
+    VotingModule,
+    CompetitionModule,
+  ],
   controllers: [AppController],
   providers: [
     AppService,

@@ -12,6 +12,7 @@ import { ResultsModule } from './results/results.module';
 import { VotingModule } from './voting/voting.module';
 import { CompetitionModule } from './competition/competition.module';
 import { AuthGuard } from './common/guards/auth.guard';
+import { AuthController } from './auth/auth.controller';
 import { configuration } from '../configuration';
 
 @Module({
@@ -30,7 +31,7 @@ import { configuration } from '../configuration';
     VotingModule,
     CompetitionModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, AuthController],
   providers: [
     AppService,
     {

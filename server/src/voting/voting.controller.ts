@@ -18,6 +18,7 @@ import {
   ApiBearerAuth,
 } from '@nestjs/swagger';
 import { VotingService } from './voting.service';
+import { OrganizerOnly, ParticipantAllowed } from '../common/auth/access';
 import { CreateVoteDto } from './dto/create-vote.dto';
 import { CreateVoteCategoryDto } from './dto/create-vote-category.dto';
 import { UpdateVoteCategoryDto } from './dto/update-vote-category.dto';
@@ -27,6 +28,8 @@ import { VoteCategoryResponseDto } from './dto/vote-category-response.dto';
 
 @ApiTags('voting')
 @ApiBearerAuth('bearer')
+// Vote totals and other people's votes are organizer only. Participants can
+// read the categories and their own votes (GET voter/:voterId).
 @Controller('voting')
 export class VotingController {
   constructor(private readonly votingService: VotingService) {}
@@ -59,6 +62,7 @@ export class VotingController {
   }
 
   @Get('category-with-votes')
+  @OrganizerOnly()
   @ApiOperation({ summary: 'Get all categories with their votes' })
   @ApiResponse({
     status: 200,
@@ -70,7 +74,10 @@ export class VotingController {
     return this.votingService.getCategoriesWithVotes();
   }
 
+  // Participants cast votes; everything else that changes voting data is
+  // organizer only.
   @Post()
+  @ParticipantAllowed()
   @ApiOperation({ summary: 'Create a new vote' })
   @ApiBody({ type: CreateVoteDto })
   @ApiResponse({
@@ -84,6 +91,7 @@ export class VotingController {
   }
 
   @Get()
+  @OrganizerOnly()
   @ApiOperation({ summary: 'Get all votes' })
   @ApiResponse({
     status: 200,
@@ -96,6 +104,7 @@ export class VotingController {
   }
 
   @Get('category/:categoryId')
+  @OrganizerOnly()
   @ApiOperation({ summary: 'Get votes by category ID' })
   @ApiParam({
     name: 'categoryId',
@@ -116,6 +125,7 @@ export class VotingController {
   }
 
   @Get(':id')
+  @OrganizerOnly()
   @ApiOperation({ summary: 'Get a vote by ID' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID of the vote' })
   @ApiResponse({
@@ -156,6 +166,7 @@ export class VotingController {
   }
 
   @Get('car/:carId')
+  @OrganizerOnly()
   @ApiOperation({ summary: 'Get votes by car ID' })
   @ApiParam({ name: 'carId', type: 'number', description: 'ID of the car' })
   @ApiResponse({
@@ -210,6 +221,7 @@ export class VotingController {
   }
 
   @Get('category/:categoryId/scores')
+  @OrganizerOnly()
   @ApiOperation({
     summary: 'Get sum of vote scores by car for a specific category',
   })

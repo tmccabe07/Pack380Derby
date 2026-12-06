@@ -22,7 +22,10 @@ async function bootstrap() {
     ...(httpsOptions && { httpsOptions }),
   });
 
-  // Enable CORS
+  // CORS stays open: the API is authorized by a bearer token the app adds to
+  // each request, not by cookies, so other sites can't call it as the user.
+  // Restricting origins broke the deployed app. See
+  // docs/decisions/0007-organizer-and-participant-access.md.
   app.enableCors({
     origin: '*', // Allow your Next.js frontend
     credentials: true, // Allow cookies/authorization headers if needed

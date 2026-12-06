@@ -1,0 +1,406 @@
+// API smoke checks. They create synthetic data through the public API, so only
+// run them against a throwaway database: use `npm run smoke` (run.mjs), which
+// sets one up and removes it afterwards.
+//
+// Expected values describe current behavior on main. If you change behavior on
+// purpose, update the expectation here in the same PR.
+import { isDeepStrictEqual } from 'node:util';
+
+export async function runChecks(base, token) {
+  const results = [];
+  const check = (name, actual, expected) => {
+    const pass = isDeepStrictEqual(actual, expected);
+    results.push({ name, pass, actual, expected });
+    console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}`);
+    if (!pass) {
+      console.log(`      expected: ${JSON.stringify(expected)}`);
+      console.log(`      actual:   ${JSON.stringify(actual)}`);
+    }
+  };
+
+  const auth = { Authorization: `Bearer ${token}` };
+  async function call(method, path, body, headers = auth) {
+    const init = { method, headers: { ...headers } };
+    if (body instanceof FormData) init.body = body;
+    else if (body !== undefined) {
+      init.body = JSON.stringify(body);
+      init.headers['Content-Type'] = 'application/json';
+    }
+    const res = await fetch(base + path, init);
+    const text = await res.text();
+    let json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = text;
+    }
+    return { status: res.status, json };
+  }
+  const csv = (name, content) => {
+    const fd = new FormData();
+    fd.append('file', new Blob([content], { type: 'text/csv' }), name);
+    return fd;
+  };
+  const range = (from, to) =>
+    Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+  // --- Auth guard
+  check(
+    'auth: no token is rejected',
+    (await call('GET', '/api/racer', undefined, {})).status,
+    401,
+  );
+  check(
+    'auth: wrong token is rejected',
+    (
+      await call('GET', '/api/racer', undefined, {
+        Authorization: 'Bearer wrong',
+      })
+    ).status,
+    401,
+  );
+  check(
+    'auth: non-Bearer scheme is rejected',
+    (
+      await call('GET', '/api/racer', undefined, {
+        Authorization: `Basic ${token}`,
+      })
+    ).status,
+    401,
+  );
+  check(
+    'auth: valid token is accepted',
+    (await call('GET', '/api/racer')).status,
+    200,
+  );
+
+  // --- Competition config: 4 lanes, so 8 cars reach the semifinal and 4 the final
+  const config = await call('PUT', '/api/competition/config', {
+    numLanes: 4,
+    usableLanes: [1, 2, 3, 4],
+  });
+  check(
+    'config: set 4 lanes',
+    [config.status, config.json?.numLanes, config.json?.usableLanes],
+    [200, 4, [1, 2, 3, 4]],
+  );
+
+  // --- Racer CSV import: 10 cubs, 9 siblings, one bad rank.
+  // Siblings use a real rank because the import rejects N/A (#139).
+  const ranks = ['lion', 'tiger', 'wolf', 'bear', 'webelos'];
+  let racerCsv = 'name,den,rank,racertype\n';
+  for (let i = 1; i <= 10; i++)
+    racerCsv += `Smoke Cub ${i},${i},${ranks[i % 5]},cub\n`;
+  for (let i = 1; i <= 9; i++)
+    racerCsv += `Smoke Sib ${i},sibling,lion,sibling\n`;
+  racerCsv += 'Smoke Bad,1,tigger,cub\n';
+  const racerImport = await call(
+    'POST',
+    '/api/racer/import',
+    csv('racers.csv', racerCsv),
+  );
+  check(
+    'racer import: good rows imported, bad row reported',
+    [racerImport.status, racerImport.json?.success, racerImport.json?.failed],
+    [201, 19, 1],
+  );
+  check(
+    'racer import: error names the bad rank',
+    /Smoke Bad.*Invalid rank: tigger/.test(racerImport.json?.errors?.[0] ?? ''),
+    true,
+  );
+  const badHeader = await call(
+    'POST',
+    '/api/racer/import',
+    csv('bad.csv', 'nope\nx\n'),
+  );
+  check(
+    'racer import: bad header is rejected',
+    [
+      badHeader.status,
+      /Invalid CSV header/.test(badHeader.json?.message ?? ''),
+    ],
+    [400, true],
+  );
+
+  const racers = (await call('GET', '/api/racer')).json.filter((r) =>
+    r.name.startsWith('Smoke'),
+  );
+  const racerId = Object.fromEntries(racers.map((r) => [r.name, r.id]));
+
+  // --- Car CSV import: one car per racer, plus one for a racer that doesn't exist
+  let carCsv = 'name,weight,racerid,year,image\n';
+  for (let i = 1; i <= 10; i++)
+    carCsv += `Cub Car ${i},5.0,${racerId[`Smoke Cub ${i}`]},2026,cub${i}.jpg\n`;
+  for (let i = 1; i <= 9; i++)
+    carCsv += `Sib Car ${i},5.0,${racerId[`Smoke Sib ${i}`]},2026,sib${i}.jpg\n`;
+  carCsv += 'Orphan Car,5.0,99999,2026,x.jpg\n';
+  const carImport = await call(
+    'POST',
+    '/api/car/import',
+    csv('cars.csv', carCsv),
+  );
+  check(
+    'car import: good rows imported, bad row reported',
+    [carImport.status, carImport.json?.success, carImport.json?.failed],
+    [201, 19, 1],
+  );
+  const carError = carImport.json?.errors?.[0] ?? '';
+  check(
+    'car import: error names the row and includes a message',
+    carError.startsWith('Failed to import car from line: Orphan Car') &&
+      !/Error: (undefined)?$/.test(carError),
+    true,
+  );
+
+  const cars = (await call('GET', '/api/car')).json.filter((c) =>
+    /^(Cub|Sib) Car/.test(c.name),
+  );
+  const carName = Object.fromEntries(cars.map((c) => [c.id, c.name]));
+  const carNum = (id) => Number(carName[id].split(' ').pop());
+
+  // --- CRUD and not-found handling
+  const someCar = cars[0];
+  check(
+    'car: get by id',
+    (await call('GET', `/api/car/${someCar.id}`)).status,
+    200,
+  );
+  check(
+    'car: update weight',
+    (await call('PATCH', `/api/car/${someCar.id}`, { weight: '4.9' })).json
+      ?.weight,
+    '4.9',
+  );
+  for (const p of ['racer', 'car', 'heat-lane']) {
+    check(
+      `not found: GET ${p} returns 404`,
+      (await call('GET', `/api/${p}/99999`)).status,
+      404,
+    );
+    check(
+      `not found: PATCH ${p} returns 404`,
+      (await call('PATCH', `/api/${p}/99999`, { name: 'x' })).status,
+      404,
+    );
+    check(
+      `not found: DELETE ${p} returns 404`,
+      (await call('DELETE', `/api/${p}/99999`)).status,
+      404,
+    );
+  }
+  check(
+    'not found: PATCH heat-lane result returns 404',
+    (await call('PATCH', '/api/heat-lane/99999/1')).status,
+    404,
+  );
+  // Races return 200 with an empty body instead of 404 (see #140).
+  const raceGet = await call('GET', '/api/race/99999');
+  check(
+    'not found: GET race returns 200 with no body (current behavior)',
+    [raceGet.status, raceGet.json],
+    [200, null],
+  );
+  check(
+    'not found: PATCH race returns 200 (current behavior)',
+    (await call('PATCH', '/api/race/99999', {})).status,
+    200,
+  );
+  check(
+    'not found: DELETE race returns 200 (current behavior)',
+    (await call('DELETE', '/api/race/99999')).status,
+    200,
+  );
+
+  // --- Races
+  // Real (non-blank) lanes of a stage for a racer type.
+  async function lanes(raceType, racerType) {
+    const all = (await call('GET', `/api/heat-lane/byType/${raceType}`)).json;
+    return all.filter(
+      (l) => l.racerType === racerType && l.car?.name !== 'blank',
+    );
+  }
+  const carsIn = async (raceType, racerType) =>
+    [
+      ...new Set(
+        (await lanes(raceType, racerType)).map((l) => carNum(l.carId)),
+      ),
+    ].sort((a, b) => a - b);
+  // Each lane's result is the car's number, so car 1 is best. tieAt gives
+  // that car the same score as the car before it.
+  async function score(raceType, racerType, tieAt) {
+    for (const l of await lanes(raceType, racerType)) {
+      let n = carNum(l.carId);
+      if (tieAt && n === tieAt) n = tieAt - 1;
+      await call('PATCH', `/api/heat-lane/${l.id}/${n}`);
+    }
+  }
+  async function createStage(raceType, racerType) {
+    const r = await call('POST', '/api/race', {
+      raceName: `smoke ${raceType}`,
+      raceType,
+      racerType,
+    });
+    return [r.status, r.json?.raceType];
+  }
+
+  // Cubs, no ties: 10 -> 8 -> 4
+  check('cub prelim: created', await createStage(10, 'cub'), [201, 10]);
+  check('cub prelim: all 10 cars race', await carsIn(10, 'cub'), range(1, 10));
+  await score(10, 'cub');
+  check('cub semifinal: created', await createStage(20, 'cub'), [201, 20]);
+  check('cub semifinal: best 8 advance', await carsIn(20, 'cub'), range(1, 8));
+  await score(20, 'cub');
+  check('cub final: created', await createStage(30, 'cub'), [201, 30]);
+  check('cub final: best 4 advance', await carsIn(30, 'cub'), range(1, 4));
+  await score(30, 'cub');
+
+  // Siblings: cars 8 and 9 tie for the last semifinal spot
+  check('sibling prelim: created', await createStage(10, 'sibling'), [201, 10]);
+  check(
+    'sibling prelim: all 9 cars race',
+    await carsIn(10, 'sibling'),
+    range(1, 9),
+  );
+  await score(10, 'sibling', 9);
+  check(
+    'sibling semifinal with tie: creates a prelim dead heat instead',
+    await createStage(20, 'sibling'),
+    [201, 40],
+  );
+  check(
+    'sibling dead heat: only the tied cars race',
+    await carsIn(40, 'sibling'),
+    [8, 9],
+  );
+  check('sibling semifinal: not created yet', await carsIn(20, 'sibling'), []);
+
+  // --- Heat lane created directly, connected to a car and race
+  const anyRace = (await call('GET', '/api/race')).json[0];
+  const lane = {
+    lane: 1,
+    result: 0,
+    heatId: 999,
+    raceType: 10,
+    racerType: 'cub',
+    raceId: anyRace.id,
+  };
+  const hl = await call('POST', '/api/heat-lane', {
+    ...lane,
+    carId: someCar.id,
+  });
+  check(
+    'heat lane: create with car and race',
+    [hl.status, hl.json?.carId, hl.json?.raceId],
+    [201, someCar.id, anyRace.id],
+  );
+  check(
+    'heat lane: create without a car is rejected',
+    (await call('POST', '/api/heat-lane', lane)).status,
+    400,
+  );
+  check(
+    'heat lane: delete',
+    (await call('DELETE', `/api/heat-lane/${hl.json?.id}`)).status,
+    200,
+  );
+
+  // --- Results filters. Totals weight each stage, so they're checked exactly.
+  async function filterResults(query) {
+    const r = await call('GET', `/api/results?include=${query}`);
+    if (r.status !== 200) return { status: r.status, message: r.json?.message };
+    const rows = Array.isArray(r.json) ? r.json : r.json?.results;
+    const totals = rows.map((x) => x.totalScore ?? x.weightedTotal ?? x.total);
+    // Map car -> total so tied cars can come back in either order.
+    return {
+      sorted: totals.every((t, i) => i === 0 || totals[i - 1] <= t),
+      totals: Object.fromEntries(
+        rows.map((x, i) => [carName[x.carId] ?? x.carId, totals[i]]),
+      ),
+    };
+  }
+  const named = (prefix, totals) => ({
+    sorted: true,
+    totals: Object.fromEntries(
+      Object.entries(totals).map(([n, t]) => [`${prefix} ${n}`, t]),
+    ),
+  });
+  const hundreds = (to) =>
+    Object.fromEntries(range(1, to).map((n) => [n, n * 100]));
+
+  check(
+    'results: all cub races',
+    await filterResults('cub'),
+    named('Cub Car', {
+      1: 300,
+      2: 600,
+      3: 900,
+      9: 900,
+      5: 1000,
+      10: 1000,
+      4: 1200,
+      6: 1200,
+      7: 1400,
+      8: 1600,
+    }),
+  );
+  check(
+    'results: sibling prelims, including the tie',
+    await filterResults('sibling'),
+    named('Sib Car', { ...hundreds(7), 8: 800, 9: 800 }),
+  );
+  check(
+    'results: cub prelim only',
+    await filterResults('cub,10'),
+    named('Cub Car', hundreds(10)),
+  );
+  check(
+    'results: cub final only',
+    await filterResults('cub,30'),
+    named('Cub Car', hundreds(4)),
+  );
+  check(
+    'results: by rank',
+    await filterResults('tiger'),
+    named('Cub Car', { 1: 300, 6: 1200 }),
+  );
+  check(
+    'results: exclude prelims',
+    await filterResults('cub&exclude=10'),
+    named('Cub Car', {
+      1: 200,
+      2: 400,
+      5: 500,
+      3: 600,
+      6: 600,
+      7: 700,
+      4: 800,
+      8: 800,
+    }),
+  );
+  check(
+    'results: exclude prelims and semifinals',
+    await filterResults('cub&exclude=10,20'),
+    named('Cub Car', hundreds(4)),
+  );
+  check(
+    'results: include and exclude the same stage is rejected',
+    await filterResults('cub,20&exclude=20'),
+    {
+      status: 400,
+      message: 'Cannot include and exclude the same raceType',
+    },
+  );
+  check(
+    'results: unknown filter is rejected',
+    (await filterResults('bogus')).status,
+    400,
+  );
+  check(
+    'results: unknown exclude is rejected',
+    (await filterResults('cub&exclude=99')).status,
+    400,
+  );
+
+  return results;
+}

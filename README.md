@@ -4,7 +4,7 @@ Cub Scouts Pack 380 Pinewood Derby application
 ## Architecture
 
 - [Web Service](./server)
-- [Web Application](./client)
+- [Web Application](./app)
 
 ## Development
 
@@ -18,10 +18,14 @@ If using postgres. Setup with `brew` on a Mac or similar on Windows.
 ```bash
 cd server
 npm install
-cp env.example .env
+cp env.example .env       # Windows: copy env.example .env
+cp env.example dev.env    # Windows: copy env.example dev.env
 ```
 
-modify the `.env` for your configuration
+The server needs both files:
+
+- `.env` is read by Prisma (`npm run db:migrate`). Set `DATABASE_URL`.
+- `dev.env` is read by `npm run start:dev`. Set `DATABASE_URL` and the two passwords: `API_BEARER_TOKEN` (participants) and `ORGANIZER_TOKEN` (organizers). They must be different, or the server won't start. See [SETUP_AUTHENTICATION.md](./SETUP_AUTHENTICATION.md).
 
 ```bash
 npm run db:migrate
@@ -29,17 +33,17 @@ npm run start:dev
 ```
 
 
-visit API Docs at https://localhost:3000/api/docs
+visit API Docs at http://localhost:3000/api/docs (https if `USE_SSL=true`)
 
 ### Getting started with app
 
 ```bash
 cd app
 npm install
-cp env.example .env
+cp env.example .env       # Windows: copy env.example .env
 ```
 
-modify the `.env` for your configuration
+`.env` only needs `NEXT_PUBLIC_DERBY_API_URL` (the server's address). Don't put a password in it: anything named `NEXT_PUBLIC_*` is sent to every browser. You log in to the app with the participant or organizer password from `server/dev.env`.
 
 ```bash
 npm run start:dev
@@ -48,7 +52,7 @@ npm run start:dev
 
 ## Testing
 
-### Playwright
+See [TESTING.md](./TESTING.md). For each package's commands, see the test and lint table in [CLAUDE.md](./CLAUDE.md).
 
 
 ## Event data and exports

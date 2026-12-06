@@ -1,199 +1,123 @@
-# Bearer Token Authentication Setup Guide
+# Authentication Setup Guide
 
-Your Pinewood Derby application now uses bearer token authentication to secure all API endpoints. This guide explains how to set it up and use it.
+The API has two shared passwords, and the server decides what each can do:
 
-## What Changed?
+| Role | Server setting | Can |
+|------|----------------|-----|
+| Participant | `API_BEARER_TOKEN` | Read schedules, races and results; cast votes; see their own votes |
+| Organizer | `ORGANIZER_TOKEN` | Everything: create, edit and delete racers, cars and races; enter results; competition configuration; imports; bulk deletes; voting categories; vote totals |
 
-1. **Server (NestJS)**: All API endpoints now require a valid bearer token
-2. **Client (Next.js)**: All API calls automatically include the bearer token
-3. **Environment Variables**: Both apps need the token configured
+Everyone logs in to the app with one of the two passwords. The app asks the server which role the password has and shows organizer controls only to organizers. The API enforces the same rules, so hiding a button isn't the only protection.
 
-## Setup Instructions
+Why it's set up this way: [docs/decisions/0007-organizer-and-participant-access.md](docs/decisions/0007-organizer-and-participant-access.md).
 
-### Step 1: Generate a Secure Token
+## Setup
 
-Generate a strong, random token for production. Here are some options:
+### 1. Generate two passwords
 
-**PowerShell (Windows):**
-```powershell
--join ((48..57) + (65..90) + (97..122) | Get-Random -Count 32 | ForEach-Object {[char]$_})
-```
+They must be different. For example:
 
-**Online Generator:**
-- Visit https://www.uuidgenerator.net/
-- Or https://randomkeygen.com/
-
-**Node.js:**
 ```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
 ```
 
-### Step 2: Configure the Server
+The participant password is shared with every family, so you can pick something easy to type instead. The organizer password should be long and random.
 
-1. Open `server/dev.env` (for development) or `server/prod.env` (for production)
-2. Set the `API_BEARER_TOKEN` to your generated token:
+### 2. Configure the server
+
+In `server/dev.env` (development) or `server/prod.env` (production):
 
 ```env
-API_BEARER_TOKEN="your-generated-token-here"
+API_BEARER_TOKEN="participant-password"
+ORGANIZER_TOKEN="organizer-password"
 ```
 
-**Example:**
-```env
-API_BEARER_TOKEN="a8f5c9e2b1d4a7c3f6e9b2d5a8c1f4e7"
-```
+The server won't start if either is missing or if they're the same.
 
-### Step 3: Configure the Next.js Client
+### 3. Configure the app
 
-1. Open `app/.env` (if it doesn't exist, copy it from `app/env.example`)
-2. Set the `NEXT_PUBLIC_DERBY_API_TOKEN` to **the same token** from Step 2:
+`app/.env` only needs the API's address:
 
 ```env
 NEXT_PUBLIC_DERBY_API_URL="http://localhost:3000"
-NEXT_PUBLIC_DERBY_API_TOKEN="a8f5c9e2b1d4a7c3f6e9b2d5a8c1f4e7"
 ```
 
-**Important:** The tokens must match exactly between server and client!
+Don't put a password in the app's environment. Anything named `NEXT_PUBLIC_*` is built into the JavaScript every visitor downloads. The old `NEXT_PUBLIC_DERBY_API_TOKEN` setting is no longer used; delete it.
 
-### Step 4: Restart Both Applications
+### 4. Restart both
 
-After updating the environment variables:
-
-**Server:**
 ```bash
-cd server
-npm run start:dev
+npm run start:all   # from the repo root
 ```
 
-**Next.js App:**
-```bash
-cd app
-npm run dev
-```
+## Logging in
 
-## Testing the Setup
+- Open the app and enter either password. Organizers see an **ADMIN** badge and the Competition and Registration links.
+- **Log out** is at the bottom of the sidebar. Use it to switch roles.
+- The organizer password is kept only until the tab or browser closes. The participant password stays until you log out.
+- Passwords are never accepted in the URL (for example `?password=...` or `?token=...`).
 
-### Test 1: API Without Token (Should Fail)
+## Checking it works
+
 ```bash
+# No password: 401
 curl http://localhost:3000/api/racer
+
+# Participant can read: 200
+curl -H "Authorization: Bearer participant-password" http://localhost:3000/api/racer
+
+# Participant can't change data: 403
+curl -X DELETE -H "Authorization: Bearer participant-password" http://localhost:3000/api/racer/1
+
+# Which role is this password?
+curl -H "Authorization: Bearer organizer-password" http://localhost:3000/api/auth/me
+# {"role":"organizer"}
 ```
 
-Expected response:
-```json
-{
-  "statusCode": 401,
-  "message": "Missing authorization header",
-  "error": "Unauthorized"
-}
-```
+In Swagger (http://localhost:3000/api/docs), click **Authorize** and enter a password without "Bearer ".
 
-### Test 2: API With Token (Should Succeed)
-```bash
-curl -H "Authorization: Bearer your-generated-token-here" http://localhost:3000/api/racer
-```
-
-Expected response: JSON array of racers
-
-### Test 3: Swagger UI
-1. Navigate to http://localhost:3000/api/docs
-2. Click the **Authorize** button (🔒 lock icon)
-3. Enter your token (without "Bearer ")
-4. Click **Authorize**
-5. Try any endpoint - it should work
-
-### Test 4: Next.js App
-1. Navigate to http://localhost:3001 (or your Next.js port)
-2. The app should load data normally
-3. Check browser console - no 401 errors should appear
+Automated checks: `npm run test:e2e` and `npm run smoke` in `server/` both test the access rules.
 
 ## Troubleshooting
 
-### Problem: Getting 401 errors in Next.js app
+- **"Incorrect password" at login:** the password doesn't match either server setting exactly. Check for extra spaces, and restart the server after changing `dev.env`.
+- **"Can't reach the server":** check `NEXT_PUBLIC_DERBY_API_URL` and that the server is running.
+- **Server won't start: "API_BEARER_TOKEN and ORGANIZER_TOKEN must both be set":** add the missing setting to the env file you're using.
+- **403 "Organizer access required":** you're logged in as a participant. Log out and log in with the organizer password.
 
-**Solutions:**
-1. Verify `.env` exists in the `app` directory
-2. Verify `NEXT_PUBLIC_DERBY_API_TOKEN` is set correctly
-3. Verify the token matches the server's `API_BEARER_TOKEN`
-4. Restart the Next.js dev server (`npm run dev`)
-5. Hard refresh the browser (Ctrl+Shift+R or Cmd+Shift+R)
+## Production
 
-### Problem: Token not found in server
+- [ ] Set both `API_BEARER_TOKEN` and `ORGANIZER_TOKEN` on the server, with values different from development.
+- [ ] Remove `NEXT_PUBLIC_DERBY_API_TOKEN` from the app's environment and rebuild the app.
+- [ ] Give the organizer password only to organizers.
+- [ ] Use HTTPS, so passwords aren't sent in plain text.
+- [ ] Never commit passwords.
 
-**Solutions:**
-1. Verify `dev.env` or `prod.env` has `API_BEARER_TOKEN` set
-2. Check that you're using the correct env file (dev vs prod)
-3. Restart the server
+## For developers
 
-### Problem: Still getting 401 even with correct token
+### Who can call what
 
-**Solutions:**
-1. Check for extra spaces in the token
-2. Ensure no quotes are included in the actual token value
-3. Verify the Authorization header format: `Bearer <token>`
-4. Check server logs for specific error messages
+| Route | Participant | Organizer |
+|-------|-------------|-----------|
+| Any GET, except the voting ones below | Yes | Yes |
+| `POST /api/voting` (cast a vote) | Yes | Yes |
+| Any other POST, PUT, PATCH or DELETE | No (403) | Yes |
+| `GET /api/voting`, `/api/voting/:id`, `/api/voting/car/:carId`, `/api/voting/category/:categoryId`, `/api/voting/category/:categoryId/scores`, `/api/voting/category-with-votes` | No (403) | Yes |
 
-## Production Deployment
+Decorators in `server/src/common/auth/access.ts` change the defaults:
 
-### Security Checklist:
+- `@ParticipantAllowed()` lets participants call a route that changes data.
+- `@OrganizerOnly()` restricts a GET route to organizers.
+- `@Public()` (`server/src/common/decorators/public.decorator.ts`) skips authentication entirely. Nothing uses it today.
 
-- [ ] Generate a new, unique token for production (don't reuse dev token)
-- [ ] Use a token with at least 32 characters
-- [ ] Never commit tokens to version control
-- [ ] Use environment variables on your hosting platform
-- [ ] Enable HTTPS/SSL on your production server
-- [ ] Rotate tokens periodically (every 3-6 months)
-- [ ] Use different tokens for different environments
+`server/src/common/auth/access.spec.ts` lists every route and fails if participants can change data anywhere other than `POST /api/voting`. If you add such a route on purpose, update its expected list. `server/test/auth.e2e-spec.ts` checks the same rules over HTTP.
 
-### Deployment Platform Setup:
+### Error responses
 
-**Vercel (Next.js):**
-1. Go to Project Settings → Environment Variables
-2. Add `NEXT_PUBLIC_DERBY_API_TOKEN` with your production token
-3. Add `NEXT_PUBLIC_DERBY_API_URL` with your production API URL
-4. Redeploy
+| Status | Message | Cause |
+|--------|---------|-------|
+| 401 | `Missing authorization header` | No `Authorization` header |
+| 401 | `Invalid authorization type` | Header doesn't start with `Bearer` |
+| 401 | `Invalid bearer token` | Token matches neither password |
+| 403 | `Organizer access required` | Participant token on an organizer-only route |
 
-**AWS/Heroku/etc (NestJS Server):**
-1. Set environment variable `API_BEARER_TOKEN` in your platform
-2. Set `NODE_ENV=prod`
-3. Ensure `prod.env` has a fallback value (encrypted)
-4. Redeploy
-
-## Making Routes Public (Advanced)
-
-If you need specific endpoints accessible without authentication, use the `@Public()` decorator:
-
-```typescript
-import { Controller, Get } from '@nestjs/common';
-import { Public } from '../common/decorators/public.decorator';
-
-@Controller('health')
-export class HealthController {
-  @Get()
-  @Public()  // This endpoint is now public
-  check() {
-    return { status: 'ok', timestamp: Date.now() };
-  }
-}
-```
-
-## Architecture Overview
-
-```
-┌─────────────────┐                    ┌──────────────────┐
-│  Next.js Client │                    │  NestJS Server   │
-│                 │                    │                  │
-│  .env:          │                    │  dev.env:        │
-│  TOKEN="abc123" │    HTTP Request    │  TOKEN="abc123"  │
-│                 │───────────────────>│                  │
-│  API Client     │  Authorization:    │  Auth Guard      │
-│  adds header    │  Bearer abc123     │  validates token │
-│                 │<───────────────────│                  │
-│                 │    JSON Response   │                  │
-└─────────────────┘                    └──────────────────┘
-```
-
-## Need Help?
-
-- Check server logs for authentication errors
-- Check browser console for 401 responses
-- Review the server's `AUTHENTICATION.md` for more details
-- Ensure both server and client are using the same token

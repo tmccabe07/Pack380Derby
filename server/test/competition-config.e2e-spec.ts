@@ -85,23 +85,20 @@ describe('Competition config persistence (e2e)', () => {
       .expect({ ...config, usableLaneCount: 3 });
   });
 
-  it('persists changes made through the legacy routes', async () => {
+  it('no longer serves the old per-setting routes', async () => {
+    // Removed in #123: /competition/config is the only way to read or change
+    // settings, so lanes can't be validated out of order.
     app = await startApp();
-    await request(app.getHttpServer())
-      .put('/competition/total-lanes')
-      .send({ numLanes: 5 })
-      .expect(200);
-    await request(app.getHttpServer())
-      .post('/competition/usable-lanes')
-      .send({ usableLanes: [2, 3, 5] })
-      .expect(201);
-    await app.close();
-
-    app = await startApp();
-    await request(app.getHttpServer())
-      .get('/competition/laneconfig')
-      .expect(200)
-      .expect({ numLanes: 5, usableLanes: [2, 3, 5], usableLaneCount: 3 });
+    for (const path of [
+      '/competition/laneconfig',
+      '/competition/total-lanes',
+      '/competition/usable-lanes',
+      '/competition/multipliers',
+      '/competition/semifinal-multiplier',
+      '/competition/final-multiplier',
+    ]) {
+      await request(app.getHttpServer()).get(path).expect(404);
+    }
   });
 
   it('rejects usable lanes outside 1..numLanes', async () => {
@@ -122,7 +119,7 @@ describe('Competition config persistence (e2e)', () => {
         expect(messageOf(res)).toContain('The track can have 1 to 6 lanes.'),
       );
     await request(app.getHttpServer())
-      .put('/competition/usable-lanes')
+      .put('/competition/config')
       .send({ usableLanes: [0] })
       .expect(400);
   });
@@ -134,8 +131,8 @@ describe('Competition config persistence (e2e)', () => {
       .send({ semifinalMultiplier: 1.5 })
       .expect(400);
     await request(app.getHttpServer())
-      .put('/competition/final-multiplier')
-      .send({ multiplier: 1.5 })
+      .put('/competition/config')
+      .send({ finalMultiplier: 1.5 })
       .expect(400)
       .expect((res) =>
         expect(messageOf(res)).toContain(

@@ -3,10 +3,24 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("../api", () => ({ fetchPinewoodAPI: vi.fn() }));
 
 import { fetchPinewoodAPI } from "../api";
-import { parseLaneList, updateConfiguration, updateFinalMultiplier } from "../competition";
+import { getCompetitionConfig, parseLaneList, updateConfiguration, updateMultipliers } from "../competition";
 
 const mockFetch = vi.mocked(fetchPinewoodAPI);
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+const CONFIG = { numLanes: 4, usableLanes: [1, 2, 4], usableLaneCount: 3, semifinalMultiplier: 2, finalMultiplier: 1 };
+
+describe("getCompetitionConfig", () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  it("reads lanes and multipliers from GET /competition/config", async () => {
+    mockFetch.mockResolvedValue(ok(CONFIG));
+    await expect(getCompetitionConfig()).resolves.toEqual(CONFIG);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockFetch.mock.calls[0][0]).toBe("/api/competition/config");
+  });
+});
 
 describe("updateConfiguration", () => {
   beforeEach(() => {
@@ -14,21 +28,17 @@ describe("updateConfiguration", () => {
   });
 
   it("sends lane count and usable lanes in a single PUT /competition/config", async () => {
-    mockFetch.mockImplementation(async (path: string) => {
-      if (path === "/api/competition/total-lanes") return ok({ numLanes: 4 });
-      if (path === "/api/competition/usable-lanes") return ok({ usableLanes: [1, 2, 4] });
-      if (path === "/api/voting/category") return ok([]);
-      return ok({});
-    });
+    mockFetch.mockResolvedValue(ok(CONFIG));
 
     const result = await updateConfiguration({ numLanes: 4, usableLanes: [1, 2, 4] });
 
-    const writes = mockFetch.mock.calls.filter(([, init]) => init?.method && init.method !== "GET");
-    expect(writes).toHaveLength(1);
-    expect(writes[0][0]).toBe("/api/competition/config");
-    expect(writes[0][1]).toMatchObject({ method: "PUT" });
-    expect(JSON.parse(writes[0][1]!.body as string)).toEqual({ numLanes: 4, usableLanes: [1, 2, 4] });
-    expect(result).toMatchObject({ numLanes: 4, usableLanes: [1, 2, 4] });
+    // The PUT response is the updated config, so no follow-up read is needed.
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [path, init] = mockFetch.mock.calls[0];
+    expect(path).toBe("/api/competition/config");
+    expect(init).toMatchObject({ method: "PUT" });
+    expect(JSON.parse(init!.body as string)).toEqual({ numLanes: 4, usableLanes: [1, 2, 4] });
+    expect(result).toEqual(CONFIG);
   });
 
   it("throws the server's message when it rejects the configuration", async () => {
@@ -53,13 +63,35 @@ describe("updateConfiguration", () => {
   });
 });
 
-describe("updateFinalMultiplier", () => {
+describe("updateMultipliers", () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  it("sends both multipliers in a single PUT /competition/config", async () => {
+    mockFetch.mockResolvedValue(ok({ ...CONFIG, semifinalMultiplier: 3, finalMultiplier: 2 }));
+
+    const result = await updateMultipliers({ semifinalMultiplier: 3, finalMultiplier: 2 });
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [path, init] = mockFetch.mock.calls[0];
+    expect(path).toBe("/api/competition/config");
+    expect(init).toMatchObject({ method: "PUT" });
+    expect(JSON.parse(init!.body as string)).toEqual({ semifinalMultiplier: 3, finalMultiplier: 2 });
+    expect(result).toMatchObject({ semifinalMultiplier: 3, finalMultiplier: 2 });
+  });
+
   it("throws the server's message", async () => {
     const message = "Multipliers must be whole numbers of 1 or more (the number of full heats that advance).";
-    vi.mocked(fetchPinewoodAPI).mockResolvedValue(
-      new Response(JSON.stringify({ message: [message] }), { status: 400 }),
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({ message: [message] }), { status: 400 }));
+    await expect(updateMultipliers({ semifinalMultiplier: 2, finalMultiplier: 0 })).rejects.toThrow(message);
+  });
+
+  it("falls back to a generic message when the server sends none", async () => {
+    mockFetch.mockResolvedValue(new Response("Internal Server Error", { status: 500 }));
+    await expect(updateMultipliers({ semifinalMultiplier: 2, finalMultiplier: 1 })).rejects.toThrow(
+      "Failed to update multipliers",
     );
-    await expect(updateFinalMultiplier(0)).rejects.toThrow(message);
   });
 });
 

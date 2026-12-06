@@ -2,11 +2,10 @@
 import { VotingCategory } from "@/types/VotingCategory";
 import { useEffect, useState } from "react";
 import {
-  getConfiguration,
+  getCompetitionConfig,
   updateConfiguration,
-  getMultipliers,
-  updateSemifinalMultiplier,
-  updateFinalMultiplier,
+  updateMultipliers,
+  type CompetitionConfig as CompetitionConfigData,
   getVotingCategories,
   updateVotingCategories,
   parseLaneList,
@@ -28,10 +27,9 @@ export default function CompetitionConfig() {
   const { isAdmin } = useAdmin();
 
   useEffect(() => {
-    Promise.all([getConfiguration(), getMultipliers(), getVotingCategories()])
-      .then(([cfg, mult, categories]) => {
-        setConfig(cfg);
-        setMultipliers(mult);
+    Promise.all([getCompetitionConfig(), getVotingCategories()])
+      .then(([cfg, categories]) => {
+        showConfig(cfg);
         // cats.categories is expected to be array of { name, description }
         log("Fetched voting categories:", categories);
         setVotingCategories(categories || []);
@@ -39,6 +37,12 @@ export default function CompetitionConfig() {
       .catch(() => setError("Failed to load competition config"))
       .finally(() => setLoading(false));
   }, []);
+
+  // Lanes and multipliers come from the same /competition/config response.
+  function showConfig(cfg: CompetitionConfigData) {
+    setConfig({ numLanes: cfg.numLanes, usableLanes: cfg.usableLanes });
+    setMultipliers({ semifinalMultiplier: cfg.semifinalMultiplier, finalMultiplier: cfg.finalMultiplier });
+  }
 
   async function handleVotingCategoriesUpdate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -68,8 +72,7 @@ export default function CompetitionConfig() {
       return;
     }
     try {
-      await updateConfiguration({ numLanes, usableLanes });
-      setConfig(await getConfiguration());
+      showConfig(await updateConfiguration({ numLanes, usableLanes }));
       setLaneError(null);
     } catch (err) {
       setLaneError(err instanceof Error ? err.message : "Failed to update configuration");
@@ -82,9 +85,8 @@ export default function CompetitionConfig() {
     const semi = Number((form.semifinal as HTMLInputElement).value);
     const final = Number((form.final as HTMLInputElement).value);
     try {
-      await updateSemifinalMultiplier(semi);
-      await updateFinalMultiplier(final);
-      setMultipliers(await getMultipliers());
+      // One request, so a rejected value can't leave the other one half-saved.
+      showConfig(await updateMultipliers({ semifinalMultiplier: semi, finalMultiplier: final }));
       setMultiplierError(null);
     } catch (err) {
       setMultiplierError(err instanceof Error ? err.message : "Failed to update multipliers");

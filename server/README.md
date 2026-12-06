@@ -38,98 +38,20 @@ $ npm run test:cov
 
 ### Competition Management
 
-#### Lane Configuration
+Lanes and race multipliers are read and changed through one endpoint (see `docs/decisions/0002-persist-competition-config.md`).
 
-##### Get complete lane configuration
-GET /api/competition/configuration
-Returns: { numLanes: 6, usableLanes: [1, 2, 3, 4, 5, 6], usableLaneCount: 6 }
+##### Get competition configuration
+GET /api/competition/config
+Returns: { numLanes: 6, usableLanes: [1, 2, 3, 4, 5, 6], usableLaneCount: 6, semifinalMultiplier: 2, finalMultiplier: 1 }
 
-##### Set complete lane configuration
-POST /api/competition/configuration
-{
-    "numLanes": 6,
-    "usableLanes": [1, 2, 3, 4, 5, 6]
-}
-
-##### Update complete lane configuration
-PUT /api/competition/configuration
+##### Update competition configuration
+Partial update: omitted fields keep their current values. Returns the full updated configuration. Usable lanes must be between 1 and numLanes; multipliers must be whole numbers of 1 or more.
+PUT /api/competition/config
 {
     "numLanes": 4,
-    "usableLanes": [1, 3, 5, 6]
-}
-
-#### Total Lanes Management
-
-##### Get total number of lanes
-GET /api/competition/total-lanes
-Returns: { numLanes: 6 }
-
-##### Set total number of lanes
-POST /api/competition/total-lanes
-{
-    "numLanes": 6
-}
-
-##### Update total number of lanes
-PUT /api/competition/total-lanes
-{
-    "numLanes": 4
-}
-
-#### Usable Lanes Management
-
-##### Get usable lanes
-GET /api/competition/usable-lanes
-Returns: { usableLanes: [1, 2, 3, 4], usableLaneCount: 4 }
-
-##### Set usable lanes
-POST /api/competition/usable-lanes
-{
-    "usableLanes": [1, 2, 5, 6]
-}
-
-##### Update usable lanes
-PUT /api/competition/usable-lanes
-{
-    "usableLanes": [1, 3, 5]
-}
-
-#### Race Multipliers
-
-##### Get all multipliers
-GET /api/competition/multipliers
-Returns: { semifinalMultiplier: 2, finalMultiplier: 1 }
-
-##### Get semifinal multiplier
-GET /api/competition/semifinal-multiplier
-Returns: { semifinalMultiplier: 2 }
-
-##### Set semifinal multiplier
-POST /api/competition/semifinal-multiplier
-{
-    "multiplier": 2
-}
-
-##### Update semifinal multiplier
-PUT /api/competition/semifinal-multiplier
-{
-    "multiplier": 3
-}
-
-##### Get final multiplier
-GET /api/competition/final-multiplier
-Returns: { finalMultiplier: 1 }
-
-##### Set final multiplier
-POST /api/competition/final-multiplier
-{
-    "multiplier": 1
-}
-
-##### Update final multiplier
-PUT /api/competition/final-multiplier
-{
-    "multiplier": 1
+    "usableLanes": [1, 3, 4],
+    "semifinalMultiplier": 2,
+    "finalMultiplier": 1
 }
 
 ### Racer Management

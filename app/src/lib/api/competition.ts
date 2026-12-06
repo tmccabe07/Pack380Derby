@@ -31,34 +31,55 @@ async function errorFromResponse(res: Response, fallback: string): Promise<Error
   return new Error(fallback);
 }
 
-// Unified configuration updater
-export async function updateConfiguration({ numLanes, usableLanes }: { numLanes: number; usableLanes: number[] }) {
-  // Send lane count and usable lanes in one request: usable lanes are
-  // validated against the lane count, so separate parallel requests could be
-  // checked in the wrong order and fail (see docs/decisions/0002).
+/** Lane and multiplier settings, as returned by GET/PUT /competition/config. */
+export interface CompetitionConfig {
+  numLanes: number;
+  usableLanes: number[];
+  usableLaneCount: number;
+  semifinalMultiplier: number;
+  finalMultiplier: number;
+}
+
+/** Reads all competition settings in one request. */
+export async function getCompetitionConfig(): Promise<CompetitionConfig> {
+  const res = await fetchPinewoodAPI(`/api/competition/config`);
+  if (!res.ok) throw await errorFromResponse(res, "Failed to fetch competition configuration");
+  return res.json();
+}
+
+/**
+ * Partial update of competition settings; omitted fields keep their current
+ * values. Everything is sent in one request so the server validates the
+ * combined result (usable lanes depend on the lane count, see
+ * docs/decisions/0002). Returns the full updated configuration.
+ */
+async function putCompetitionConfig(
+  changes: Partial<Pick<CompetitionConfig, "numLanes" | "usableLanes" | "semifinalMultiplier" | "finalMultiplier">>,
+  fallbackMessage: string,
+): Promise<CompetitionConfig> {
   const res = await fetchPinewoodAPI(`/api/competition/config`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ numLanes, usableLanes }),
+    body: JSON.stringify(changes),
   });
-  if (!res.ok) throw await errorFromResponse(res, "Failed to update configuration");
-  // Return updated config
-  return getConfiguration();
+  if (!res.ok) throw await errorFromResponse(res, fallbackMessage);
+  return res.json();
 }
-// Unified configuration fetcher
-export async function getConfiguration() {
-  // Fetch total lanes, usable lanes, and optionally voting categories
-  const [total, usable, cats] = await Promise.all([
-    getTotalLanes(),
-    getUsableLanes(),
-    getVotingCategories()
-  ]);
-  return {
-    numLanes: total.numLanes,
-    usableLanes: usable.usableLanes,
-    votingCategories: cats || []
-  };
+
+export function updateConfiguration({ numLanes, usableLanes }: { numLanes: number; usableLanes: number[] }) {
+  return putCompetitionConfig({ numLanes, usableLanes }, "Failed to update configuration");
 }
+
+export function updateMultipliers({
+  semifinalMultiplier,
+  finalMultiplier,
+}: {
+  semifinalMultiplier: number;
+  finalMultiplier: number;
+}) {
+  return putCompetitionConfig({ semifinalMultiplier, finalMultiplier }, "Failed to update multipliers");
+}
+
 // Voting Categories API (now at /api/voting/category)
 export async function getVotingCategories(): Promise<VotingCategory[]> {
   const res = await fetchPinewoodAPI(`/api/voting/category`);
@@ -112,90 +133,3 @@ export async function updateVotingCategories(categories: Array<Pick<VotingCatego
   return getVotingCategories();
 }
 
-export async function getTotalLanes() {
-  const res = await fetchPinewoodAPI(`/api/competition/total-lanes`);
-  if (!res.ok) throw new Error("Failed to fetch total lanes");
-  return res.json();
-}
-export async function setTotalLanes(numLanes: number) {
-  const res = await fetchPinewoodAPI(`/api/competition/total-lanes`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ numLanes }),
-  });
-  if (!res.ok) throw new Error("Failed to set total lanes");
-  return res.json();
-}
-export async function updateTotalLanes(numLanes: number) {
-  const res = await fetchPinewoodAPI(`/api/competition/total-lanes`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ numLanes }),
-  });
-  if (!res.ok) throw new Error("Failed to update total lanes");
-  return res.json();
-}
-export async function getUsableLanes() {
-  const res = await fetchPinewoodAPI(`/api/competition/usable-lanes`);
-  if (!res.ok) throw new Error("Failed to fetch usable lanes");
-  return res.json();
-}
-export async function setUsableLanes(usableLanes: number[]) {
-  const res = await fetchPinewoodAPI(`/api/competition/usable-lanes`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ usableLanes }),
-  });
-  if (!res.ok) throw new Error("Failed to set usable lanes");
-  return res.json();
-}
-export async function updateUsableLanes(usableLanes: number[]) {
-  const res = await fetchPinewoodAPI(`/api/competition/usable-lanes`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ usableLanes }),
-  });
-  if (!res.ok) throw new Error("Failed to update usable lanes");
-  return res.json();
-}
-export async function getMultipliers() {
-  const res = await fetchPinewoodAPI(`/api/competition/multipliers`);
-  if (!res.ok) throw new Error("Failed to fetch multipliers");
-  return res.json();
-}
-export async function setSemifinalMultiplier(multiplier: number) {
-  const res = await fetchPinewoodAPI(`/api/competition/semifinal-multiplier`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ multiplier }),
-  });
-  if (!res.ok) throw new Error("Failed to set semifinal multiplier");
-  return res.json();
-}
-export async function updateSemifinalMultiplier(multiplier: number) {
-  const res = await fetchPinewoodAPI(`/api/competition/semifinal-multiplier`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ multiplier }),
-  });
-  if (!res.ok) throw await errorFromResponse(res, "Failed to update semifinal multiplier");
-  return res.json();
-}
-export async function setFinalMultiplier(multiplier: number) {
-  const res = await fetchPinewoodAPI(`/api/competition/final-multiplier`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ multiplier }),
-  });
-  if (!res.ok) throw new Error("Failed to set final multiplier");
-  return res.json();
-}
-export async function updateFinalMultiplier(multiplier: number) {
-  const res = await fetchPinewoodAPI(`/api/competition/final-multiplier`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ multiplier }),
-  });
-  if (!res.ok) throw await errorFromResponse(res, "Failed to update final multiplier");
-  return res.json();
-}

@@ -26,5 +26,5 @@ The settings could also be changed through 15 overlapping routes (`laneconfig`, 
 - Usable lanes outside the lane count are rejected with a 400. Before, a list like `5,6` on a 4-lane track was accepted if it wasn't too long.
 - Fractional multipliers are rejected with a 400. Before, the API accepted values like 1.5, which could produce a partial car count (for example 7.5 with 5 lanes) and crash when building the next round. The competition page's inputs already only allow whole numbers.
 - New validation on these settings should follow the same pattern: write the message for a volunteer and let the app display it. #127 applies it to Voting Categories.
-- Calling `total-lanes` and `usable-lanes` separately can still hit the ordering problem. New code should use `/competition/config`. The old routes should be removed once nothing calls them.
+- The old routes were removed in #123 once the app had switched over. `GET` and `PUT /competition/config` are now the only way to read and change these settings, so lanes can no longer be validated out of order.
 - Database changes need a migration (`server/prisma/migrations/*_competition_config`).

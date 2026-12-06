@@ -110,13 +110,6 @@ export class CompetitionService implements OnModuleInit {
   getFinalMultiplier(): number {
     return this.settings.finalMultiplier;
   }
-
-  getMultipliers(): { semifinalMultiplier: number; finalMultiplier: number } {
-    return {
-      semifinalMultiplier: this.settings.semifinalMultiplier,
-      finalMultiplier: this.settings.finalMultiplier,
-    };
-  }
 }
 
 function cloneSettings(s: CompetitionSettings): CompetitionSettings {

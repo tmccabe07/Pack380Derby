@@ -525,7 +525,9 @@ export class RaceService {
 
           results.success++;
         } catch (error) {
-          console.error('Error processing line:', line, error);
+          this.logger.warn(
+            `Error processing line: ${line}: ${errorMessage(error)}`,
+          );
           results.failed++;
           results.errors.push(
             `Failed to import race from line: ${line}. Error: ${errorMessage(error)}`,
@@ -533,13 +535,18 @@ export class RaceService {
         }
       }
     } catch (error) {
-      console.error('Fatal error during import:', error);
+      this.logger.error(
+        `Fatal error during import: ${errorMessage(error)}`,
+        error instanceof Error ? error.stack : undefined,
+      );
       throw new BadRequestException(
         `CSV import failed: ${errorMessage(error)}`,
       );
     }
 
-    console.log('Import completed:', results);
+    this.logger.log(
+      `Import completed: ${results.success} succeeded, ${results.failed} failed`,
+    );
     return results;
   }
 }

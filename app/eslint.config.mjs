@@ -13,7 +13,7 @@ const eslintConfig = defineConfig([
   {
     // New in eslint-config-next 16. Many components fetch data in useEffect and
     // set loading state there; that's not a bug, and refactoring every screen
-    // before the derby isn't worth the risk. Re-enable in a follow-up.
+    // before the derby isn't worth the risk. Re-enable in #148.
     rules: { "react-hooks/set-state-in-effect": "off" },
   },
   {

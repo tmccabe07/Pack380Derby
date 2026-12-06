@@ -11,5 +11,6 @@ Short records of significant project decisions and why they were made.
 | [0001](0001-remove-mcp-server.md) | Remove the sample MCP server | Accepted |
 | [0002](0002-persist-competition-config.md) | Persist competition configuration and update lanes in one request | Accepted |
 | [0003](0003-line-endings.md) | Use LF line endings in every checkout | Accepted |
-| [0004](0004-lint-in-ci.md) | Run lint in CI and fail on warnings | Accepted |
+| [0004](0004-lint-in-ci.md) | Run lint in CI and fail on warnings | Accepted (server tests part superseded by 0006) |
 | [0005](0005-sibling-adult-rank.md) | Store a sibling's or adult's rank as their racer type | Accepted |
+| [0006](0006-server-tests-in-ci.md) | Run server unit tests in CI | Accepted |

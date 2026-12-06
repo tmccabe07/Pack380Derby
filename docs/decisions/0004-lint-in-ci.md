@@ -1,6 +1,6 @@
 # 4. Run lint in CI and fail on warnings
 
-- **Status:** Accepted
+- **Status:** Accepted. The decision to keep server tests out of CI is superseded by [0006](0006-server-tests-in-ci.md).
 - **Date:** 2026-12-06
 - **Issue / PR:** #122
 

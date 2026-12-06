@@ -10,7 +10,7 @@ export class RaceGenerationService {
   constructor(
     private prisma: PrismaService,
     private progression: RaceProgressionService,
-    private competitionService: CompetitionService
+    private competitionService: CompetitionService,
   ) {}
 
   private async shuffleCars(cars: Car[]): Promise<Car[]> {
@@ -26,34 +26,38 @@ export class RaceGenerationService {
     // Create a blank racer first since racerId is required
     const blankRacer = await this.prisma.racer.create({
       data: {
-        name: "blank",
-        den: "N/A",
-        rank: "N/A",
+        name: 'blank',
+        den: 'N/A',
+        rank: 'N/A',
         racerType: racerType,
-      }
+      },
     });
 
     return this.prisma.car.create({
       data: {
-        name: "blank",
-        weight: "0",
+        name: 'blank',
+        weight: '0',
         racerId: blankRacer.id,
         year: 9999,
-        image: "blank",
-      }
+        image: 'blank',
+      },
     });
   }
 
-  private async fillLanes(cars: Car[], lanesPerHeat: number, racerType: string): Promise<Car[]> {
+  private async fillLanes(
+    cars: Car[],
+    lanesPerHeat: number,
+    racerType: string,
+  ): Promise<Car[]> {
     const filledCars = [...cars];
     const blanksNeeded = lanesPerHeat - (cars.length % lanesPerHeat);
-    
+
     if (blanksNeeded < lanesPerHeat) {
       for (let i = 0; i < blanksNeeded; i++) {
         filledCars.push(await this.createBlankCar(racerType));
       }
     }
-    
+
     return filledCars;
   }
 
@@ -62,43 +66,37 @@ export class RaceGenerationService {
   private async ensureIdSequencesInSync(): Promise<void> {
     try {
       await this.prisma.$executeRawUnsafe(
-        `SELECT setval(pg_get_serial_sequence('"Racer"', 'id'), COALESCE((SELECT MAX(id) FROM "Racer"), 0))`
+        `SELECT setval(pg_get_serial_sequence('"Racer"', 'id'), COALESCE((SELECT MAX(id) FROM "Racer"), 0))`,
       );
       await this.prisma.$executeRawUnsafe(
-        `SELECT setval(pg_get_serial_sequence('"Car"', 'id'), COALESCE((SELECT MAX(id) FROM "Car"), 0))`
+        `SELECT setval(pg_get_serial_sequence('"Car"', 'id'), COALESCE((SELECT MAX(id) FROM "Car"), 0))`,
       );
     } catch {
       // Best-effort safeguard; ignore errors to avoid blocking race creation
     }
   }
 
-  async createPreliminaryRace(
-    racerType: RacerType
-  ): Promise<Race> {
-    
+  async createPreliminaryRace(racerType: RacerType): Promise<Race> {
     // Get all eligible cars for the given racer type
     const cars = await this.prisma.car.findMany({
       where: {
         racer: {
-          racerType: racerType === RacerType.CUB 
-            ? { notIn: [RacerType.SIBLING, RacerType.ADULT] }
-            : { equals: racerType }
+          racerType:
+            racerType === RacerType.CUB
+              ? { notIn: [RacerType.SIBLING, RacerType.ADULT] }
+              : { equals: racerType },
         },
-        name: { not: 'blank' }
+        name: { not: 'blank' },
       },
       include: {
-        racer: true
+        racer: true,
       },
       orderBy: {
-        id: 'asc'
-      }
+        id: 'asc',
+      },
     });
 
-    return this.createRace(
-      RaceStage.PRELIMINARY,
-      cars,
-      racerType
-    );
+    return this.createRace(RaceStage.PRELIMINARY, cars, racerType);
   }
 
   async createRace(
@@ -110,26 +108,32 @@ export class RaceGenerationService {
     await this.ensureIdSequencesInSync();
 
     const usableLanes = this.competitionService.getUsableLanes();
-     // Use usable lane count instead of the passed parameter
+    // Use usable lane count instead of the passed parameter
     const effectiveLanesPerHeat = this.competitionService.getUsableLaneCount();
-    
-    
-    const config = this.progression.getConfiguration(stage, effectiveLanesPerHeat);
-    
+
+    const config = this.progression.getConfiguration(
+      stage,
+      effectiveLanesPerHeat,
+    );
+
     // Create the race record
     const race = await this.prisma.race.create({
       data: {
         raceName: config.stageName,
         numLanes: effectiveLanesPerHeat,
         raceType: stage,
-        racerType: racerType
-      }
+        racerType: racerType,
+      },
     });
 
     // Optionally fill lanes with blank cars if needed
     let processedCars = cars;
-    processedCars = await this.fillLanes(cars, effectiveLanesPerHeat, racerType);
-  
+    processedCars = await this.fillLanes(
+      cars,
+      effectiveLanesPerHeat,
+      racerType,
+    );
+
     // Optionally shuffle the cars
     const finalCars = await this.shuffleCars(processedCars);
 
@@ -140,13 +144,13 @@ export class RaceGenerationService {
     for (let heatIndex = 0; heatIndex < numHeats; heatIndex++) {
       const heatCars = finalCars.slice(
         heatIndex * effectiveLanesPerHeat,
-        (heatIndex + 1) * effectiveLanesPerHeat
+        (heatIndex + 1) * effectiveLanesPerHeat,
       );
 
       for (let laneIndex = 0; laneIndex < heatCars.length; laneIndex++) {
         // Use the actual usable lane number instead of sequential numbering
-        const actualLaneNumber = usableLanes[laneIndex] || (laneIndex + 1);
-        
+        const actualLaneNumber = usableLanes[laneIndex] || laneIndex + 1;
+
         const heatLane = await this.prisma.heatLane.create({
           data: {
             result: 0,
@@ -155,8 +159,8 @@ export class RaceGenerationService {
             heatId: heatIndex,
             raceId: race.id,
             raceType: stage,
-            racerType: racerType
-          }
+            racerType: racerType,
+          },
         });
         heatLanes.push(heatLane);
       }
@@ -168,40 +172,34 @@ export class RaceGenerationService {
   async createDeadheatRace(
     tiedCarIds: number[],
     stage: RaceStage,
-    racerType: RacerType
+    racerType: RacerType,
   ): Promise<Race> {
-    
     const cars = await this.prisma.car.findMany({
       where: {
         id: {
-          in: tiedCarIds
-        }
+          in: tiedCarIds,
+        },
       },
       include: {
-        racer: true
-      }
+        racer: true,
+      },
     });
 
     // For deadheats, we enforce full lanes but keep groups together
-    return this.createRace(
-      stage, 
-      cars, 
-      racerType, 
-    );
+    return this.createRace(stage, cars, racerType);
   }
 
   async createNextStageRace(
     advancingCarIds: number[],
     stage: RaceStage,
-    racerType: RacerType
+    racerType: RacerType,
   ): Promise<Race> {
-    
     const cars = await this.prisma.car.findMany({
       where: {
         id: {
-          in: advancingCarIds
-        }
-      }
+          in: advancingCarIds,
+        },
+      },
     });
 
     return this.createRace(stage, cars, racerType);

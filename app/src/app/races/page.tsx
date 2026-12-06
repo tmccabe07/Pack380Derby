@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { fetchRacesByType, fetchHeatsForRace, Race, HeatLane, RACE_TYPE_LABELS} from "@/lib/api/races";
 import Link from "next/link";
 import { useAdmin } from "@/hooks/useAdmin";
-import logger, { log } from "@/lib/utils/log";
+import { log } from "@/lib/utils/log";
 
 
 interface RaceWithHeats extends Race {

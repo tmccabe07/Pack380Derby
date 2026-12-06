@@ -8,11 +8,17 @@ const prisma = new PrismaClient();
 async function main() {
   const args = process.argv.slice(2);
   if (args.length < 2) {
-    console.error('Usage: load-db.ts <filename> <table>');
+    console.error('Usage: load-db.ts <filename|path> <table>');
     process.exit(1);
   }
   const [filename, table] = args;
-  const filePath = path.resolve(__dirname, '../../data', filename);
+  // A bare filename loads an export from ../data/; anything with a folder in
+  // it (e.g. test/fixtures/car_small.json) is resolved from the current
+  // directory, so committed fixtures can be loaded too.
+  const hasDir = path.basename(filename) !== filename;
+  const filePath = hasDir
+    ? path.resolve(filename)
+    : path.resolve(__dirname, '../../data', filename);
   if (!fs.existsSync(filePath)) {
     console.error(`File not found: ${filePath}`);
     process.exit(1);

@@ -4,20 +4,19 @@ import { UpdateCarDto } from './dto/update-car.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { Car } from '@prisma/client';
 
-
 @Injectable()
 export class CarService {
   private readonly logger = new Logger(CarService.name);
-  
+
   constructor(private prisma: PrismaService) {}
 
-  async create(data: CreateCarDto) : Promise<Car> {
+  async create(data: CreateCarDto): Promise<Car> {
     return await this.prisma.car.create({
       data,
     });
- }
+  }
 
-  async findAll(includeRacer: boolean = false) : Promise<Car[]> {
+  async findAll(includeRacer: boolean = false): Promise<Car[]> {
     return await this.prisma.car.findMany({
       ...(includeRacer && {
         include: {
@@ -29,106 +28,109 @@ export class CarService {
           id: 'asc',
         },
       ],
-    })
+    });
   }
 
-  async findAllByRank(inputRank: string) : Promise<Car[]> {
+  async findAllByRank(inputRank: string): Promise<Car[]> {
     return await this.prisma.car.findMany({
       where: {
         racer: {
           rank: inputRank,
-        }
+        },
       },
       include: {
-         racer: true,
+        racer: true,
       },
       orderBy: [
         {
           id: 'asc',
-        }
-      ]
-    })
+        },
+      ],
+    });
   }
 
-  async findAllByRacerType(racerType: string) : Promise<Car[]> {
+  async findAllByRacerType(racerType: string): Promise<Car[]> {
     return await this.prisma.car.findMany({
       where: {
         racer: {
           racerType: racerType.toLowerCase(),
-        }
+        },
       },
       include: {
-         racer: true,
+        racer: true,
       },
       orderBy: [
         {
           id: 'asc',
-        }
-      ]
-    })
+        },
+      ],
+    });
   }
 
-  async findOne(id: number) : Promise<Car> {
+  async findOne(id: number): Promise<Car> {
     const oneValue = await this.prisma.car.findUnique({
       where: {
         id: id,
       },
       include: {
         racer: true,
-      }
+      },
     });
 
     if (oneValue === null) {
       return null as any;
-    } 
-    
+    }
+
     return oneValue;
- }
-
-  async update(id: number, updateCarDto: UpdateCarDto) : Promise<Car> {
-    const checkIndex = await this.prisma.car.findUnique({
-      where: {
-        id: id, 
-      },
-    })
-
-    if (checkIndex === null) {
-      return null as any;
-    } 
-    
-    return await this.prisma.car.update({
-        where: {
-          id: id,
-        },
-        data: updateCarDto,
-    });
   }
 
-  async remove(id: number) : Promise<Car> {
+  async update(id: number, updateCarDto: UpdateCarDto): Promise<Car> {
     const checkIndex = await this.prisma.car.findUnique({
       where: {
         id: id,
       },
-    })
+    });
 
     if (checkIndex === null) {
       return null as any;
-    } 
-    
+    }
+
+    return await this.prisma.car.update({
+      where: {
+        id: id,
+      },
+      data: updateCarDto,
+    });
+  }
+
+  async remove(id: number): Promise<Car> {
+    const checkIndex = await this.prisma.car.findUnique({
+      where: {
+        id: id,
+      },
+    });
+
+    if (checkIndex === null) {
+      return null as any;
+    }
+
     return await this.prisma.car.delete({
-        where: {
-          id: id,
-        },
+      where: {
+        id: id,
+      },
     });
   }
 
   async clearCarTable(): Promise<string> {
-    await this.prisma.$queryRaw`DELETE FROM public."Car"`
-    await this.prisma.$queryRaw`ALTER SEQUENCE public."Car_id_seq" RESTART WITH 1`;
-    return "Car table dropped and sequence restarted";
+    await this.prisma.$queryRaw`DELETE FROM public."Car"`;
+    await this.prisma
+      .$queryRaw`ALTER SEQUENCE public."Car_id_seq" RESTART WITH 1`;
+    return 'Car table dropped and sequence restarted';
   }
 
-  async importCarsFromCSV(fileBuffer: Buffer): Promise<{ success: number; failed: number; errors: string[] }> {
+  async importCarsFromCSV(
+    fileBuffer: Buffer,
+  ): Promise<{ success: number; failed: number; errors: string[] }> {
     const results = {
       success: 0,
       failed: 0,
@@ -139,11 +141,13 @@ export class CarService {
       // Convert buffer to string and normalize line endings
       const content = fileBuffer.toString('utf-8').replace(/\r\n/g, '\n');
       this.logger.debug(`Raw content: ${content}`);
-      
+
       // Split into lines and remove empty lines
-      const lines = content.split('\n').filter(line => line.trim().length > 0);
+      const lines = content
+        .split('\n')
+        .filter((line) => line.trim().length > 0);
       this.logger.debug(`Lines after split: ${JSON.stringify(lines)}`);
-      
+
       if (lines.length === 0) {
         throw new BadRequestException('CSV file is empty');
       }
@@ -153,7 +157,7 @@ export class CarService {
       this.logger.debug(`Header: ${header}`);
       if (header !== 'name,weight,racerid,year,image') {
         throw new BadRequestException(
-          `Invalid CSV header. Expected: 'name,weight,racerid,year,image', Got: '${header}'`
+          `Invalid CSV header. Expected: 'name,weight,racerid,year,image', Got: '${header}'`,
         );
       }
 
@@ -191,9 +195,9 @@ export class CarService {
           if (racerId === null) {
             throw new Error('RacerId is required');
           }
-          
+
           const racer = await this.prisma.racer.findUnique({
-            where: { id: racerId }
+            where: { id: racerId },
           });
           if (!racer) {
             throw new Error(`Racer with ID ${racerId} not found`);
@@ -240,7 +244,7 @@ export class CarService {
   async findRacesByCarId(carId: number) {
     return await this.prisma.heatLane.findMany({
       where: {
-        carId: carId
+        carId: carId,
       },
       select: {
         raceId: true,
@@ -249,15 +253,11 @@ export class CarService {
         result: true,
         race: {
           select: {
-            raceName: true
-          }
-        }
+            raceName: true,
+          },
+        },
       },
-      orderBy: [
-        { raceId: 'asc' },
-        { heatId: 'asc' },
-        { lane: 'asc' }
-      ]
+      orderBy: [{ raceId: 'asc' }, { heatId: 'asc' }, { lane: 'asc' }],
     });
   }
 }

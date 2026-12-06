@@ -124,7 +124,7 @@ describe('CarController', () => {
       mockCarService.findOne.mockResolvedValue(null);
 
       await expect(controller.findOne(id)).rejects.toThrow(
-        new NotFoundException(`Car with ${id} does not exist.`)
+        new NotFoundException(`Car with ${id} does not exist.`),
       );
       expect(service.findOne).toHaveBeenCalledWith(id);
     });
@@ -152,7 +152,7 @@ describe('CarController', () => {
       mockCarService.update.mockResolvedValue(null);
 
       await expect(controller.update(id, updateCarDto)).rejects.toThrow(
-        new NotFoundException(`Car with ${id} does not exist.`)
+        new NotFoundException(`Car with ${id} does not exist.`),
       );
       expect(service.update).toHaveBeenCalledWith(id, updateCarDto);
     });
@@ -174,7 +174,7 @@ describe('CarController', () => {
       mockCarService.remove.mockResolvedValue(null);
 
       await expect(controller.remove(id)).rejects.toThrow(
-        new NotFoundException(`Car with ${id} does not exist.`)
+        new NotFoundException(`Car with ${id} does not exist.`),
       );
       expect(service.remove).toHaveBeenCalledWith(id);
     });
@@ -200,7 +200,9 @@ describe('CarController', () => {
         encoding: '7bit',
         mimetype: 'text/csv',
         size: 1024,
-        buffer: Buffer.from('name,weight,racerid,year,image\nTest Car,5.0,1,2024,test.jpg'),
+        buffer: Buffer.from(
+          'name,weight,racerid,year,image\nTest Car,5.0,1,2024,test.jpg',
+        ),
         stream: null as any,
         destination: '',
         filename: '',
@@ -218,7 +220,7 @@ describe('CarController', () => {
 
     it('should throw BadRequestException when no file is uploaded', async () => {
       await expect(controller.importRacers(undefined as any)).rejects.toThrow(
-        new BadRequestException('No file uploaded')
+        new BadRequestException('No file uploaded'),
       );
       expect(service.importCarsFromCSV).not.toHaveBeenCalled();
     });
@@ -238,7 +240,7 @@ describe('CarController', () => {
       };
 
       await expect(controller.importRacers(mockFile)).rejects.toThrow(
-        new BadRequestException('File must be a CSV')
+        new BadRequestException('File must be a CSV'),
       );
       expect(service.importCarsFromCSV).not.toHaveBeenCalled();
     });
@@ -256,7 +258,7 @@ describe('CarController', () => {
           race: { raceName: 'Test Race' },
         },
       ];
-      
+
       mockCarService.findOne.mockResolvedValue(mockCar);
       mockCarService.findRacesByCarId.mockResolvedValue(mockRaces);
 
@@ -272,7 +274,7 @@ describe('CarController', () => {
       mockCarService.findOne.mockResolvedValue(null);
 
       await expect(controller.findRacesByCarId(id)).rejects.toThrow(
-        new NotFoundException(`Car with ID ${id} does not exist.`)
+        new NotFoundException(`Car with ID ${id} does not exist.`),
       );
       expect(service.findOne).toHaveBeenCalledWith(id);
       expect(service.findRacesByCarId).not.toHaveBeenCalled();

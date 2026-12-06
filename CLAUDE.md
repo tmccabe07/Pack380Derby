@@ -43,11 +43,11 @@ Then run `npm run db:migrate` in `server/`, and `npm run start:all` at the root 
 
 | Package | Commands |
 |---------|----------|
-| server | `npm run lint` (`lint:fix` to auto-fix), `npm test` (Jest, `*.spec.ts` next to source), `npm run test:e2e` |
+| server | `npm run lint` (`lint:fix` to auto-fix), `npm test` (Jest, `*.spec.ts` next to source), `npm run test:e2e`, `npm run smoke` (API smoke test; needs PostgreSQL running) |
 | app | `npm run lint`, `npm test` (Vitest), `npm run test:e2e` (Playwright) |
 | root | `npm run test:playwright` |
 
-Run lint and tests for every package you changed before opening a PR. CI runs lint for both packages and fails on any error or warning.
+Run lint and tests for every package you changed before opening a PR. CI runs lint for both packages and fails on any error or warning. For server changes, also run `npm run smoke`: it builds and starts the server against a throwaway `derby_smoke` database, checks the main API flows, then removes the database. It never touches your own database.
 
 ## Conventions
 

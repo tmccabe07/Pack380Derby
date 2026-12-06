@@ -116,6 +116,7 @@ describe('RacerService', () => {
   describe('updateOne', () => {
     it('should call the update method', async () => {
       const cat = await service.update(2, {
+        id: 2,
         name: 'Racer 1',
         den: '8',
         rank: 'tiger',
@@ -128,7 +129,12 @@ describe('RacerService', () => {
         .spyOn(prisma.racer, 'update')
         .mockRejectedValueOnce(new Error('Racer with 4 does not exist.'));
       await expect(
-        service.update(4, { name: 'Racer 1', den: '8', rank: 'tiger' }),
+        service.update(4, {
+          id: 4,
+          name: 'Racer 1',
+          den: '8',
+          rank: 'tiger',
+        }),
       ).rejects.toThrow('Racer with 4 does not exist.');
     });
   });

@@ -3,7 +3,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Login from "@/components/Login";
 import { AdminProvider } from "@/context/AdminContext";
-import { fetchRole, InvalidPasswordError, type Role } from "@/lib/api/auth";
+import {
+  fetchRole,
+  InvalidPasswordError,
+  loginErrorMessage,
+  type Role,
+} from "@/lib/api/auth";
 import {
   clearSessionPassword,
   getSessionPassword,
@@ -33,7 +38,7 @@ export default function SessionGate({ children }: Props) {
       .then(setRole)
       .catch((e) => {
         if (e instanceof InvalidPasswordError) clearSessionPassword();
-        else setError("Can't reach the server. Try again.");
+        else setError(loginErrorMessage(e));
         setRole(null);
       });
   }, []);
@@ -49,11 +54,7 @@ export default function SessionGate({ children }: Props) {
       setRole(newRole);
       setError(null);
     } catch (e) {
-      setError(
-        e instanceof InvalidPasswordError
-          ? "Incorrect password"
-          : "Can't reach the server. Try again.",
-      );
+      setError(loginErrorMessage(e));
     }
   };
 

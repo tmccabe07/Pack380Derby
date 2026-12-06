@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fetchRole, InvalidPasswordError } from "../auth";
+import { fetchRole, InvalidPasswordError, loginErrorMessage } from "../auth";
 import { fetchPinewoodAPI } from "../api";
 import {
   clearSessionPassword,
@@ -97,5 +97,43 @@ describe("fetchRole", () => {
   it("reports a wrong password", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 401 }));
     await expect(fetchRole("nope")).rejects.toBeInstanceOf(InvalidPasswordError);
+  });
+
+  it("accepts a password when the server works, whatever the data", async () => {
+    // The old login check failed with zero racers (#126); this one never
+    // looks at racers.
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ role: "participant" })));
+    await expect(fetchRole("pw")).resolves.toBe("participant");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("login error messages (#126)", () => {
+  async function messageFor(result: () => Promise<Response>) {
+    fetchMock.mockImplementation(result);
+    try {
+      await fetchRole("pw");
+    } catch (e) {
+      return loginErrorMessage(e);
+    }
+    throw new Error("expected fetchRole to fail");
+  }
+
+  it("says the password is wrong only for a 401", async () => {
+    expect(await messageFor(async () => new Response("{}", { status: 401 }))).toBe(
+      "Incorrect password",
+    );
+  });
+
+  it("says the server can't be reached when it's stopped", async () => {
+    expect(
+      await messageFor(() => Promise.reject(new TypeError("Failed to fetch"))),
+    ).toBe("Can't reach the server. Try again.");
+  });
+
+  it("says the server can't be reached on a server error", async () => {
+    expect(await messageFor(async () => new Response("{}", { status: 500 }))).toBe(
+      "Can't reach the server. Try again.",
+    );
   });
 });

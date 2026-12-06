@@ -37,6 +37,25 @@ test('a wrong password is rejected', async ({ page }) => {
   await expect(page.getByText('Incorrect password')).toBeVisible();
 });
 
+// #126: the mocked API returns no racers, so this also checks that login
+// works against an empty database.
+test('logging in works with no racers', async ({ page }) => {
+  await logIn(page, 'participant-pw');
+  await expect(page.getByRole('link', { name: /Dashboard/ })).toBeVisible();
+});
+
+test('a stopped server shows a connection message', async ({ page }) => {
+  await page.route(
+    (url) => url.pathname.startsWith('/api/') && url.port !== '3001',
+    (route) => route.abort('connectionrefused'),
+  );
+  await page.goto(APP + '/racers');
+  await page.locator('input[type=password]').fill('participant-pw');
+  await page.getByRole('button', { name: 'Login' }).click();
+  await expect(page.getByText("Can't reach the server")).toBeVisible();
+  await expect(page.getByText('Incorrect password')).toHaveCount(0);
+});
+
 test('participants do not see organizer controls', async ({ page }) => {
   await logIn(page, 'participant-pw');
   await expect(page.getByRole('link', { name: /Dashboard/ })).toBeVisible();

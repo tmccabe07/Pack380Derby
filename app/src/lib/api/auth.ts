@@ -11,6 +11,17 @@ export class InvalidPasswordError extends Error {
 }
 
 /**
+ * What to tell someone whose login failed. Only a 401 means the password is
+ * wrong; a stopped server, a network error or a 500 shouldn't make a
+ * volunteer retype a password that may be correct.
+ */
+export function loginErrorMessage(error: unknown): string {
+  return error instanceof InvalidPasswordError
+    ? "Incorrect password"
+    : "Can't reach the server. Try again.";
+}
+
+/**
  * Asks the server which role a password has. With no password, uses the one
  * saved at login. The server decides; the app only uses the answer to show or
  * hide organizer controls.

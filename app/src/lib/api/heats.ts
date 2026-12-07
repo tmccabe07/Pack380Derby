@@ -21,6 +21,14 @@ export interface Heat {
 }
 
 /**
+ * Text for a lane's place. The server stores null for a lane that hasn't been
+ * scored yet (#85); show a dash rather than 0 so it isn't mistaken for a result.
+ */
+export function formatPlace(result: number | null | undefined): string {
+  return typeof result === "number" && result > 0 ? String(result) : "—";
+}
+
+/**
  * Group flat heat lane list into a record keyed by heatId
  * @param lanes Array of HeatLane objects
  * @returns Record keyed by heatId

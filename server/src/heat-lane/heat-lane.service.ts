@@ -4,6 +4,7 @@ import { UpdateHeatLaneDto } from './dto/update-heat-lane.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { HeatLane, Prisma } from '@prisma/client';
 import { errorMessage, errorStack } from '../common/utils/error';
+import { toStoredResult } from './lane-result';
 
 @Injectable()
 export class HeatLaneService {
@@ -17,7 +18,7 @@ export class HeatLaneService {
     const data: Omit<Prisma.HeatLaneCreateInput, 'car' | 'race'> &
       Partial<Pick<Prisma.HeatLaneCreateInput, 'car' | 'race'>> = {
       lane: createHeatLaneDto.lane,
-      result: createHeatLaneDto.result,
+      result: toStoredResult(createHeatLaneDto.result),
       heatId: createHeatLaneDto.heatId,
       raceType: createHeatLaneDto.raceType,
       racerType: createHeatLaneDto.racerType,
@@ -113,7 +114,10 @@ export class HeatLaneService {
       where: {
         id: id,
       },
-      data: updateHeatLaneDto,
+      data: {
+        ...updateHeatLaneDto,
+        result: toStoredResult(updateHeatLaneDto.result),
+      },
     });
   }
 
@@ -130,7 +134,7 @@ export class HeatLaneService {
 
     const data = {
       lane: checkIndex.lane,
-      result: result,
+      result: toStoredResult(result),
       carId: checkIndex.carId,
       heatId: checkIndex.heatId,
       raceId: checkIndex.raceId,

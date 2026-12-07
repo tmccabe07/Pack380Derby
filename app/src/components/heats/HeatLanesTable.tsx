@@ -2,7 +2,7 @@
 import Link from "next/link";
 import React, { useState } from "react";
 import { state } from "@/lib/utils/state";
-import { HeatEntry, updateHeat } from "@/lib/api/heats";
+import { formatPlace, HeatEntry, updateHeat } from "@/lib/api/heats";
 import { useAdmin } from "@/hooks/useAdmin";
 
 // Allow passing a superset (HeatLane) that has numeric carId; we'll normalize to string for display consistency.
@@ -186,7 +186,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                       )}
                     </div>
                   ) : (
-                    entry.result ?? 0
+                    formatPlace(entry.result)
                   )}
                 </td>
                 <td className="py-2 px-2">{entry.carId ? <Link href={`/cars/${entry.carId}`} className="text-blue-600 hover:underline">{entry.carId}</Link> : '—'}</td>

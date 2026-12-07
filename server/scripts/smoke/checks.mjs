@@ -8,8 +8,9 @@ import { isDeepStrictEqual } from 'node:util';
 
 // tokens: { participant, organizer }. Setup and race flows use the organizer
 // token; the auth checks below cover what participants can and cannot do.
-// sql(statement) runs a statement against the smoke database (see run.mjs).
-export async function runChecks(base, tokens, sql) {
+// db: { sql(statement), script(name, ...args) } act on the smoke database
+// directly (see run.mjs); script returns a promise of whether it succeeded.
+export async function runChecks(base, tokens, { sql, script }) {
   const results = [];
   const check = (name, actual, expected) => {
     const pass = isDeepStrictEqual(actual, expected);
@@ -469,7 +470,7 @@ export async function runChecks(base, tokens, sql) {
   // --- Race generation is all-or-nothing (#79). Kept last: it leaves the
   // HeatLane ID sequence broken. Pointing the sequence back at an id that's
   // already taken makes the heat-lane insert fail after the race row and the
-  // blank racers and cars are written (10 cubs on 6 lanes need 2 blanks).
+  // blank racers and cars are written (10 cubs on 4 lanes need 2 blanks).
   // Nothing from the failed attempt should be left behind.
   const rowCounts = async () => {
     const counts = {};
@@ -494,6 +495,54 @@ export async function runChecks(base, tokens, sql) {
     'race generation: failure leaves no race, lanes or blank cars',
     await rowCounts(),
     before,
+  );
+
+  // --- Restoring from a backup with load-db.ts (#156). Exports keep their ids,
+  // so load-db.ts has to move each table's id sequence past them. Start from
+  // what a fresh database looks like: empty tables, sequences at 1. Then load
+  // the fixtures (ids 1-10, races 1-6) and make sure new rows still get ids.
+  // heatlane is lowercase, as in the export file name.
+  check('restore: clear the database', await script('clear-db.ts'), true);
+  for (const table of ['Racer', 'Car', 'Race', 'HeatLane']) {
+    sql(`ALTER SEQUENCE "${table}_id_seq" RESTART WITH 1;`);
+  }
+  for (const [file, table] of [
+    ['racer_small.json', 'racer'],
+    ['car_small.json', 'car'],
+    ['race_small.json', 'race'],
+    ['heatlane_small.json', 'heatlane'],
+  ]) {
+    check(
+      `restore: load ${file}`,
+      await script('load-db.ts', `test/fixtures/${file}`, table),
+      true,
+    );
+  }
+  const newRacer = await call('POST', '/api/racer', {
+    name: 'Smoke Restored',
+    den: '1',
+    rank: 'lion',
+    racerType: 'cub',
+  });
+  check('restore: create a racer afterwards', newRacer.status, 201);
+  const newCar = await call('POST', '/api/car', {
+    name: 'Smoke Restored Car',
+    weight: '5.0',
+    racerId: newRacer.json?.id,
+    year: 2026,
+    image: '',
+  });
+  check('restore: create a car afterwards', newCar.status, 201);
+  check(
+    'restore: generate a race afterwards',
+    (
+      await call('POST', '/api/race', {
+        raceName: 'smoke restored',
+        raceType: 10,
+        racerType: 'cub',
+      })
+    ).status,
+    201,
   );
 
   return results;

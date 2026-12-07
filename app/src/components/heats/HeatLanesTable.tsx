@@ -2,8 +2,9 @@
 import Link from "next/link";
 import React, { useState } from "react";
 import { state } from "@/lib/utils/state";
-import { formatPlace, HeatEntry, updateHeat } from "@/lib/api/heats";
+import { formatPlace, HeatEntry, placeErrors, updateHeat, withEmptyLanes } from "@/lib/api/heats";
 import { useAdmin } from "@/hooks/useAdmin";
+import { useUsableLanes } from "@/hooks/useUsableLanes";
 
 // Allow passing a superset (HeatLane) that has numeric carId; we'll normalize to string for display consistency.
 type CompatibleHeatEntry = HeatEntry & { carId: string | number; };
@@ -32,6 +33,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
   compact,
 }) => {
   const { isAdmin } = useAdmin();
+  const usableLanes = useUsableLanes();
   const [editResults, setEditResults] = useState<{ [key: string]: number }>({});
   const [saving, setSaving] = useState<{ [key: string]: boolean }>({});
   // savedState: 'false' | 'true' | 'failure'
@@ -59,24 +61,17 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
 
   function validatePlaces(heatId: string | number, entries: CompatibleHeatEntry[], live = false, blurIdx?: number) {
     setSavedState(s => ({ ...s, [`${heatId}`]: 'false' }));
-    const numLanes = entries.length;
+    // Entries are only the lanes with a car, so empty lanes are never placed
+    // and places run from 1 to the number of cars (#86).
     const values = entries.map((e, idx) => editResults[`${heatId}-${idx}`] ?? e.result ?? '');
-    let valid = true;
+    const messages = placeErrors(values);
+    const valid = messages.every(m => m === null);
     const errors: { [key: string]: string } = { ...fieldErrors };
-    const seen = new Set<number>();
-    for (let i = 0; i < values.length; i++) {
-      const val = Number(values[i]);
-      if (!val || val < 1 || val > numLanes) {
-        if (live || blurIdx === i) errors[`${heatId}-${i}`] = `Place must be 1-${numLanes}`;
-        valid = false;
-      } else if (seen.has(val)) {
-        if (live || blurIdx === i) errors[`${heatId}-${i}`] = `Duplicate place`;
-        valid = false;
-      } else {
-        if (live || blurIdx === i) delete errors[`${heatId}-${i}`];
-        seen.add(val);
-      }
-    }
+    messages.forEach((message, i) => {
+      if (!(live || blurIdx === i)) return;
+      if (message) errors[`${heatId}-${i}`] = message;
+      else delete errors[`${heatId}-${i}`];
+    });
     setFieldErrors(errors);
     // Ensure saved state is set after update
   setTimeout(() => setSavedState(s => ({ ...s, [`${heatId}`]: 'false' })), 0);
@@ -139,23 +134,58 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
             const hasError = group.entries.some((_, idx) => fieldErrors[`${group.heatId}-${idx}`]);
             // Each prior group contributes its entry fields plus one extra focusable control (e.g., the per-heat Save/action button), hence the `+ 1`.
             const priorTabCount = localGroups.slice(0, groupIdx).reduce((acc, g) => acc + g.entries.length + 1, 0);
-            return group.entries.map((entry, idx) => {
+            // One row per usable lane; lanes without a car show as empty (#86).
+            // idx is the car's position in group.entries, used for edits and errors.
+            const slots = withEmptyLanes(group.entries.map((entry, idx) => ({ lane: entry.lane, entry, idx })), usableLanes);
+            const rowCount = slots.length;
+            return slots.map((slot, slotIdx) => {
+              const heatCell = slotIdx === 0 && (
+                <td className="py-2 px-2 align-top" rowSpan={rowCount}>
+                  <div className="flex flex-col gap-1">
+                    <span>Heat {Number(group.heatId) + 1}</span>
+                    {raceId && (
+                      <div className="flex flex-col gap-1">
+                        <Link href={`/races/${raceId}/heats/${group.heatId}`} className="text-blue-600 hover:underline text-xs">View Heat</Link>
+                        <Link href={`/races/${raceId}`} className="text-blue-600 hover:underline text-xs">View Race</Link>
+                      </div>
+                    )}
+                  </div>
+                </td>
+              );
+              const statusCell = slotIdx === 0 && (
+                <td className="py-2 px-2 align-top" rowSpan={rowCount}>{status}</td>
+              );
+              const actionCell = slotIdx === 0 && isAdmin && (
+                <td className="py-2 px-2 align-top" rowSpan={rowCount}>
+                  <button
+                    onClick={() => handleSaveAll(group.heatId, group.entries)}
+                    className={`bg-blue-600 text-white px-3 py-1.5 rounded hover:bg-blue-700 text-sm${hasError ? ' opacity-50 cursor-not-allowed' : ''} saved-${savedState[`${group.heatId}`] || 'false'}`}
+                    disabled={saving[`${group.heatId}`] || hasError}
+                    tabIndex={priorTabCount + group.entries.length + 1}
+                  >
+                    {saving[`${group.heatId}`] ? 'Saving...' : savedState[`${group.heatId}`] === 'true' ? 'Saved' : savedState[`${group.heatId}`] === 'failure' ? 'Save Failed' : 'Save Heat'}
+                  </button>
+                </td>
+              );
+              if (!slot.entry) {
+                return (
+                  <tr key={`${group.heatId}-lane-${slot.lane}`} className="border-t text-gray-500" data-testid="empty-lane">
+                    {heatCell}
+                    <td className="py-2 px-2">{slot.lane}</td>
+                    <td className="py-2 px-2 italic">empty</td>
+                    <td className="py-2 px-2"></td>
+                    <td className="py-2 px-2"></td>
+                    <td className="py-2 px-2"></td>
+                    {statusCell}
+                    {actionCell}
+                  </tr>
+                );
+              }
+              const { entry, idx } = slot.entry;
               const isLoggedInCar = loggedInCarId && String(entry.carId) === String(loggedInCarId);
               return (
                 <tr key={`${group.heatId}-${idx}`} className={`border-t${isLoggedInCar ? ' bg-yellow-100 font-bold' : ''}`}>
-                {idx === 0 && (
-                  <td className="py-2 px-2 align-top" rowSpan={group.entries.length}>
-                    <div className="flex flex-col gap-1">
-                      <span>Heat {Number(group.heatId) + 1}</span>
-                      {raceId && (
-                        <div className="flex flex-col gap-1">
-                          <Link href={`/races/${raceId}/heats/${group.heatId}`} className="text-blue-600 hover:underline text-xs">View Heat</Link>
-                          <Link href={`/races/${raceId}`} className="text-blue-600 hover:underline text-xs">View Race</Link>
-                        </div>
-                      )}
-                    </div>
-                  </td>
-                )}
+                {heatCell}
                 <td className="py-2 px-2">{entry.lane}</td>
                 <td className="py-2 px-2">
                   {isAdmin ? (
@@ -192,21 +222,8 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                 <td className="py-2 px-2">{entry.carId ? <Link href={`/cars/${entry.carId}`} className="text-blue-600 hover:underline">{entry.carId}</Link> : '—'}</td>
                 <td className="py-2 px-2">{entry.carId ? <Link href={`/cars/${entry.carId}`} className="text-blue-600 hover:underline">{entry.car?.name}</Link> : '—'}</td>
                 <td className="py-2 px-2">{entry.car?.racer ? <Link href={`/racers/${entry.car?.racerId}`} className="text-green-600 hover:underline">{entry.car?.racer?.name}</Link> : '—'}</td>
-                {idx === 0 && (
-                  <td className="py-2 px-2 align-top" rowSpan={group.entries.length}>{status}</td>
-                )}
-                {idx === 0 && isAdmin && (
-                  <td className="py-2 px-2 align-top" rowSpan={group.entries.length}>
-                    <button
-                      onClick={() => handleSaveAll(group.heatId, group.entries)}
-                      className={`bg-blue-600 text-white px-3 py-1.5 rounded hover:bg-blue-700 text-sm${hasError ? ' opacity-50 cursor-not-allowed' : ''} saved-${savedState[`${group.heatId}`] || 'false'}`}
-                      disabled={saving[`${group.heatId}`] || hasError}
-                      tabIndex={priorTabCount + group.entries.length + 1}
-                    >
-                      {saving[`${group.heatId}`] ? 'Saving...' : savedState[`${group.heatId}`] === 'true' ? 'Saved' : savedState[`${group.heatId}`] === 'failure' ? 'Save Failed' : 'Save Heat'}
-                    </button>
-                  </td>
-                )}
+                {statusCell}
+                {actionCell}
               </tr>
               );
             });

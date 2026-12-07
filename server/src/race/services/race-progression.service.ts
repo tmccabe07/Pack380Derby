@@ -89,7 +89,6 @@ export class RaceProgressionService {
               ? { notIn: [RacerType.SIBLING, RacerType.ADULT] }
               : { equals: racerType },
         },
-        name: { not: 'blank' },
       },
     });
 

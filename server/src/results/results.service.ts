@@ -115,12 +115,6 @@ export class ResultsService {
         racer: {
           rank: filters.rank,
         },
-        name: { not: 'blank' }, // Exclude blank cars
-      };
-    } else {
-      // Always exclude blank cars
-      whereClause.car = {
-        name: { not: 'blank' },
       };
     }
 

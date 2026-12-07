@@ -278,12 +278,26 @@ export async function runChecks(base, tokens, { sql, script }) {
   );
 
   // --- Races
-  // Real (non-blank) lanes of a stage for a racer type.
+  // Lanes of a stage for a racer type. Empty lanes have no row (#86).
   async function lanes(raceType, racerType) {
     const all = (await call('GET', `/api/heat-lane/byType/${raceType}`)).json;
-    return all.filter(
-      (l) => l.racerType === racerType && l.car?.name !== 'blank',
-    );
+    return all.filter((l) => l.racerType === racerType);
+  }
+  const count = async (p) => (await call('GET', `/api/${p}`)).json?.length;
+  // Cars per heat, largest first, and whether every heat puts each car on its
+  // own usable lane (1-4 here). Empty lanes have no row (#86).
+  async function heatShape(raceType, racerType) {
+    const byHeat = {};
+    for (const l of await lanes(raceType, racerType)) {
+      (byHeat[`${l.raceId}:${l.heatId}`] ??= []).push(l.lane);
+    }
+    const heats = Object.values(byHeat);
+    return {
+      sizes: heats.map((h) => h.length).sort((a, b) => b - a),
+      lanesOk: heats.every(
+        (h) => new Set(h).size === h.length && h.every((n) => n >= 1 && n <= 4),
+      ),
+    };
   }
   const carsIn = async (raceType, racerType) =>
     [
@@ -319,8 +333,21 @@ export async function runChecks(base, tokens, { sql, script }) {
   }
 
   // Cubs, no ties: 10 -> 8 -> 4
+  const carsBefore = await count('car');
+  const racersBefore = await count('racer');
   check('cub prelim: created', await createStage(10, 'cub'), [201, 10]);
   check('cub prelim: all 10 cars race', await carsIn(10, 'cub'), range(1, 10));
+  // 10 cubs on 4 lanes: some heats full, some with an empty lane (#86).
+  check(
+    'cub prelim: heats of 4, 3, 3 with empty lanes left out',
+    await heatShape(10, 'cub'),
+    { sizes: [4, 3, 3], lanesOk: true },
+  );
+  check(
+    'cub prelim: no placeholder racers or cars created',
+    [await count('car'), await count('racer')],
+    [carsBefore, racersBefore],
+  );
   check(
     'cub semifinal: refused while prelim heats are unscored',
     await refusedUnscored(20, 'cub'),
@@ -329,9 +356,17 @@ export async function runChecks(base, tokens, { sql, script }) {
   await score(10, 'cub');
   check('cub semifinal: created', await createStage(20, 'cub'), [201, 20]);
   check('cub semifinal: best 8 advance', await carsIn(20, 'cub'), range(1, 8));
+  check('cub semifinal: every lane full (4, 4)', await heatShape(20, 'cub'), {
+    sizes: [4, 4],
+    lanesOk: true,
+  });
   await score(20, 'cub');
   check('cub final: created', await createStage(30, 'cub'), [201, 30]);
   check('cub final: best 4 advance', await carsIn(30, 'cub'), range(1, 4));
+  check('cub final: one full heat', await heatShape(30, 'cub'), {
+    sizes: [4],
+    lanesOk: true,
+  });
   await score(30, 'cub');
 
   // Siblings: cars 8 and 9 tie for the last semifinal spot
@@ -340,6 +375,11 @@ export async function runChecks(base, tokens, { sql, script }) {
     'sibling prelim: all 9 cars race',
     await carsIn(10, 'sibling'),
     range(1, 9),
+  );
+  check(
+    'sibling prelim: every heat has an empty lane (3, 3, 3)',
+    await heatShape(10, 'sibling'),
+    { sizes: [3, 3, 3], lanesOk: true },
   );
   await score(10, 'sibling', 9);
   check(
@@ -488,9 +528,8 @@ export async function runChecks(base, tokens, { sql, script }) {
 
   // --- Race generation is all-or-nothing (#79). Kept last: it leaves the
   // HeatLane ID sequence broken. Pointing the sequence back at an id that's
-  // already taken makes the heat-lane insert fail after the race row and the
-  // blank racers and cars are written (10 cubs on 4 lanes need 2 blanks).
-  // Nothing from the failed attempt should be left behind.
+  // already taken makes the heat-lane insert fail after the race row is
+  // written. Nothing from the failed attempt should be left behind.
   const rowCounts = async () => {
     const counts = {};
     for (const p of ['race', 'heat-lane', 'car', 'racer']) {
@@ -511,7 +550,7 @@ export async function runChecks(base, tokens, { sql, script }) {
     true,
   );
   check(
-    'race generation: failure leaves no race, lanes or blank cars',
+    'race generation: failure leaves no race or lanes',
     await rowCounts(),
     before,
   );

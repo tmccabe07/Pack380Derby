@@ -308,10 +308,24 @@ export async function runChecks(base, tokens, { sql, script }) {
     });
     return [r.status, r.json?.raceType];
   }
+  // Creating a stage while earlier heats lack results is refused (#85).
+  async function refusedUnscored(raceType, racerType) {
+    const r = await call('POST', '/api/race', {
+      raceName: `smoke ${raceType}`,
+      raceType,
+      racerType,
+    });
+    return [r.status, /not fully scored/.test(r.json?.message ?? '')];
+  }
 
   // Cubs, no ties: 10 -> 8 -> 4
   check('cub prelim: created', await createStage(10, 'cub'), [201, 10]);
   check('cub prelim: all 10 cars race', await carsIn(10, 'cub'), range(1, 10));
+  check(
+    'cub semifinal: refused while prelim heats are unscored',
+    await refusedUnscored(20, 'cub'),
+    [400, true],
+  );
   await score(10, 'cub');
   check('cub semifinal: created', await createStage(20, 'cub'), [201, 20]);
   check('cub semifinal: best 8 advance', await carsIn(20, 'cub'), range(1, 8));
@@ -337,6 +351,11 @@ export async function runChecks(base, tokens, { sql, script }) {
     'sibling dead heat: only the tied cars race',
     await carsIn(40, 'sibling'),
     [8, 9],
+  );
+  check(
+    'sibling semifinal: refused while the dead heat is unscored',
+    await refusedUnscored(20, 'sibling'),
+    [400, true],
   );
   check('sibling semifinal: not created yet', await carsIn(20, 'sibling'), []);
 

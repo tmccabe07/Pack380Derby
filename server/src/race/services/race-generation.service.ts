@@ -186,7 +186,8 @@ export class RaceGenerationService {
 
       const heatLanes = heats.flatMap((heatCars, heatIndex) =>
         heatCars.map((car, laneIndex) => ({
-          result: 0,
+          // null = not scored yet (#85)
+          result: null,
           // Use the actual usable lane number instead of sequential numbering
           lane: usableLanes[laneIndex] || laneIndex + 1,
           carId: car.id,

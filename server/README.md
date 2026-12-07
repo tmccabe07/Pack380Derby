@@ -183,7 +183,7 @@ raceType mapping:
 20 = semifinal - creates semifinal races based on preliminary results (or prelim-deadheat if ties need resolution)
 30 = final - creates final races based on semifinal results (or semi-deadheat if ties need resolution)
 
-Note: Deadheat races (40=prelim-deadheat, 50=semi-deadheat) are automatically created when needed to resolve ties. After completing deadheat races, call the same endpoint again with the same raceType to create the intended stage.
+Note: Deadheat races (40=prelim-deadheat, 50=semi-deadheat) are automatically created when needed to resolve ties. After completing deadheat races, call the same endpoint again with the same raceType to create the intended stage. Once a division has a final, calling again with raceType 30 creates a final run-off (60) for every group of cars still tied for a place in the final; it returns 400 if there are no ties left (see decision 0012).
 
 Example workflow:
 1. POST /api/race with raceType=10 to create preliminary races
@@ -247,13 +247,29 @@ GET /api/heat-lane
 #### Get heat lane by ID
 GET /api/heat-lane/:id
 
+#### Save a heat's results
+PUT /api/race/:raceId/heat/:heatId/results
+```json
+{ "results": [{ "laneId": 17, "result": 2 }, { "laneId": 18, "result": 1 }] }
+```
+
+This is the key API to use to update scores. It saves the places for every car in the heat together: all lanes are saved, or none are. It returns 400 if a car is missing a place, two cars share a place, or a place is outside 1 to the number of cars in the heat. Organizer only.
+
+#### Next heat to score
+GET /api/race/:raceId/heat/:heatId/next
+
+Returns `{ "next": { "raceId": 4, "heatId": 1 } }`: the next unscored heat in the same stage and division, or an earlier one that was skipped. `next` is null when every other heat there is scored.
+
+#### Races created from a race's results
+GET /api/race/:id/later-races
+
+The next stage, dead heat or run-off in the same division created after this race. The app warns when editing a heat that later races were built from.
+
 #### Update heat lane result
 POST /api/heat-lane/:id/:result
 e.g. POST /api/heat-lane/1/2
 
-This will update the heat-lane row id of 1 with the result of 2 (where lower numbers are better positions)
-
-This is the key API to use to update scores. 
+This will update the heat-lane row id of 1 with the result of 2 (where lower numbers are better positions). It updates a single lane without checking the rest of the heat; the app uses the heat route above instead.
 
 #### Get heat lanes by race ID
 GET /api/heat-lane/race/:raceId
@@ -394,7 +410,7 @@ With exclusions:
 - Empty lanes have no heat lane row, so they never appear in results
 - Results are sorted by weightedTotal (ascending - lower is better)
 - When filtering by racerType only or rank only, raceType in the response will be null (aggregating across all race types)
-- raceType mapping: 10=preliminary, 20=semifinal, 30=final, 40=preliminarydeadheat, 50=semideadheat
+- raceType mapping: 10=preliminary, 20=semifinal, 30=final, 40=preliminarydeadheat, 50=semideadheat, 60=final run-off. With raceType 30, results come back in run-off order with a `place` for each car; cars still tied share a place
 
 #### Get best-of-the-rest by rank (excluding finalists)
 GET /api/results/best-of-the-rest/:rank

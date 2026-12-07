@@ -19,6 +19,7 @@ const STAGE_LABELS: Record<number, string> = {
   [RaceStage.FINAL]: 'final',
   [RaceStage.PRELIM_DEADHEAT]: 'preliminary dead heat',
   [RaceStage.SEMI_DEADHEAT]: 'semifinal dead heat',
+  [RaceStage.FINAL_DEADHEAT]: 'final run-off',
 };
 
 export function stageLabel(stage: number): string {

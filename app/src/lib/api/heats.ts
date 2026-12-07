@@ -132,26 +132,50 @@ export async function fetchHeatById(id: string): Promise<Heat | null> {
 
 
 /**
- * Update heat entries by ID.
- * @param id - Heat ID
- * @param entries - Array of HeatEntry objects to update
- * @returns Array of updated Heat objects
+ * Saves the places for every car in one heat with a single request (#88).
+ * The server saves all lanes or none, so a failed save never leaves a heat
+ * half scored. Throws with the server's message (e.g. a duplicate place).
+ * @returns The heat's lanes as stored
  */
-export async function updateHeat(id: string, entries: HeatEntry[]): Promise<Heat[]> {
-  const results: Heat[] = [];
-  for (const entry of entries) {
-    // Only send updatable fields (e.g., result and any additional fields in HeatEntry)
-    const { result } = entry;
-    const res = await fetchPinewoodAPI(`/api/heat-lane/${entry.id}/${result}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-    });
-    if (!res.ok) {
-      throw await errorFromResponse(res, "Failed to update heat entry");
-    }
-    results.push(await res.json());
-  }
-  return results;
+export async function saveHeatResults(
+  raceId: string | number,
+  heatId: string | number,
+  entries: Array<Pick<HeatEntry, "id" | "result">>,
+): Promise<HeatEntry[]> {
+  const res = await fetchPinewoodAPI(`/api/race/${raceId}/heat/${heatId}/results`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      results: entries.map((e) => ({ laneId: Number(e.id), result: Number(e.result) })),
+    }),
+  });
+  if (!res.ok) throw await errorFromResponse(res, "Could not save the heat. Nothing was saved; try again.");
+  return res.json();
+}
+
+/** A heat within a race, as the server identifies it. */
+export interface HeatRef {
+  raceId: number;
+  heatId: number;
+}
+
+/**
+ * The next heat to score after this one, in the same stage and division
+ * (#88), or null when every other heat there is scored.
+ */
+export async function fetchNextHeat(raceId: string | number, heatId: string | number): Promise<HeatRef | null> {
+  const res = await fetchPinewoodAPI(`/api/race/${raceId}/heat/${heatId}/next`);
+  if (!res.ok) throw await errorFromResponse(res, "Could not find the next heat");
+  const body: { next: HeatRef | null } = await res.json();
+  return body.next;
+}
+
+/**
+ * True when every car in the heat has a place, i.e. the heat has been scored.
+ * Unscored lanes come back from the server as null (#85).
+ */
+export function isHeatScored(entries: Array<Pick<HeatEntry, "result">>): boolean {
+  return entries.length > 0 && entries.every((e) => typeof e.result === "number" && e.result > 0);
 }
 
 /**

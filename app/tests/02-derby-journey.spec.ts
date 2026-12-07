@@ -46,15 +46,15 @@ test('scorer cannot save duplicate places', async () => {
   for (const lane of [1, 2, 3, 4, 5, 6]) {
     await page.getByTestId(`place-heat-0-lane-${lane}`).fill('1');
   }
-  await page.getByTestId('place-heat-0-lane-6').blur();
   await expect(page.getByText('Duplicate place').first()).toBeVisible();
-  await expect(page.getByTestId('save-heat-0')).toBeDisabled();
+  // Save refuses and says why; nothing is stored.
+  await page.getByTestId('save-heat-0').click();
+  await expect(page.getByText('Not saved. Fix the places marked in red.')).toBeVisible();
   await expect(page.getByTestId('heat-status-0')).toHaveText('Upcoming');
 });
 
 test('scorer cannot enter a place outside the heat', async () => {
   await page.getByTestId('place-heat-0-lane-1').fill('7');
-  await page.getByTestId('place-heat-0-lane-1').blur();
   await expect(page.getByText('Place must be 1-6').first()).toBeVisible();
 });
 
@@ -66,7 +66,8 @@ test('scorer records both preliminary heats', async () => {
   await page.reload();
   await expect(page.getByTestId('heat-status-0')).toHaveText('Completed');
   await expect(page.getByTestId('heat-status-1')).toHaveText('Completed');
-  await expect(page.getByTestId('place-heat-1-lane-3')).toHaveValue('3');
+  // A scored heat shows its places as text until the scorer presses Edit.
+  await expect(page.getByTestId('heat-1-lane-3').locator('td').nth(1)).toHaveText('3');
 });
 
 test('preliminary leaderboard ranks all twelve cars by place', async () => {

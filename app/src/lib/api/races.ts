@@ -17,6 +17,8 @@ export enum RaceType {
   Semifinal = 20,
   SemifinalDeadheat = 50,
   Final = 30,
+  // Run-off for cars tied for a place in the final; created by asking for the final again (#87)
+  FinalDeadheat = 60,
 }
 
 // These are the only types which should be requested.
@@ -41,6 +43,7 @@ export const RACE_TYPE_LABELS: Record<RaceType, string> = {
   [RaceType.Semifinal]: "Semifinal",
   [RaceType.SemifinalDeadheat]: "Semifinal Deadheat",
   [RaceType.Final]: "Final",
+  [RaceType.FinalDeadheat]: "Final Run-off",
 };
 
 export async function createRace(data: {
@@ -68,6 +71,17 @@ export async function fetchRaces(): Promise<Race[]> {
 export async function fetchRaceById(id: string): Promise<Race | null> {
   const res = await fetchPinewoodAPI(`/api/race/${id}`);
   if (!res.ok) return null;
+  return res.json();
+}
+
+/**
+ * Races in the same division already created from this race's results: the
+ * next stage, or a dead heat or run-off for its ties. Changing this race's
+ * places afterwards doesn't change who is in them (#88).
+ */
+export async function fetchLaterRaces(raceId: string | number): Promise<Race[]> {
+  const res = await fetchPinewoodAPI(`/api/race/${raceId}/later-races`);
+  if (!res.ok) throw await errorFromResponse(res, "Failed to check for later races");
   return res.json();
 }
 
@@ -156,6 +170,8 @@ export interface RaceResult {
   rank: RankType;
   raceType: RaceType;
   weightedTotal: number; // e.g., place or time
+  // Final only: place after run-offs; cars still tied share a place (#87)
+  place?: number;
 }
 
 export async function fetchResults(
@@ -185,4 +201,81 @@ export async function fetchResultsByRacerType(
     const res = await fetchPinewoodAPI(`/api/results?include=${raceType},${racerType}`);
   if (!res.ok) throw await errorFromResponse(res, `Failed to fetch results for raceType ${raceType} and racerType ${racerType}`);
   return res.json();
+}
+// Where a division's final stands (#87). See FinalStatusResponseDto on the server.
+export type FinalNextStep = "no-final" | "score-final" | "score-runoff" | "create-runoff" | "done";
+
+export interface FinalTie {
+  fromPlace: number;
+  toPlace: number;
+  cars: { carId: number; carName: string; racerName: string | null }[];
+}
+
+export interface RunoffHeatPlaces {
+  raceId: number;
+  heatId: number; // 0-based
+  fromPlace: number;
+  toPlace: number;
+}
+
+export interface FinalStatus {
+  nextStep: FinalNextStep;
+  ties: FinalTie[];
+  runoffHeats: RunoffHeatPlaces[];
+}
+
+export async function fetchFinalStatus(racerType: RacerType): Promise<FinalStatus> {
+  const res = await fetchPinewoodAPI(`/api/race/final-status/${racerType}`);
+  if (!res.ok) throw await errorFromResponse(res, `Failed to fetch final status for ${racerType}`);
+  return res.json();
+}
+
+/** "places 1–2" for a run-off between two cars tied for 1st. */
+export function placesLabel(fromPlace: number, toPlace: number): string {
+  return fromPlace === toPlace ? `place ${fromPlace}` : `places ${fromPlace}–${toPlace}`;
+}
+
+/** Labels for a run-off race's heats, keyed by heat ID: "Run-off for places 1–2". */
+export function runoffHeatLabels(raceId: number, heats: RunoffHeatPlaces[]): Record<string, string> {
+  const labels: Record<string, string> = {};
+  for (const h of heats) {
+    if (h.raceId === raceId) labels[String(h.heatId)] = `Run-off for ${placesLabel(h.fromPlace, h.toPlace)}`;
+  }
+  return labels;
+}
+
+export interface RunoffHeatResults {
+  raceId: number;
+  heatId: number;
+  label: string; // e.g. "Run-off for places 1–2"
+  lanes: HeatLane[]; // best place first; unscored lanes last
+}
+
+/**
+ * Groups run-off lanes by heat, oldest run-off first, labelled with the places
+ * each heat decides, for the run-off leaderboard (#87).
+ */
+export function groupRunoffResults(lanes: HeatLane[], runoffHeats: RunoffHeatPlaces[]): RunoffHeatResults[] {
+  const groups = new Map<string, RunoffHeatResults>();
+  for (const lane of lanes) {
+    const raceId = Number(lane.raceId);
+    const heatId = Number(lane.heatId);
+    const key = `${raceId}:${heatId}`;
+    let group = groups.get(key);
+    if (!group) {
+      const places = runoffHeats.find(h => h.raceId === raceId && h.heatId === heatId);
+      group = {
+        raceId,
+        heatId,
+        label: places ? `Run-off for ${placesLabel(places.fromPlace, places.toPlace)}` : `Run-off heat ${heatId + 1}`,
+        lanes: [],
+      };
+      groups.set(key, group);
+    }
+    group.lanes.push(lane);
+  }
+  const place = (l: HeatLane) => (l.result && l.result > 0 ? l.result : Infinity);
+  return [...groups.values()]
+    .map(g => ({ ...g, lanes: [...g.lanes].sort((a, b) => place(a) - place(b)) }))
+    .sort((a, b) => a.raceId - b.raceId || a.heatId - b.heatId);
 }

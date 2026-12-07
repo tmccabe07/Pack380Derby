@@ -57,12 +57,12 @@ export class CreateHeatLaneDto {
   @ApiProperty({
     example: 10,
     description:
-      'The type of the race, valid values are 10 for prelim, 20 for semifinals, 30 for final, 40 for preliminary deadheat, 50 for semifinal deadheat',
+      'The type of the race, valid values are 10 for prelim, 20 for semifinals, 30 for final, 40 for preliminary deadheat, 50 for semifinal deadheat, 60 for final run-off',
     required: true,
   })
   @IsInt()
-  @IsIn([10, 20, 30, 40, 50], {
-    message: 'raceType must be one of: 10,20,30,40,50',
+  @IsIn([10, 20, 30, 40, 50, 60], {
+    message: 'raceType must be one of: 10,20,30,40,50,60',
   })
   @IsNotEmpty()
   raceType: number;

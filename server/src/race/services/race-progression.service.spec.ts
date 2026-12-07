@@ -99,4 +99,18 @@ describe('RaceProgressionService stages', () => {
   it('still creates the final from the semifinal', () => {
     expect(service.getPreviousStage(RaceStage.FINAL)).toBe(RaceStage.SEMIFINAL);
   });
+
+  // Used to warn a scorer that a later race was already built from a heat (#88).
+  it.each([
+    [RaceStage.PRELIMINARY, [RaceStage.SEMIFINAL, RaceStage.PRELIM_DEADHEAT]],
+    [
+      RaceStage.PRELIM_DEADHEAT,
+      [RaceStage.SEMIFINAL, RaceStage.PRELIM_DEADHEAT],
+    ],
+    [RaceStage.SEMIFINAL, [RaceStage.FINAL, RaceStage.SEMI_DEADHEAT]],
+    [RaceStage.FINAL, [RaceStage.FINAL_DEADHEAT]],
+    [RaceStage.FINAL_DEADHEAT, [RaceStage.FINAL_DEADHEAT]],
+  ])('lists the stages built from stage %i', (stage, built) => {
+    expect(service.getStagesBuiltFrom(stage)).toEqual(built);
+  });
 });

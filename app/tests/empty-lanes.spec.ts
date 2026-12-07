@@ -33,9 +33,11 @@ async function mockApi(page: Page, patched: string[]) {
     if (path.endsWith('/api/race/1')) {
       return json({ id: 1, raceName: 'preliminary', raceType: 10, racerType: 'cub', numLanes: 6 });
     }
-    if (route.request().method() === 'PATCH' && path.includes('/api/heat-lane/')) {
-      patched.push(path.split('/api/heat-lane/')[1]);
-      return json({});
+    // The whole heat is saved in one request (#88).
+    if (route.request().method() === 'PUT' && path.endsWith('/api/race/1/heat/0/results')) {
+      const body = route.request().postDataJSON() as { results: Array<{ laneId: number; result: number }> };
+      for (const r of body.results) patched.push(`${r.laneId}/${r.result}`);
+      return json(lanes.map((l) => ({ ...l, result: body.results.find((r) => r.laneId === l.id)?.result })));
     }
     return json([]);
   });
@@ -63,13 +65,14 @@ test('a heat with two empty lanes accepts places 1 to 4 only', async ({ page }) 
   const places = page.getByRole('spinbutton');
   await expect(places).toHaveCount(4);
   await places.nth(0).fill('5');
-  await places.nth(0).blur();
   await expect(page.getByText('Place must be 1-4')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Save Heat' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Save Heat' }).click();
+  await expect(page.getByTestId('heat-message')).toHaveText('Not saved. Fix the places marked in red.');
+  expect(patched).toEqual([]);
 
   for (const [i, place] of ['2', '1', '4', '3'].entries()) await places.nth(i).fill(place);
   await page.getByRole('button', { name: 'Save Heat' }).click();
-  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await expect(page.getByTestId('heat-saved')).toBeVisible();
   // Only the four cars are saved; empty lanes have nothing to save.
   expect(patched.sort()).toEqual(['100/2', '101/1', '102/4', '103/3']);
 });

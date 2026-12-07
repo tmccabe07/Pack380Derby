@@ -143,21 +143,21 @@ test('saving a run-off heat keeps its places and the next heat can be saved', as
 
   const places = page.getByRole('spinbutton');
   await expect(places).toHaveCount(4);
-  const saveButtons = page.getByRole('button', { name: 'Save Heat' });
 
   await places.nth(0).fill('2');
   await places.nth(1).fill('1');
-  await saveButtons.nth(0).click();
-  await expect(page.getByRole('button', { name: 'Saved' })).toHaveCount(1);
-  await expect(places.nth(0)).toHaveValue('2');
-  await expect(places.nth(1)).toHaveValue('1');
+  await page.getByRole('button', { name: 'Save Heat' }).first().click();
+  // A saved heat shows its places as text until Edit is pressed (#88).
+  await expect(page.getByTestId('heat-saved')).toHaveCount(1);
+  await expect(places).toHaveCount(2);
+  const firstHeat = page.locator('tbody tr').filter({ hasText: 'Car 3' });
+  await expect(firstHeat).toContainText('2');
 
-  await places.nth(2).fill('1');
-  await places.nth(3).fill('2');
-  await page.getByRole('button', { name: 'Save Heat' }).last().click();
-  await expect(page.getByText('Please fix errors before saving.')).toHaveCount(0);
-  await expect(places.nth(0)).toHaveValue('2');
-  await expect(places.nth(2)).toHaveValue('1');
+  await places.nth(0).fill('1');
+  await places.nth(1).fill('2');
+  await page.getByRole('button', { name: 'Save Heat' }).click();
+  await expect(page.getByTestId('heat-message')).toHaveCount(0);
+  await expect(page.getByTestId('heat-saved')).toHaveCount(2);
 });
 
 test('dashboard shows the final run-off by heat with the places each decides', async ({ page }) => {

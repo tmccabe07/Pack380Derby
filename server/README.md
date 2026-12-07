@@ -247,13 +247,29 @@ GET /api/heat-lane
 #### Get heat lane by ID
 GET /api/heat-lane/:id
 
+#### Save a heat's results
+PUT /api/race/:raceId/heat/:heatId/results
+```json
+{ "results": [{ "laneId": 17, "result": 2 }, { "laneId": 18, "result": 1 }] }
+```
+
+This is the key API to use to update scores. It saves the places for every car in the heat together: all lanes are saved, or none are. It returns 400 if a car is missing a place, two cars share a place, or a place is outside 1 to the number of cars in the heat. Organizer only.
+
+#### Next heat to score
+GET /api/race/:raceId/heat/:heatId/next
+
+Returns `{ "next": { "raceId": 4, "heatId": 1 } }`: the next unscored heat in the same stage and division, or an earlier one that was skipped. `next` is null when every other heat there is scored.
+
+#### Races created from a race's results
+GET /api/race/:id/later-races
+
+The next stage, dead heat or run-off in the same division created after this race. The app warns when editing a heat that later races were built from.
+
 #### Update heat lane result
 POST /api/heat-lane/:id/:result
 e.g. POST /api/heat-lane/1/2
 
-This will update the heat-lane row id of 1 with the result of 2 (where lower numbers are better positions)
-
-This is the key API to use to update scores. 
+This will update the heat-lane row id of 1 with the result of 2 (where lower numbers are better positions). It updates a single lane without checking the rest of the heat; the app uses the heat route above instead.
 
 #### Get heat lanes by race ID
 GET /api/heat-lane/race/:raceId

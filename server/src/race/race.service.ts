@@ -21,6 +21,11 @@ import {
   runoffHeatPlaces,
 } from './scoring/final-standings';
 import { FinalStatusResponseDto } from './dto/final-status-response.dto';
+import {
+  checkHeatResults,
+  nextUnscoredHeat,
+  SubmittedResult,
+} from './scoring/heat-results';
 
 @Injectable()
 export class RaceService {
@@ -404,6 +409,80 @@ export class RaceService {
         },
       },
       orderBy: [{ lane: 'asc' }],
+    });
+  }
+
+  /**
+   * Saves the places for every car in one heat together (#88). Either every
+   * lane is updated or, if the input is invalid or the database write fails,
+   * none are. Returns null if the heat doesn't exist.
+   */
+  async saveHeatResults(
+    raceId: number,
+    heatId: number,
+    results: SubmittedResult[],
+  ) {
+    const lanes = await this.prisma.heatLane.findMany({
+      where: { raceId, heatId },
+      select: { id: true },
+    });
+    if (lanes.length === 0) return null;
+
+    const problem = checkHeatResults(
+      lanes.map((l) => l.id),
+      results,
+    );
+    if (problem) throw new BadRequestException(problem);
+
+    await this.prisma.$transaction(
+      results.map(({ laneId, result }) =>
+        this.prisma.heatLane.update({
+          where: { id: laneId },
+          data: { result },
+        }),
+      ),
+    );
+    return this.findHeatLanesByHeatAndRace(heatId, raceId);
+  }
+
+  /**
+   * The next heat to score after this one, in the same stage and division
+   * (#88). Returns undefined if the race doesn't exist, null if every other
+   * heat is scored.
+   */
+  async findNextUnscoredHeat(
+    raceId: number,
+    heatId: number,
+  ): Promise<HeatRef | null | undefined> {
+    const race = await this.findOne(raceId);
+    if (!race) return undefined;
+    const unscored = await this.findUnscoredHeats(
+      race.raceType as RaceStage,
+      race.racerType,
+    );
+    return nextUnscoredHeat(unscored, { raceId, heatId });
+  }
+
+  /**
+   * Races in the same division created after this one from its results: the
+   * next stage, or a dead heat or run-off for its ties. Changing this race's
+   * places doesn't change who is in them, so the app warns the scorer (#88).
+   * Returns null if the race doesn't exist.
+   */
+  async findRacesBuiltFrom(raceId: number): Promise<Race[] | null> {
+    const race = await this.findOne(raceId);
+    if (!race) return null;
+    const stages = this.progression.getStagesBuiltFrom(
+      race.raceType as RaceStage,
+    );
+    if (stages.length === 0) return [];
+    return this.prisma.race.findMany({
+      where: {
+        id: { gt: race.id },
+        racerType: race.racerType,
+        raceType: { in: stages },
+      },
+      orderBy: [{ id: 'asc' }],
     });
   }
 

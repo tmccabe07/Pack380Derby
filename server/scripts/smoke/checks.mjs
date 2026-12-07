@@ -368,6 +368,38 @@ export async function runChecks(base, tokens, { sql, script }) {
     lanesOk: true,
   });
   await score(30, 'cub');
+  // Asking for the final again makes a run-off for final ties (#87); this
+  // final has none, so it's refused and nothing is created.
+  {
+    const r = await call('POST', '/api/race', {
+      raceName: 'smoke 30',
+      raceType: 30,
+      racerType: 'cub',
+    });
+    check(
+      'cub final run-off: refused when the final has no ties',
+      [r.status, /no run-off is needed/.test(r.json?.message ?? '')],
+      [400, true],
+    );
+  }
+  check('cub final run-off: none created', await carsIn(60, 'cub'), []);
+  check(
+    'cub final status: done, no ties',
+    (await call('GET', '/api/race/final-status/cub')).json,
+    { nextStep: 'done', ties: [], runoffHeats: [] },
+  );
+  check(
+    'sibling final status: no final yet',
+    (await call('GET', '/api/race/final-status/sibling')).json?.nextStep,
+    'no-final',
+  );
+  check(
+    'cub final: results give each car its place',
+    (await call('GET', '/api/results?include=cub,30')).json?.map(
+      (x) => x.place,
+    ),
+    [1, 2, 3, 4],
+  );
 
   // Siblings: cars 8 and 9 tie for the last semifinal spot
   check('sibling prelim: created', await createStage(10, 'sibling'), [201, 10]);

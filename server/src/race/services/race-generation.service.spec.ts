@@ -69,6 +69,11 @@ describe('RaceGenerationService.createRace', () => {
       },
     };
     const prisma = {
+      car: {
+        findMany: jest.fn(({ where }: { where: { id: { in: number[] } } }) =>
+          Promise.resolve(where.id.in.map((id) => ({ id }) as Car)),
+        ),
+      },
       $transaction: jest.fn((fn: (client: typeof tx) => Promise<unknown>) =>
         fn(tx),
       ),
@@ -162,5 +167,35 @@ describe('RaceGenerationService.createRace', () => {
     ).rejects.toThrow('insert failed');
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(tx.race.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts each group of tied finalists in its own run-off heat', async () => {
+    const { service, heatLanes, tx } = setup([1, 2, 3, 4, 5, 6]);
+
+    // Cars 1 and 2 tied for 1st; cars 5, 6 and 7 tied for 5th.
+    await service.createFinalRunoffRace(
+      [
+        [1, 2],
+        [5, 6, 7],
+      ],
+      RacerType.CUB,
+    );
+
+    expect(tx.race.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        raceType: RaceStage.FINAL_DEADHEAT,
+      }) as unknown,
+    });
+    const carsByHeat = [0, 1].map((heatId) =>
+      heatLanes
+        .filter((hl) => hl.heatId === heatId)
+        .map((hl) => hl.carId)
+        .sort(),
+    );
+    expect(carsByHeat).toEqual([
+      [1, 2],
+      [5, 6, 7],
+    ]);
+    expect(heatLanes).toHaveLength(5);
   });
 });

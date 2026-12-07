@@ -1,7 +1,8 @@
 "use client";
 import Layout from "@/components/Layout";
-import { useEffect, useState, use } from "react";
-import { fetchRaceById, Race, fetchHeatsForRace, HeatLane, RACE_TYPE_LABELS } from "@/lib/api/races";
+import { useEffect, useMemo, useState, use } from "react";
+import { fetchRaceById, Race, fetchHeatsForRace, HeatLane, RACE_TYPE_LABELS, RaceType, fetchFinalStatus, runoffHeatLabels } from "@/lib/api/races";
+import FinalRunoffNotice from "@/components/races/FinalRunoffNotice";
 import HeatLanesTable from "@/components/heats/HeatLanesTable";
 import Link from "next/link";
 
@@ -12,6 +13,31 @@ export default function RaceDetailsPage({ params }: { params: Promise<{ id: stri
   const [loading, setLoading] = useState(true);
   const [flatHeats, setFlatHeats] = useState<Record<string, HeatLane[]>>({});
   const [error, setError] = useState<string | null>(null);
+  // Bumped after a heat is saved so the run-off notice checks the final again (#87).
+  const [savedCount, setSavedCount] = useState(0);
+  const [heatLabels, setHeatLabels] = useState<Record<string, string>>({});
+  // Built only when the loaded heats change. HeatLanesTable resets to its
+  // groups whenever it gets a new array, so a fresh array on every render
+  // (e.g. after a save refreshes the run-off notice) would wipe the places
+  // just saved, since these groups still hold the results from page load.
+  const heatGroups = useMemo(
+    () =>
+      Object.entries(flatHeats)
+        .filter(([, arr]) => Array.isArray(arr))
+        .map(([heatId, arr]) => ({ heatId, entries: arr.map(l => ({ ...l })) })),
+    [flatHeats]
+  );
+  const isFinalOrRunoff = race?.raceType === RaceType.Final || race?.raceType === RaceType.FinalDeadheat;
+
+  // A run-off's heats are labelled with the places each one decides (#87).
+  useEffect(() => {
+    if (race?.raceType !== RaceType.FinalDeadheat || !race.racerType) return;
+    let cancelled = false;
+    fetchFinalStatus(race.racerType)
+      .then(s => { if (!cancelled) setHeatLabels(runoffHeatLabels(Number(race.id), s.runoffHeats)); })
+      .catch(() => { /* labels are a helper; leave them off */ });
+    return () => { cancelled = true; };
+  }, [race]);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,15 +80,14 @@ export default function RaceDetailsPage({ params }: { params: Promise<{ id: stri
     <Layout>
       <h1 className="text-3xl font-bold mb-8">Race #{race.id} - {race.racerType} {RACE_TYPE_LABELS[race.raceType] || race.raceType} </h1>
 
+      {isFinalOrRunoff && race.racerType && <FinalRunoffNotice racerType={race.racerType} refreshKey={savedCount} />}
+
       <HeatLanesTable
-        groups={Object.entries(flatHeats)
-          .filter(([, arr]) => Array.isArray(arr))
-          .map(([heatId, arr]) => ({
-            heatId,
-            entries: arr.map(l => ({ ...l }))
-          }))}
+        groups={heatGroups}
         raceId={id}
         emptyMessage="No heats for this race."
+        heatLabels={heatLabels}
+        onHeatSaved={() => setSavedCount(n => n + 1)}
       />
       <div className="mb-6">
         <Link href={`/races/${id}/print`} className="inline-block bg-gray-700 text-white px-4 py-2 rounded hover:bg-gray-800">Print Heat Sheets</Link>

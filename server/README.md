@@ -183,7 +183,7 @@ raceType mapping:
 20 = semifinal - creates semifinal races based on preliminary results (or prelim-deadheat if ties need resolution)
 30 = final - creates final races based on semifinal results (or semi-deadheat if ties need resolution)
 
-Note: Deadheat races (40=prelim-deadheat, 50=semi-deadheat) are automatically created when needed to resolve ties. After completing deadheat races, call the same endpoint again with the same raceType to create the intended stage.
+Note: Deadheat races (40=prelim-deadheat, 50=semi-deadheat) are automatically created when needed to resolve ties. After completing deadheat races, call the same endpoint again with the same raceType to create the intended stage. Once a division has a final, calling again with raceType 30 creates a final run-off (60) for every group of cars still tied for a place in the final; it returns 400 if there are no ties left (see decision 0012).
 
 Example workflow:
 1. POST /api/race with raceType=10 to create preliminary races
@@ -394,7 +394,7 @@ With exclusions:
 - Empty lanes have no heat lane row, so they never appear in results
 - Results are sorted by weightedTotal (ascending - lower is better)
 - When filtering by racerType only or rank only, raceType in the response will be null (aggregating across all race types)
-- raceType mapping: 10=preliminary, 20=semifinal, 30=final, 40=preliminarydeadheat, 50=semideadheat
+- raceType mapping: 10=preliminary, 20=semifinal, 30=final, 40=preliminarydeadheat, 50=semideadheat, 60=final run-off. With raceType 30, results come back in run-off order with a `place` for each car; cars still tied share a place
 
 #### Get best-of-the-rest by rank (excluding finalists)
 GET /api/results/best-of-the-rest/:rank

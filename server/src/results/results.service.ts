@@ -3,6 +3,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { RankResultsResponseDto } from './dto/rank-results-response.dto';
 import { UnifiedResultsResponseDto } from './dto/unified-results-response.dto';
+import { RaceStage } from '../common/types/race.types';
+import {
+  groupRunoffLanes,
+  orderFinalStandings,
+} from '../race/scoring/final-standings';
 
 // Used to calculate weighted score: PLACE_WEIGHT_MULTIPLIER * original lane result
 const PLACE_WEIGHT_MULTIPLIER = 100;
@@ -45,8 +50,8 @@ export class ResultsService {
     for (const part of parts) {
       const asNumber = parseInt(part);
 
-      // Check if it's a raceType (number: 10, 20, 30, 40, 50)
-      if (!isNaN(asNumber) && [10, 20, 30, 40, 50].includes(asNumber)) {
+      // Check if it's a raceType (number: 10, 20, 30, 40, 50, 60)
+      if (!isNaN(asNumber) && [10, 20, 30, 40, 50, 60].includes(asNumber)) {
         filters.raceType = asNumber;
       }
       // Check if it's a racerType
@@ -58,7 +63,7 @@ export class ResultsService {
         filters.rank = part.toLowerCase();
       } else {
         throw new BadRequestException(
-          `Invalid filter value: "${part}". Must be a racerType (cub/sibling/adult), raceType (10/20/30/40/50), or rank (lion/tiger/wolf/bear/webelos/aol)`,
+          `Invalid filter value: "${part}". Must be a racerType (cub/sibling/adult), raceType (10/20/30/40/50/60), or rank (lion/tiger/wolf/bear/webelos/aol)`,
         );
       }
     }
@@ -87,11 +92,11 @@ export class ResultsService {
 
       for (const part of excludeParts) {
         const asNumber = parseInt(part);
-        if (!isNaN(asNumber) && [10, 20, 30, 40, 50].includes(asNumber)) {
+        if (!isNaN(asNumber) && [10, 20, 30, 40, 50, 60].includes(asNumber)) {
           excludeRaceTypes.push(asNumber);
         } else {
           throw new BadRequestException(
-            `Invalid exclude value: "${part}". Must be a raceType (10/20/30/40/50)`,
+            `Invalid exclude value: "${part}". Must be a raceType (10/20/30/40/50/60)`,
           );
         }
       }
@@ -172,7 +177,9 @@ export class ResultsService {
     });
 
     // Convert to response DTOs and sort by weightedTotal (ascending - lower is better)
-    return Array.from(carResults.entries())
+    const results: UnifiedResultsResponseDto[] = Array.from(
+      carResults.entries(),
+    )
       .map(([carId, data]) => ({
         carId,
         rank: data.rank,
@@ -181,6 +188,39 @@ export class ResultsService {
         weightedTotal: data.weightedTotal,
       }))
       .sort((a, b) => a.weightedTotal - b.weightedTotal);
+
+    if (filters.raceType === Number(RaceStage.FINAL)) {
+      return this.applyFinalRunoffs(results, whereClause);
+    }
+    return results;
+  }
+
+  /**
+   * Orders final results using the final run-offs to break ties (#87) and
+   * gives each car its place. Cars still tied share a place.
+   */
+  private async applyFinalRunoffs(
+    results: UnifiedResultsResponseDto[],
+    finalWhere: Prisma.HeatLaneWhereInput,
+  ): Promise<UnifiedResultsResponseDto[]> {
+    // Same division and rank filters as the final, but the run-off stage.
+    const runoffLanes = await this.prisma.heatLane.findMany({
+      select: { raceId: true, carId: true, result: true },
+      where: {
+        ...finalWhere,
+        raceType: RaceStage.FINAL_DEADHEAT,
+        result: { not: null },
+      },
+    });
+
+    const standings = orderFinalStandings(
+      results.map((r) => ({ carId: r.carId, totalScore: r.weightedTotal })),
+      groupRunoffLanes(runoffLanes),
+    );
+    const byCar = new Map(results.map((r) => [r.carId, r]));
+    return standings.flatMap(({ place, carIds }) =>
+      carIds.map((carId) => ({ ...byCar.get(carId)!, place })),
+    );
   }
 
   async getBestOfTheRest(rank: string): Promise<RankResultsResponseDto[]> {

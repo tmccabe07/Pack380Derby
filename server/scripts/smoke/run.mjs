@@ -138,10 +138,22 @@ try {
   await waitForServer();
 
   console.log('Running checks...\n');
-  const results = await runChecks(BASE, {
-    participant: devEnv.API_BEARER_TOKEN,
-    organizer: devEnv.ORGANIZER_TOKEN,
-  });
+  // Lets a check change the smoke database directly, e.g. to force a failure
+  // the API can't produce on its own. Only ever runs against derby_smoke.
+  const sql = (statement) =>
+    npx(
+      'prisma db execute --stdin --schema prisma/schema.prisma',
+      { ...baseEnv, DATABASE_URL: smokeUrl },
+      statement,
+    );
+  const results = await runChecks(
+    BASE,
+    {
+      participant: devEnv.API_BEARER_TOKEN,
+      organizer: devEnv.ORGANIZER_TOKEN,
+    },
+    sql,
+  );
   failed = results.filter((r) => !r.pass).length;
   console.log(`\n${results.length - failed} passed, ${failed} failed`);
 } catch (error) {

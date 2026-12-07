@@ -80,8 +80,9 @@ describe('RaceGenerationService.createRace', () => {
     const blankIds = new Set<number>();
     let nextId = 1000;
 
-    const prisma = {
-      $executeRawUnsafe: jest.fn().mockResolvedValue(undefined),
+    // Writes are only available on the transaction client, so any write that
+    // bypasses the transaction fails the test.
+    const tx = {
       race: { create: jest.fn().mockResolvedValue({ id: 1 }) },
       racer: { create: jest.fn(() => Promise.resolve({ id: nextId++ })) },
       car: {
@@ -92,11 +93,17 @@ describe('RaceGenerationService.createRace', () => {
         }),
       },
       heatLane: {
-        create: jest.fn(({ data }: { data: HeatLaneData }) => {
-          heatLanes.push(data);
-          return Promise.resolve(data);
+        createMany: jest.fn(({ data }: { data: HeatLaneData[] }) => {
+          heatLanes.push(...data);
+          return Promise.resolve({ count: data.length });
         }),
       },
+    };
+    const prisma = {
+      $executeRawUnsafe: jest.fn().mockResolvedValue(undefined),
+      $transaction: jest.fn((fn: (client: typeof tx) => Promise<unknown>) =>
+        fn(tx),
+      ),
     };
     const progression = {
       getConfiguration: jest.fn(() => ({ stageName: 'final' })),
@@ -111,7 +118,7 @@ describe('RaceGenerationService.createRace', () => {
       progression as unknown as RaceProgressionService,
       competition as unknown as CompetitionService,
     );
-    return { service, heatLanes, blankIds };
+    return { service, heatLanes, blankIds, prisma, tx };
   }
 
   function realCars(n: number): Car[] {
@@ -143,5 +150,36 @@ describe('RaceGenerationService.createRace', () => {
     expect(heatLanes).toHaveLength(4);
     expect(heatLanes.every((hl) => hl.heatId === 0)).toBe(true);
     expect(heatLanes.map((hl) => hl.carId).sort()).toEqual([1, 2, 3, 4]);
+  });
+
+  it('generates a 90-car preliminary round in one transaction and one lane insert', async () => {
+    // 90 cars on 4 lanes: 23 heats, 2 blanks, 92 lanes.
+    const { service, heatLanes, blankIds, prisma, tx } = setup([1, 2, 3, 4]);
+
+    await service.createRace(
+      RaceStage.PRELIMINARY,
+      realCars(90),
+      RacerType.CUB,
+    );
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.heatLane.createMany).toHaveBeenCalledTimes(1);
+    expect(heatLanes).toHaveLength(92);
+    expect(blankIds.size).toBe(2);
+    expect(new Set(heatLanes.map((hl) => hl.heatId)).size).toBe(23);
+  });
+
+  it('fails the whole generation when the lane insert fails', async () => {
+    const { service, prisma, tx } = setup([1, 2, 3, 5, 6]);
+    tx.heatLane.createMany.mockRejectedValueOnce(new Error('insert failed'));
+
+    // The error must escape the transaction callback so Prisma rolls back the
+    // race and blank cars written before it (checked against a real database
+    // in the smoke test).
+    await expect(
+      service.createRace(RaceStage.FINAL, realCars(6), RacerType.CUB),
+    ).rejects.toThrow('insert failed');
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.race.create).toHaveBeenCalledTimes(1);
   });
 });

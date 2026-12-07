@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CompetitionService } from '../../competition/competition.service';
 import { RaceStage, RacerType } from '../../common/types/race.types';
-import { Race, Car, HeatLane } from '@prisma/client';
+import { Prisma, Race, Car } from '@prisma/client';
 import { RaceProgressionService } from './race-progression.service';
 
 /**
@@ -67,9 +67,12 @@ export class RaceGenerationService {
     return shuffled;
   }
 
-  private async createBlankCar(racerType: string): Promise<Car> {
+  private async createBlankCar(
+    tx: Prisma.TransactionClient,
+    racerType: string,
+  ): Promise<Car> {
     // Create a blank racer first since racerId is required
-    const blankRacer = await this.prisma.racer.create({
+    const blankRacer = await tx.racer.create({
       data: {
         name: 'blank',
         den: 'N/A',
@@ -78,7 +81,7 @@ export class RaceGenerationService {
       },
     });
 
-    return this.prisma.car.create({
+    return tx.car.create({
       data: {
         name: 'blank',
         weight: '0',
@@ -89,8 +92,12 @@ export class RaceGenerationService {
     });
   }
 
-  // Ensure Postgres ID sequences are in sync with table max(id)
-  // Prevents "Unique constraint failed on the fields: (id)" when sequences drift
+  // Ensure Postgres ID sequences are in sync with table max(id).
+  // Prevents "Unique constraint failed on the fields: (id)" when sequences drift.
+  // Making generation transactional doesn't remove the need for this: drift
+  // comes from scripts/load-db.ts, which restores exported rows with their
+  // original ids and doesn't move the sequences (see #156). Racer and Car are
+  // covered here because every race with blanks inserts into them.
   private async ensureIdSequencesInSync(): Promise<void> {
     try {
       await this.prisma.$executeRawUnsafe(
@@ -127,12 +134,18 @@ export class RaceGenerationService {
     return this.createRace(RaceStage.PRELIMINARY, cars, racerType);
   }
 
+  /**
+   * Creates the race, its blank cars and every heat lane in one transaction,
+   * so a failure part-way leaves nothing behind for advancement to pick up.
+   */
   async createRace(
     stage: RaceStage,
     cars: Car[],
     racerType: RacerType,
   ): Promise<Race> {
-    // Repair any sequence drift before we start creating rows
+    // Repair any sequence drift before we start creating rows. This runs
+    // outside the transaction: it swallows its own errors, and in Postgres a
+    // failed statement aborts the rest of the transaction it's in.
     await this.ensureIdSequencesInSync();
 
     const usableLanes = this.competitionService.getUsableLanes();
@@ -144,55 +157,48 @@ export class RaceGenerationService {
       effectiveLanesPerHeat,
     );
 
-    // Create the race record
-    const race = await this.prisma.race.create({
-      data: {
-        raceName: config.stageName,
-        numLanes: effectiveLanesPerHeat,
-        raceType: stage,
-        racerType: racerType,
-      },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      // Create the race record
+      const race = await tx.race.create({
+        data: {
+          raceName: config.stageName,
+          numLanes: effectiveLanesPerHeat,
+          raceType: stage,
+          racerType: racerType,
+        },
+      });
 
-    // Every heat fills all usable lanes, so add blanks for the empty spots.
-    const numHeats = Math.ceil(cars.length / effectiveLanesPerHeat);
-    const blanks: Car[] = [];
-    for (let i = 0; i < numHeats * effectiveLanesPerHeat - cars.length; i++) {
-      blanks.push(await this.createBlankCar(racerType));
-    }
-
-    // Shuffle who races together, spread real cars evenly across heats, then
-    // shuffle within each heat so lanes (and blank positions) are random.
-    const heats = buildBalancedHeats(
-      this.shuffleCars(cars),
-      blanks,
-      effectiveLanesPerHeat,
-    ).map((heat) => this.shuffleCars(heat));
-    const heatLanes: HeatLane[] = [];
-
-    for (let heatIndex = 0; heatIndex < heats.length; heatIndex++) {
-      const heatCars = heats[heatIndex];
-
-      for (let laneIndex = 0; laneIndex < heatCars.length; laneIndex++) {
-        // Use the actual usable lane number instead of sequential numbering
-        const actualLaneNumber = usableLanes[laneIndex] || laneIndex + 1;
-
-        const heatLane = await this.prisma.heatLane.create({
-          data: {
-            result: 0,
-            lane: actualLaneNumber,
-            carId: heatCars[laneIndex].id,
-            heatId: heatIndex,
-            raceId: race.id,
-            raceType: stage,
-            racerType: racerType,
-          },
-        });
-        heatLanes.push(heatLane);
+      // Every heat fills all usable lanes, so add blanks for the empty spots.
+      const numHeats = Math.ceil(cars.length / effectiveLanesPerHeat);
+      const blanks: Car[] = [];
+      for (let i = 0; i < numHeats * effectiveLanesPerHeat - cars.length; i++) {
+        blanks.push(await this.createBlankCar(tx, racerType));
       }
-    }
 
-    return race;
+      // Shuffle who races together, spread real cars evenly across heats, then
+      // shuffle within each heat so lanes (and blank positions) are random.
+      const heats = buildBalancedHeats(
+        this.shuffleCars(cars),
+        blanks,
+        effectiveLanesPerHeat,
+      ).map((heat) => this.shuffleCars(heat));
+
+      const heatLanes = heats.flatMap((heatCars, heatIndex) =>
+        heatCars.map((car, laneIndex) => ({
+          result: 0,
+          // Use the actual usable lane number instead of sequential numbering
+          lane: usableLanes[laneIndex] || laneIndex + 1,
+          carId: car.id,
+          heatId: heatIndex,
+          raceId: race.id,
+          raceType: stage,
+          racerType: racerType,
+        })),
+      );
+      await tx.heatLane.createMany({ data: heatLanes });
+
+      return race;
+    });
   }
 
   async createDeadheatRace(

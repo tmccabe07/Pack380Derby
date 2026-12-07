@@ -22,3 +22,4 @@ Short records of significant project decisions and why they were made.
 | [0013](0013-save-heat-in-one-request.md) | Save a heat's results in one request | Accepted |
 | [0014](0014-current-heat-pointer.md) | Keep a "current heat" pointer on the server | Accepted |
 | [0015](0015-now-racing-display.md) | "Now racing" projector display | Accepted |
+| [0016](0016-backup-and-restore-in-the-app.md) | Back up and restore from the app, into an empty database | Accepted |

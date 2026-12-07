@@ -743,5 +743,75 @@ export async function runChecks(base, tokens, { sql, script }) {
     201,
   );
 
+  // --- Backup and restore (#94). The database holds the restored fixtures plus
+  // the racer, car and race created above. Back it up, empty it, restore, and
+  // check the same data comes back.
+  const snapshot = async () => ({
+    racers: (await call('GET', '/api/racer')).json,
+    cars: (await call('GET', '/api/car')).json,
+    races: (await call('GET', '/api/race')).json,
+    results: (await call('GET', '/api/results?include=cub')).json,
+    config: (await call('GET', '/api/competition/config')).json,
+  });
+  check(
+    'backup: a participant cannot download it',
+    (await call('GET', '/api/admin/backup', undefined, participant)).status,
+    403,
+  );
+  check(
+    'backup: a participant cannot export CSV',
+    (await call('GET', '/api/admin/export/racers.csv', undefined, participant)).status,
+    403,
+  );
+  for (const name of ['racers', 'cars', 'results']) {
+    const res = await fetch(base + `/api/admin/export/${name}.csv`, { headers: auth });
+    const text = await res.text();
+    check(`export: ${name}.csv is a CSV with rows`, [res.status, res.headers.get('content-type')?.startsWith('text/csv'), text.split('\r\n').length > 2], [200, true, true]);
+  }
+  const beforeBackup = await snapshot();
+  const backupRes = await call('GET', '/api/admin/backup');
+  check('backup: organizer downloads a backup', [backupRes.status, backupRes.json?.version, Object.keys(backupRes.json?.tables ?? {}).length], [200, 1, 7]);
+
+  const upload = (confirm, backup) => {
+    const fd = new FormData();
+    fd.append('file', new Blob([JSON.stringify(backup)], { type: 'application/json' }), 'backup.json');
+    if (confirm !== undefined) fd.append('confirm', confirm);
+    return fd;
+  };
+  check(
+    'restore: refused while the database has data',
+    (await call('POST', '/api/admin/restore', upload('RESTORE', backupRes.json))).status,
+    409,
+  );
+  check('restore: clear the database', await script('clear-db.ts'), true);
+  check(
+    'restore: refused without the typed confirmation',
+    (await call('POST', '/api/admin/restore', upload('nope', backupRes.json))).status,
+    400,
+  );
+  check(
+    'restore: refused when a row points at a missing racer',
+    (
+      await call('POST', '/api/admin/restore', upload('RESTORE', {
+        ...backupRes.json,
+        tables: { ...backupRes.json.tables, car: backupRes.json.tables.car.map((c) => ({ ...c, racerId: 99999 })) },
+      }))
+    ).status,
+    400,
+  );
+  check(
+    'restore: a participant cannot restore',
+    (await call('POST', '/api/admin/restore', upload('RESTORE', backupRes.json), participant)).status,
+    403,
+  );
+  check(
+    'restore: loads the backup into the empty database',
+    (await call('POST', '/api/admin/restore', upload('RESTORE', backupRes.json))).status,
+    201,
+  );
+  check('restore: the same data and results are back', await snapshot(), beforeBackup);
+  const again = await call('POST', '/api/racer', { name: 'After Restore', den: '1', rank: 'lion', racerType: 'cub' });
+  check('restore: new racers get fresh ids afterwards', again.status, 201);
+
   return results;
 }

@@ -54,6 +54,14 @@ describe('route access', () => {
   });
 });
 
+describe('admin routes', () => {
+  it('are all organizer only, reads included, since they hold the whole event', () => {
+    const admin = routes.filter((r) => r.path.startsWith('/admin'));
+    expect(admin.map(describeRoute)).toContain('GET /admin/backup');
+    expect(admin.filter((r) => r.role !== Role.Organizer)).toEqual([]);
+  });
+});
+
 describe('tokensMatch', () => {
   it('matches only the identical token', () => {
     expect(tokensMatch('secret', 'secret')).toBe(true);

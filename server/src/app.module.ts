@@ -11,6 +11,7 @@ import { RaceModule } from './race/race.module';
 import { ResultsModule } from './results/results.module';
 import { VotingModule } from './voting/voting.module';
 import { CompetitionModule } from './competition/competition.module';
+import { AdminModule } from './admin/admin.module';
 import { AuthGuard } from './common/guards/auth.guard';
 import { AuthController } from './auth/auth.controller';
 import { configuration } from '../configuration';
@@ -30,6 +31,7 @@ import { configuration } from '../configuration';
     ResultsModule,
     VotingModule,
     CompetitionModule,
+    AdminModule,
   ],
   controllers: [AppController, AuthController],
   providers: [

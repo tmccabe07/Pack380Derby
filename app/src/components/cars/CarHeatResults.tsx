@@ -4,6 +4,7 @@ import { Car, fetchCarRaces, CarRaceEntry } from "@/lib/api/cars";
 import { useEffect, useState } from "react";
 import { state } from "@/lib/utils/state";
 import Link from "next/link";
+import { formatPlace } from "@/lib/api/heats";
 
 interface CarHeatResults {
   car: Car;
@@ -68,7 +69,7 @@ export default function CarHeatResults({ car }: CarHeatResults) {
                       <Link href={`/races/${r.raceId}/heats/${r.heatId}`} className="text-blue-600 hover:underline">Heat {r.heatId}</Link>
                     </td>
                     <td className="py-1 px-2">{r.lane}</td>
-                    <td className="py-1 px-2">{r.result ?? 0}</td>
+                    <td className="py-1 px-2">{formatPlace(r.result)}</td>
                   </tr>
                 );
               })}

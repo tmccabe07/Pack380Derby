@@ -21,6 +21,49 @@ export interface Heat {
 }
 
 /**
+ * Text for a lane's place. The server stores null for a lane that hasn't been
+ * scored yet (#85); show a dash rather than 0 so it isn't mistaken for a result.
+ */
+export function formatPlace(result: number | null | undefined): string {
+  return typeof result === "number" && result > 0 ? String(result) : "—";
+}
+
+/** One lane of a heat for display: the lane's entry, or null if it's empty. */
+export interface LaneSlot<T> {
+  lane: number;
+  entry: T | null;
+}
+
+/**
+ * Lanes of one heat in lane order, with empty lanes filled in. A heat only has
+ * rows for lanes with a car (#86); the empty ones are the usable lanes from the
+ * competition config that have no row. A car on a lane that's no longer usable
+ * (the config changed after the race was generated) is still shown.
+ */
+export function withEmptyLanes<T extends { lane: number }>(entries: T[], usableLanes: number[]): LaneSlot<T>[] {
+  const byLane = new Map(entries.map((entry) => [entry.lane, entry]));
+  const lanes = [...new Set([...usableLanes, ...byLane.keys()])].sort((a, b) => a - b);
+  return lanes.map((lane) => ({ lane, entry: byLane.get(lane) ?? null }));
+}
+
+/**
+ * Checks the places typed for one heat, given in the order of its cars. Places
+ * run from 1 to the number of cars in the heat, since empty lanes aren't
+ * placed. Returns an error message per car, or null where the place is fine.
+ */
+export function placeErrors(values: Array<number | string | null | undefined>): Array<string | null> {
+  const max = values.length;
+  const seen = new Set<number>();
+  return values.map((value) => {
+    const place = Number(value);
+    if (!Number.isInteger(place) || place < 1 || place > max) return `Place must be 1-${max}`;
+    if (seen.has(place)) return "Duplicate place";
+    seen.add(place);
+    return null;
+  });
+}
+
+/**
  * Group flat heat lane list into a record keyed by heatId
  * @param lanes Array of HeatLane objects
  * @returns Record keyed by heatId

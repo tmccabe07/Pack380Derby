@@ -2,6 +2,8 @@
 import { PrismaClient } from '@prisma/client';
 import * as fs from 'fs';
 import * as path from 'path';
+import { resetIdSequenceSql, resolveModel } from '../src/data-export/restore';
+import { dropPlaceholderRows } from '../src/data-export/placeholders';
 
 const prisma = new PrismaClient();
 
@@ -11,7 +13,10 @@ async function main() {
     console.error('Usage: load-db.ts <filename|path> <table>');
     process.exit(1);
   }
-  const [filename, table] = args;
+  const [filename, tableArg] = args;
+  // Case-insensitive, so the export file prefix (e.g. heatlane) works too.
+  const model = resolveModel(tableArg);
+  const table = model.delegate;
   // A bare filename loads an export from ../data/; anything with a folder in
   // it (e.g. test/fixtures/car_small.json) is resolved from the current
   // directory, so committed fixtures can be loaded too.
@@ -23,21 +28,51 @@ async function main() {
     console.error(`File not found: ${filePath}`);
     process.exit(1);
   }
-  const data = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+  const data = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as unknown;
   if (!Array.isArray(data)) {
     console.error('JSON file must contain an array of objects');
     process.exit(1);
+  }
+
+  // Exports from before #86 contain placeholder "blank" racers and cars, and
+  // heat lanes and votes that point at them. Skip them. Heat lanes and votes
+  // are matched against the cars already loaded, so load cars first.
+  let carIds: Set<number> | undefined;
+  if (table === 'heatLane' || table === 'vote') {
+    const cars = await prisma.car.findMany({ select: { id: true } });
+    if (cars.length === 0) {
+      console.error(`Load the car table before ${table}.`);
+      process.exit(1);
+    }
+    carIds = new Set(cars.map((c) => c.id));
+  }
+  const { rows, skipped } = dropPlaceholderRows(
+    table,
+    data as Record<string, unknown>[],
+    carIds,
+  );
+  if (skipped > 0) {
+    console.log(
+      table === 'heatLane' || table === 'vote'
+        ? `Skipping ${skipped} rows for cars not in the car table (pre-#86 placeholder cars)`
+        : `Skipping ${skipped} placeholder "blank" rows (pre-#86)`,
+    );
   }
 
   console.log(`Loading data from table: ${table}`);
   // Clear table before loading
   // @ts-ignore
   await prisma[table].deleteMany({});
-  
+
   // Insert data
   // @ts-ignore
-  await prisma[table].createMany({ data });
-  console.log(`Loaded ${data.length} records into ${table}`);
+  await prisma[table].createMany({ data: rows });
+  // Exported rows keep their ids, which doesn't move the id sequence. Point
+  // it past the highest id so the next normal insert doesn't collide.
+  if (model.autoincrementId) {
+    await prisma.$executeRawUnsafe(resetIdSequenceSql(model.table));
+  }
+  console.log(`Loaded ${rows.length} records into ${table}`);
 }
 
 main().finally(() => prisma.$disconnect());

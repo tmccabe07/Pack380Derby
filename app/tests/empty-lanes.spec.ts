@@ -1,0 +1,88 @@
+import { test, expect, Page } from '@playwright/test';
+
+// Empty lanes (#86): a heat only has rows for lanes with a car. The race page
+// shows the other usable lanes as "empty" with no place input, and places run
+// from 1 to the number of cars. The API is mocked, so these checks do not
+// touch the test database. Pages load from the suite's baseURL.
+
+// Heat 1 on a 6-lane track: 4 cars on lanes 1, 2, 4 and 6; lanes 3 and 5 empty.
+const lanes = [1, 2, 4, 6].map((lane, i) => ({
+  id: 100 + i,
+  lane,
+  result: null,
+  carId: 10 + i,
+  heatId: 0,
+  raceId: 1,
+  raceType: 10,
+  racerType: 'cub',
+  car: { id: 10 + i, name: `Car ${10 + i}`, racerId: 20 + i, racer: { name: `Racer ${20 + i}` } },
+}));
+
+async function mockApi(page: Page, patched: string[]) {
+  await page.addInitScript(() => window.sessionStorage.setItem('organizer_password', 'test'));
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    const json = (body: unknown) => route.fulfill({ json: body });
+    if (path.endsWith('/api/auth/me')) return json({ role: 'organizer' });
+    if (path.endsWith('/api/competition/config')) {
+      return json({ numLanes: 6, usableLanes: [1, 2, 3, 4, 5, 6], usableLaneCount: 6, semifinalMultiplier: 2, finalMultiplier: 1 });
+    }
+    if (path.endsWith('/api/race/1/heats')) return json(lanes);
+    if (path.endsWith('/api/race/1')) {
+      return json({ id: 1, raceName: 'preliminary', raceType: 10, racerType: 'cub', numLanes: 6 });
+    }
+    if (route.request().method() === 'PATCH' && path.includes('/api/heat-lane/')) {
+      patched.push(path.split('/api/heat-lane/')[1]);
+      return json({});
+    }
+    return json([]);
+  });
+}
+
+test('race page shows empty lanes without a place input', async ({ page }) => {
+  await mockApi(page, []);
+  await page.goto(`/races/1`);
+
+  const empty = page.getByTestId('empty-lane');
+  await expect(empty).toHaveCount(2);
+  await expect(empty.nth(0)).toContainText('3');
+  await expect(empty.nth(0)).toContainText('empty');
+  await expect(empty.nth(1)).toContainText('5');
+  await expect(empty.locator('input')).toHaveCount(0);
+  // One place input per car.
+  await expect(page.getByRole('spinbutton')).toHaveCount(4);
+});
+
+test('a heat with two empty lanes accepts places 1 to 4 only', async ({ page }) => {
+  const patched: string[] = [];
+  await mockApi(page, patched);
+  await page.goto(`/races/1`);
+
+  const places = page.getByRole('spinbutton');
+  await expect(places).toHaveCount(4);
+  await places.nth(0).fill('5');
+  await places.nth(0).blur();
+  // The still-empty fields show the same message, so match the first.
+  await expect(page.getByText('Place must be 1-4').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save Heat' })).toBeDisabled();
+
+  for (const [i, place] of ['2', '1', '4', '3'].entries()) await places.nth(i).fill(place);
+  // Validation only catches up when a field loses focus (#88).
+  await places.nth(3).press('Tab');
+  await page.getByRole('button', { name: 'Save Heat' }).click();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  // Only the four cars are saved; empty lanes have nothing to save.
+  expect(patched.sort()).toEqual(['100/2', '101/1', '102/4', '103/3']);
+});
+
+test('printed heat sheet lists empty lanes', async ({ page }) => {
+  await mockApi(page, []);
+  await page.goto(`/races/1/print`);
+
+  const rows = page.locator('tbody tr');
+  await expect(rows).toHaveCount(6);
+  await expect(rows.nth(2)).toContainText('empty');
+  await expect(rows.nth(4)).toContainText('empty');
+  await expect(rows.nth(3)).toContainText('Car 12');
+});

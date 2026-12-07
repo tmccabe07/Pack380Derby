@@ -53,7 +53,8 @@ export default defineConfig({
         'npx prisma migrate deploy && npx ts-node scripts/seed-e2e.ts && npm run build && node dist/src/main.js',
       url: `http://localhost:${API_PORT}/api/docs`,
       reuseExistingServer: false,
-      timeout: 180_000,
+      // Generous: both commands include a production build, which is slow on a busy machine.
+      timeout: 420_000,
       env: {
         DATABASE_URL,
         API_BEARER_TOKEN: E2E_PASSWORD,
@@ -69,7 +70,7 @@ export default defineConfig({
       command: `npm run build && npx next start -p ${APP_PORT}`,
       url: `http://localhost:${APP_PORT}`,
       reuseExistingServer: false,
-      timeout: 240_000,
+      timeout: 420_000,
       env: {
         NEXT_PUBLIC_DERBY_API_URL: `http://localhost:${API_PORT}`,
       },

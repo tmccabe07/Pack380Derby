@@ -138,10 +138,45 @@ try {
   await waitForServer();
 
   console.log('Running checks...\n');
-  const results = await runChecks(BASE, {
-    participant: devEnv.API_BEARER_TOKEN,
-    organizer: devEnv.ORGANIZER_TOKEN,
-  });
+  // Lets a check change the smoke database directly, e.g. to force a failure
+  // the API can't produce on its own. Only ever runs against derby_smoke.
+  const sql = (statement) =>
+    npx(
+      'prisma db execute --stdin --schema prisma/schema.prisma',
+      { ...baseEnv, DATABASE_URL: smokeUrl },
+      statement,
+    );
+  // Runs one of the server's ts-node scripts (e.g. load-db.ts) against the
+  // smoke database. Resolves to false instead of throwing, so a failing script
+  // is reported as a failed check. Arguments are fixed strings from checks.mjs.
+  // Async on purpose: ts-node takes several seconds to start, and blocking
+  // that long lets the server close fetch's idle keep-alive connection
+  // unnoticed, so the next API call fails with "fetch failed".
+  const script = (name, ...args) =>
+    new Promise((resolve) => {
+      const child = spawn(`npx ts-node scripts/${name} ${args.join(' ')}`, {
+        env: { ...baseEnv, DATABASE_URL: smokeUrl },
+        stdio: ['ignore', 'pipe', 'pipe'],
+        shell: true,
+      });
+      let output = '';
+      child.stdout.on('data', (chunk) => (output += chunk));
+      child.stderr.on('data', (chunk) => (output += chunk));
+      child.on('close', (code) => {
+        if (code !== 0)
+          console.log(`      ${name} failed:
+${output}`);
+        resolve(code === 0);
+      });
+    });
+  const results = await runChecks(
+    BASE,
+    {
+      participant: devEnv.API_BEARER_TOKEN,
+      organizer: devEnv.ORGANIZER_TOKEN,
+    },
+    { sql, script },
+  );
   failed = results.filter((r) => !r.pass).length;
   console.log(`\n${results.length - failed} passed, ${failed} failed`);
 } catch (error) {

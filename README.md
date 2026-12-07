@@ -102,3 +102,11 @@ npx ts-node scripts/clear-db.ts
 npx ts-node scripts/load-db.ts racer_jan30.json racer                      # from ../data/
 npx ts-node scripts/load-db.ts test/fixtures/racer_small.json racer        # a fixture
 ```
+
+`load-db.ts` replaces the table's rows, then resets its id sequence past the
+highest loaded id, so new racers, cars and races don't collide with restored
+ones. The table name ignores case, so the export file prefix works as is
+(`heatlane`, `voteCategory`). Load parent tables first: racer, car, race,
+heatlane, then voteCategory and vote. Exports from before #86 contain
+placeholder "blank" racers and cars; `load-db.ts` skips them, along with the
+heat lanes and votes that point at them.

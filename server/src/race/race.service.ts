@@ -8,6 +8,11 @@ import { RaceProgressionService } from './services/race-progression.service';
 import { RaceGenerationService } from './services/race-generation.service';
 import { CompetitionService } from '../competition/competition.service';
 import { errorMessage } from '../common/utils/error';
+import {
+  describeIncompleteHeats,
+  findIncompleteHeats,
+  HeatRef,
+} from './scoring/incomplete-heats';
 
 @Injectable()
 export class RaceService {
@@ -41,6 +46,22 @@ export class RaceService {
       throw new Error(`Cannot create ${targetStage}: no previous stage found`);
     }
 
+    // Nobody advances until every heat of the previous stage, and its dead
+    // heat if there is one, has a place for every lane. An unscored lane would
+    // otherwise total 0, the best possible score (#85).
+    const deadheatStage = this.progression.getDeadheatStage(previousStage);
+    const incomplete: Array<{ stage: number; heats: HeatRef[] }> = [];
+    for (const stage of [previousStage, deadheatStage]) {
+      if (!stage) continue;
+      const heats = await this.findUnscoredHeats(stage, racerType);
+      if (heats.length > 0) incomplete.push({ stage, heats });
+    }
+    if (incomplete.length > 0) {
+      throw new BadRequestException(
+        describeIncompleteHeats(targetStage, incomplete),
+      );
+    }
+
     // Calculate who advances to the target stage
     const advancingCount = await this.progression.calculateAdvancingCount(
       targetStage,
@@ -49,8 +70,8 @@ export class RaceService {
     );
     this.logger.debug(`advancingCount for ${targetStage}: ${advancingCount}`);
 
-    // Check if deadheat exists and has results
-    const deadheatStage = this.progression.getDeadheatStage(previousStage);
+    // Check if a deadheat exists. The check above guarantees that if it does,
+    // it is fully scored, so its results can be used.
     let hasDeadheatResults = false;
 
     if (deadheatStage) {
@@ -177,6 +198,22 @@ export class RaceService {
     }
   }
 
+  /** Heats in a stage with a lane that has no result yet. */
+  private async findUnscoredHeats(
+    stage: RaceStage,
+    racerType: string,
+  ): Promise<HeatRef[]> {
+    const lanes = await this.prisma.heatLane.findMany({
+      where: {
+        raceType: stage,
+        racerType: racerType,
+        result: null,
+      },
+      select: { raceId: true, heatId: true, result: true },
+    });
+    return findIncompleteHeats(lanes);
+  }
+
   async findAll() {
     return this.prisma.race.findMany({
       orderBy: [
@@ -276,9 +313,6 @@ export class RaceService {
       where: {
         raceType: stage,
         racerType: racerType,
-        car: {
-          name: { not: 'blank' }, // Exclude blank cars
-        },
       },
       select: {
         carId: true,
@@ -308,9 +342,6 @@ export class RaceService {
         where: {
           raceType: deadheatStage,
           racerType: racerType,
-          car: {
-            name: { not: 'blank' },
-          },
         },
         select: {
           carId: true,
@@ -353,9 +384,6 @@ export class RaceService {
       where: {
         raceType: stage,
         racerType: racerType,
-        car: {
-          name: { not: 'blank' }, // Exclude blank cars
-        },
       },
       select: {
         carId: true,

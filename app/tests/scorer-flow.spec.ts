@@ -214,3 +214,41 @@ test('Now racing points displays at the first heat of a round', async ({ page })
   await expect(page.getByRole('button', { name: 'Now racing' })).toHaveCount(0);
   expect(pointerMoves).toEqual([{ raceId: 4, heatId: 0 }]);
 });
+
+test('Next heat moves on from a saved heat without saving it again (#170)', async ({ page }) => {
+  const lanes = prelimLanes();
+  // Heat 1 of race 4 was saved with plain Save Heat.
+  lanes[0].result = 2;
+  lanes[1].result = 3;
+  lanes[2].result = 1;
+  const { saves, pointerMoves } = await mockApi(page, { lanes });
+  await page.goto(`${APP}/races/4/heats/0`);
+
+  await expect(page.getByTestId('heat-saved')).toBeVisible();
+  const next = page.getByRole('button', { name: 'Next heat →' });
+  await expect(next).toBeVisible();
+  // Keyboard reachable: focus it and press Enter.
+  await next.focus();
+  await page.keyboard.press('Enter');
+
+  await expect(page).toHaveURL(/\/races\/4\/heats\/1$/);
+  await expect(page.getByTestId('now-racing')).toBeVisible();
+  expect(pointerMoves).toEqual([{ raceId: 4, heatId: 1 }]);
+  // Nothing was saved again.
+  expect(saves).toHaveLength(0);
+});
+
+test('Next heat is hidden on the round\'s last heat (#170)', async ({ page }) => {
+  // Every heat is scored, so race 5 heat 1 is the round's last.
+  const lanes = prelimLanes().map((l, i) => ({ ...l, result: (i % 3) + 1 }));
+  lanes[3].result = 1;
+  lanes[4].result = 2;
+  lanes[5].result = 1;
+  lanes[6].result = 2;
+  await mockApi(page, { lanes });
+  await page.goto(`${APP}/races/5/heats/0`);
+
+  await expect(page.getByTestId('heat-saved')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next heat →' })).toHaveCount(0);
+});

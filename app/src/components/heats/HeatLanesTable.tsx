@@ -180,19 +180,32 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
     setStatus(s => ({ ...s, [heatKey]: "saved" }));
     onHeatSaved?.();
 
-    if (!thenNext) return;
+    if (thenNext) await goToNextHeat(group.heatId, true);
+  }
+
+  /**
+   * Points displays at the next heat in the round and opens it. Used by
+   * "Save and next heat" and by "Next heat →" on a heat that's already
+   * saved (#170), which moves on without saving again.
+   */
+  async function goToNextHeat(heatId: string | number, justSaved: boolean) {
+    if (raceId === undefined || raceId === "") return;
+    const heatKey = String(heatId);
+    const saved = justSaved ? "Saved. " : "";
     try {
-      const next = await fetchNextHeat(raceId, group.heatId);
+      const next = await fetchNextHeat(raceId, heatId);
       if (next) {
         // Point displays at the heat going on the track (#88). Scoring
         // carries on even if this fails; the display just stays on the old heat.
         await setCurrentHeat(next).catch(err => logger.error("heats", "Could not move the current heat", err));
         router.push(`/races/${next.raceId}/heats/${next.heatId}`);
       } else {
-        setMessages(m => ({ ...m, [heatKey]: "Saved. All heats in this stage are scored." }));
+        setHasNext(h => ({ ...h, [heatKey]: false }));
+        setMessages(m => ({ ...m, [heatKey]: `${saved}All heats in this stage are scored.` }));
       }
     } catch (err) {
-      setMessages(m => ({ ...m, [heatKey]: `Saved, but couldn't find the next heat: ${err instanceof Error ? err.message : "try again."}` }));
+      setStatus(s => ({ ...s, [heatKey]: justSaved ? "saved" : "failed" }));
+      setMessages(m => ({ ...m, [heatKey]: `${justSaved ? "Saved, but c" : "C"}ouldn't find the next heat: ${err instanceof Error ? err.message : "try again."}` }));
     }
   }
 
@@ -327,6 +340,16 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                     ) : (
                       <>
                         <span className="text-green-700 font-semibold" data-testid="heat-saved">✓ Saved</span>
+                        {/* Move on from a heat saved with plain Save Heat, without saving it again (#170). */}
+                        {showNext && (
+                          <button
+                            onClick={() => goToNextHeat(group.heatId, false)}
+                            className="bg-blue-600 text-white min-h-12 px-4 py-2 rounded hover:bg-blue-700 text-base"
+                            tabIndex={buttonTab}
+                          >
+                            Next heat →
+                          </button>
+                        )}
                         <button
                           onClick={() => {
                             setEditing(e => ({ ...e, [heatKey]: true }));
@@ -334,7 +357,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                             setMessages(m => ({ ...m, [heatKey]: "" }));
                           }}
                           className="bg-gray-200 text-gray-800 min-h-12 px-4 py-2 rounded hover:bg-gray-300 text-base"
-                          tabIndex={buttonTab}
+                          tabIndex={buttonTab + 1}
                         >
                           Edit
                         </button>

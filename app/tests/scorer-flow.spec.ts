@@ -5,7 +5,8 @@ import { test, expect, Page } from '@playwright/test';
 // unscored heat in the same stage and division. The API is mocked, with the
 // heats kept in memory so saves and "next heat" behave like the server.
 
-const APP = 'http://localhost:3001';
+// Pages load from the suite's baseURL (see playwright.config.ts).
+const APP = '';
 
 interface Lane {
   id: number;
@@ -154,6 +155,8 @@ test('duplicate places are flagged as they are typed and not saved', async ({ pa
   const { saves } = await mockApi(page);
   await page.goto(`${APP}/races/4/heats/0`);
 
+  // Wait for the cursor before typing, or early keystrokes are lost.
+  await expect(page.getByLabel('Place for lane 1')).toBeFocused();
   await page.keyboard.type('1');
   await page.keyboard.press('Tab');
   await page.keyboard.type('1');
@@ -169,6 +172,8 @@ test('a failed save tells the scorer and keeps what they typed', async ({ page }
   const { lanes } = await mockApi(page, { failSave: true });
   await page.goto(`${APP}/races/4/heats/0`);
 
+  // Wait for the cursor before typing, or early keystrokes are lost.
+  await expect(page.getByLabel('Place for lane 1')).toBeFocused();
   await typePlaces(page, [2, 3, 1]);
 
   await expect(page.getByTestId('heat-message')).toHaveText('Not saved: Could not save the heat. Nothing was saved; try again.');

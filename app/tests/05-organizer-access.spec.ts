@@ -1,18 +1,24 @@
 import { test, expect, type Page } from '@playwright/test';
+import { API_PORT } from '../playwright.config';
 
-// Checks which controls the app shows for each role. The API is mocked, so
-// only the app needs to be running (http://localhost:3001); the server's
-// enforcement of the same rules is tested in server/test/auth.e2e-spec.ts.
-const APP = 'http://localhost:3001';
+// Checks which controls the app shows for each role. The API is mocked here,
+// so these checks do not touch the test database; the server's enforcement of
+// the same rules is tested in server/test/auth.e2e-spec.ts.
+
+// Every test starts signed out.
+test.use({ storageState: { cookies: [], origins: [] } });
+
+/** Requests the app sends to the API (not the app's own pages). */
+const isApiCall = (url: URL) =>
+  url.pathname.startsWith('/api/') && url.port === String(API_PORT);
+
 const PASSWORDS: Record<string, string> = {
   'organizer-pw': 'organizer',
   'participant-pw': 'participant',
 };
 
 async function mockApi(page: Page) {
-  await page.route(
-    (url) => url.pathname.startsWith('/api/') && url.port !== '3001',
-    async (route) => {
+  await page.route(isApiCall, async (route) => {
       const auth = route.request().headers()['authorization'] ?? '';
       const role = PASSWORDS[auth.replace(/^Bearer /, '')];
       if (!role) return route.fulfill({ status: 401, json: {} });
@@ -21,13 +27,12 @@ async function mockApi(page: Page) {
       }
       // Every list the pages load can be empty for these checks.
       return route.fulfill({ json: [] });
-    },
-  );
+  });
 }
 
 async function logIn(page: Page, password: string, path = '/racers') {
   await mockApi(page);
-  await page.goto(APP + path);
+  await page.goto(path);
   await page.locator('input[type=password]').fill(password);
   await page.getByRole('button', { name: 'Login' }).click();
 }
@@ -45,11 +50,8 @@ test('logging in works with no racers', async ({ page }) => {
 });
 
 test('a stopped server shows a connection message', async ({ page }) => {
-  await page.route(
-    (url) => url.pathname.startsWith('/api/') && url.port !== '3001',
-    (route) => route.abort('connectionrefused'),
-  );
-  await page.goto(APP + '/racers');
+  await page.route(isApiCall, (route) => route.abort('connectionrefused'));
+  await page.goto('/racers');
   await page.locator('input[type=password]').fill('participant-pw');
   await page.getByRole('button', { name: 'Login' }).click();
   await expect(page.getByText("Can't reach the server")).toBeVisible();

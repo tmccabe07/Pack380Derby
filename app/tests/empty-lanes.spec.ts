@@ -4,7 +4,8 @@ import { test, expect, Page } from '@playwright/test';
 // shows the other usable lanes as "empty" with no place input, and places run
 // from 1 to the number of cars. The API is mocked so no database is needed.
 
-const APP = 'http://localhost:3001';
+// Pages load from the suite's baseURL (see playwright.config.ts).
+const APP = '';
 
 // Heat 1 on a 6-lane track: 4 cars on lanes 1, 2, 4 and 6; lanes 3 and 5 empty.
 const lanes = [1, 2, 4, 6].map((lane, i) => ({

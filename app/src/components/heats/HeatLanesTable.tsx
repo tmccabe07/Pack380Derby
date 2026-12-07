@@ -286,7 +286,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                 </td>
               );
               const statusCell = slotIdx === 0 && (
-                <td className="py-2 px-2 align-top" rowSpan={rowCount}>{scored ? "Completed" : "Upcoming"}</td>
+                <td className="py-2 px-2 align-top" rowSpan={rowCount} data-testid={`heat-status-${group.heatId}`}>{scored ? "Completed" : "Upcoming"}</td>
               );
               const actionCell = slotIdx === 0 && isAdmin && (
                 <td className="py-2 px-2 align-top" rowSpan={rowCount} data-testid="heat-actions">
@@ -306,6 +306,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                           </button>
                         )}
                         <button
+                          data-testid={`save-heat-${group.heatId}`}
                           onClick={() => handleSave(group, false)}
                           className={`${showNext ? "bg-white text-blue-700 border border-blue-600 hover:bg-blue-50" : "bg-blue-600 text-white hover:bg-blue-700"} min-h-12 px-4 py-2 rounded text-base disabled:opacity-50`}
                           disabled={saving}
@@ -371,7 +372,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
               const fieldError = errors[idx];
               const errorId = `error-${group.heatId}-${idx}`;
               return (
-                <tr key={`${group.heatId}-${idx}`} className={`border-t${isLoggedInCar ? ' bg-yellow-100 font-bold' : ''}`}>
+                <tr key={`${group.heatId}-${idx}`} data-testid={`heat-${group.heatId}-lane-${entry.lane}`} className={`border-t${isLoggedInCar ? ' bg-yellow-100 font-bold' : ''}`}>
                 {heatCell}
                 <td className="py-2 px-2">{entry.lane}</td>
                 <td className="py-2 px-2">
@@ -379,6 +380,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                     <div className="flex flex-col items-center">
                       <input
                         type="number"
+                        data-testid={`place-heat-${group.heatId}-lane-${entry.lane}`}
                         inputMode="numeric"
                         min={1}
                         max={group.entries.length}

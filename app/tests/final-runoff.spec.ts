@@ -5,7 +5,8 @@ import { test, expect, Page } from '@playwright/test';
 // order, so cars still tied share a place. The API is mocked so no database
 // is needed.
 
-const APP = 'http://localhost:3001';
+// Pages load from the suite's baseURL (see playwright.config.ts).
+const APP = '';
 
 // Cub final: cars 3 and 4 both scored 300; car 4 won the run-off. Cars 5 and
 // 6 are still tied for 5th.

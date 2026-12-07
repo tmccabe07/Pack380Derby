@@ -397,6 +397,49 @@ export async function runChecks(base, tokens, { sql, script }) {
       next && next.raceId === raceId && next.heatId !== heatId,
       true,
     );
+    // Current-heat pointer for displays (#88).
+    check(
+      'current heat: participant can read it',
+      (
+        await call(
+          'GET',
+          '/api/competition/current-heat',
+          undefined,
+          participant,
+        )
+      ).status,
+      200,
+    );
+    check(
+      'current heat: participant cannot move it',
+      (
+        await call(
+          'PUT',
+          '/api/competition/current-heat',
+          { raceId, heatId },
+          participant,
+        )
+      ).status,
+      403,
+    );
+    check(
+      'current heat: refused for a heat that does not exist',
+      (
+        await call('PUT', '/api/competition/current-heat', {
+          raceId,
+          heatId: 99,
+        })
+      ).status,
+      404,
+    );
+    await call('PUT', '/api/competition/current-heat', next);
+    const current = (await call('GET', '/api/competition/current-heat')).json
+      ?.current;
+    check(
+      'current heat: points at the heat it was moved to, with its cars',
+      [current?.raceId, current?.heatId, current?.lanes?.length > 0],
+      [next?.raceId, next?.heatId, true],
+    );
     check(
       'heat save: no later races built from the prelim yet',
       (await call('GET', `/api/race/${raceId}/later-races`)).json,

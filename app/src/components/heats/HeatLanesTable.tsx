@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { state } from "@/lib/utils/state";
-import { fetchNextHeat, formatPlace, HeatEntry, isHeatScored, placeErrors, saveHeatResults, withEmptyLanes } from "@/lib/api/heats";
+import { fetchCurrentHeat, fetchNextHeat, formatPlace, HeatEntry, HeatRef, isHeatScored, placeErrors, saveHeatResults, setCurrentHeat, withEmptyLanes } from "@/lib/api/heats";
+import { logger } from "@/lib/utils/log";
 import { fetchLaterRaces, Race, RACE_TYPE_LABELS } from "@/lib/api/races";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useUsableLanes } from "@/hooks/useUsableLanes";
@@ -80,6 +81,30 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
     }
     return () => { cancelled = true; };
   }, [saveAndNext, isAdmin, raceId, groups]);
+
+  // The heat displays are following (#88). On a heat's page the scorer can
+  // point it at this heat with "Now racing", e.g. for the first heat of a round.
+  const [currentHeat, setCurrentHeatState] = useState<HeatRef | null>(null);
+  useEffect(() => {
+    if (!saveAndNext || !isAdmin) return;
+    let cancelled = false;
+    fetchCurrentHeat()
+      .then(c => { if (!cancelled) setCurrentHeatState(c ? { raceId: c.raceId, heatId: c.heatId } : null); })
+      .catch(() => { /* unknown: offer the button */ });
+    return () => { cancelled = true; };
+  }, [saveAndNext, isAdmin]);
+
+  async function markNowRacing(heatId: string | number) {
+    if (raceId === undefined || raceId === "") return;
+    const heatKey = String(heatId);
+    try {
+      const c = await setCurrentHeat({ raceId: Number(raceId), heatId: Number(heatId) });
+      setCurrentHeatState({ raceId: c.raceId, heatId: c.heatId });
+    } catch (err) {
+      setStatus(s => ({ ...s, [heatKey]: "failed" }));
+      setMessages(m => ({ ...m, [heatKey]: `Couldn't mark this heat as now racing: ${err instanceof Error ? err.message : "try again."}` }));
+    }
+  }
 
   useEffect(() => {
     if (!isAdmin || raceId === undefined || raceId === "") return;
@@ -159,6 +184,9 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
     try {
       const next = await fetchNextHeat(raceId, group.heatId);
       if (next) {
+        // Point displays at the heat going on the track (#88). Scoring
+        // carries on even if this fails; the display just stays on the old heat.
+        await setCurrentHeat(next).catch(err => logger.error("heats", "Could not move the current heat", err));
         router.push(`/races/${next.raceId}/heats/${next.heatId}`);
       } else {
         setMessages(m => ({ ...m, [heatKey]: "Saved. All heats in this stage are scored." }));
@@ -220,10 +248,22 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
             const heatStatus = status[heatKey] ?? "idle";
             const saving = heatStatus === "saving";
             // Each prior group contributes its entry fields plus its action buttons, so tab order stays heat by heat.
-            const priorTabCount = localGroups.slice(0, groupIdx).reduce((acc, g) => acc + g.entries.length + 3, 0);
+            const priorTabCount = localGroups.slice(0, groupIdx).reduce((acc, g) => acc + g.entries.length + 4, 0);
             const buttonTab = priorTabCount + group.entries.length + 1;
             // Shown until the server says this is the round's last heat.
             const showNext = !!saveAndNext && hasNext[heatKey] !== false;
+            const isNowRacing = currentHeat !== null && String(currentHeat.raceId) === String(raceId) && String(currentHeat.heatId) === heatKey;
+            const nowRacing = saveAndNext && (isNowRacing ? (
+              <span className="text-orange-700 font-semibold" data-testid="now-racing">● Now racing</span>
+            ) : (
+              <button
+                onClick={() => markNowRacing(group.heatId)}
+                className="bg-orange-500 text-white min-h-12 px-4 py-2 rounded hover:bg-orange-600 text-base"
+                tabIndex={buttonTab + 3}
+              >
+                Now racing
+              </button>
+            ));
             // One row per usable lane; lanes without a car show as empty (#86).
             // idx is the car's position in group.entries, used for edits and errors.
             const slots = withEmptyLanes(group.entries.map((entry, idx) => ({ lane: entry.lane, entry, idx })), usableLanes);
@@ -251,13 +291,14 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
               const actionCell = slotIdx === 0 && isAdmin && (
                 <td className="py-2 px-2 align-top" rowSpan={rowCount} data-testid="heat-actions">
                   <div className="flex flex-col gap-2 items-start">
+                    {nowRacing}
                     {entering ? (
                       <>
                         {scored && laterRacesWarning}
                         {showNext && (
                           <button
                             onClick={() => handleSave(group, true)}
-                            className="bg-blue-600 text-white px-3 py-1.5 rounded hover:bg-blue-700 text-sm disabled:opacity-50"
+                            className="bg-blue-600 text-white min-h-12 px-4 py-2 rounded hover:bg-blue-700 text-base disabled:opacity-50"
                             disabled={saving}
                             tabIndex={buttonTab}
                           >
@@ -266,7 +307,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                         )}
                         <button
                           onClick={() => handleSave(group, false)}
-                          className={`${showNext ? "bg-white text-blue-700 border border-blue-600 hover:bg-blue-50" : "bg-blue-600 text-white hover:bg-blue-700"} px-3 py-1.5 rounded text-sm disabled:opacity-50`}
+                          className={`${showNext ? "bg-white text-blue-700 border border-blue-600 hover:bg-blue-50" : "bg-blue-600 text-white hover:bg-blue-700"} min-h-12 px-4 py-2 rounded text-base disabled:opacity-50`}
                           disabled={saving}
                           tabIndex={buttonTab + 1}
                         >
@@ -275,7 +316,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                         {scored && (
                           <button
                             onClick={() => cancelEdit(group)}
-                            className="bg-red-600 text-white px-3 py-1.5 rounded hover:bg-red-700 text-sm disabled:opacity-50"
+                            className="bg-red-600 text-white min-h-12 px-4 py-2 rounded hover:bg-red-700 text-base disabled:opacity-50"
                             disabled={saving}
                             tabIndex={buttonTab + 2}
                           >
@@ -292,7 +333,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                             setStatus(s => ({ ...s, [heatKey]: "idle" }));
                             setMessages(m => ({ ...m, [heatKey]: "" }));
                           }}
-                          className="bg-gray-200 text-gray-800 px-3 py-1.5 rounded hover:bg-gray-300 text-sm"
+                          className="bg-gray-200 text-gray-800 min-h-12 px-4 py-2 rounded hover:bg-gray-300 text-base"
                           tabIndex={buttonTab}
                         >
                           Edit
@@ -355,7 +396,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                           }
                         }}
                         autoFocus={firstEditableHeat === group && idx === 0}
-                        className={`border p-1 w-14 text-center ${fieldError ? 'border-red-500' : ''}`}
+                        className={`border rounded h-12 w-16 text-lg text-center ${fieldError ? 'border-red-500' : ''}`}
                         tabIndex={priorTabCount + idx + 1}
                         disabled={saving}
                         aria-invalid={!!fieldError}

@@ -54,6 +54,8 @@ interface MockOptions {
 async function mockApi(page: Page, options: MockOptions = {}) {
   const lanes = options.lanes ?? prelimLanes();
   const saves: unknown[] = [];
+  // Where the current heat was pointed ("Save and next heat" or "Now racing"), in order.
+  const pointerMoves: Array<{ raceId: number; heatId: number }> = [];
   let failSave = options.failSave ?? false;
   await page.addInitScript(() => window.sessionStorage.setItem('organizer_password', 'test'));
   await page.route('**/api/**', async (route) => {
@@ -64,6 +66,12 @@ async function mockApi(page: Page, options: MockOptions = {}) {
     if (path.endsWith('/api/auth/me')) return json({ role: 'organizer' });
     if (path.endsWith('/api/competition/config')) {
       return json({ numLanes: 3, usableLanes: [1, 2, 3], usableLaneCount: 3, semifinalMultiplier: 2, finalMultiplier: 1 });
+    }
+
+    if (path.endsWith('/api/competition/current-heat')) {
+      if (request.method() === 'PUT') pointerMoves.push(request.postDataJSON());
+      const last = pointerMoves[pointerMoves.length - 1];
+      return json({ current: last ? { ...last, raceName: 'prelim', raceType: 10, racerType: 'cub', lanes: [] } : null });
     }
 
     const heatMatch = path.match(/\/api\/race\/(\d+)\/heat\/(\d+)(\/results|\/next)?$/);
@@ -96,7 +104,7 @@ async function mockApi(page: Page, options: MockOptions = {}) {
     if (/\/api\/race\/4\/later-races$/.test(path)) return json(options.laterRaces ?? []);
     return json([]);
   });
-  return { lanes, saves };
+  return { lanes, saves, pointerMoves };
 }
 
 /** Types places into the focused heat using only the keyboard; Enter saves. */
@@ -108,7 +116,7 @@ async function typePlaces(page: Page, places: number[]) {
 }
 
 test('a full round can be scored from the keyboard', async ({ page }) => {
-  const { lanes, saves } = await mockApi(page);
+  const { lanes, saves, pointerMoves } = await mockApi(page);
   await page.goto(`${APP}/races/4/heats/0`);
 
   // The cursor starts in the first place field.
@@ -118,6 +126,8 @@ test('a full round can be scored from the keyboard', async ({ page }) => {
 
   await expect(page).toHaveURL(/\/races\/4\/heats\/1$/);
   await expect(page.getByLabel('Place for lane 1')).toBeFocused();
+  // Save and next pointed displays at this heat.
+  await expect(page.getByTestId('now-racing')).toBeVisible();
   await typePlaces(page, [1, 2]);
 
   // On to the other race in the same stage.
@@ -133,6 +143,11 @@ test('a full round can be scored from the keyboard', async ({ page }) => {
   // One request per heat, and every lane has its place.
   expect(saves).toHaveLength(3);
   expect(lanes.map((l) => l.result)).toEqual([2, 3, 1, 1, 2, 2, 1]);
+  // The current heat followed each move; the last heat has no next, so it stays there.
+  expect(pointerMoves).toEqual([
+    { raceId: 4, heatId: 1 },
+    { raceId: 5, heatId: 0 },
+  ]);
 });
 
 test('duplicate places are flagged as they are typed and not saved', async ({ page }) => {
@@ -184,4 +199,18 @@ test('a scored heat opens as saved and needs Edit to change', async ({ page }) =
 
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByTestId('heat-saved')).toBeVisible();
+});
+
+test('Now racing points displays at the first heat of a round', async ({ page }) => {
+  const { pointerMoves } = await mockApi(page);
+  await page.goto(`${APP}/races/4/heats/0`);
+
+  // Nothing is current yet, so the scorer is offered the button.
+  await expect(page.getByRole('button', { name: 'Now racing' })).toBeVisible();
+  await expect(page.getByTestId('now-racing')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Now racing' }).click();
+
+  await expect(page.getByTestId('now-racing')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Now racing' })).toHaveCount(0);
+  expect(pointerMoves).toEqual([{ raceId: 4, heatId: 0 }]);
 });

@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { RaceService } from './race.service';
@@ -511,5 +511,62 @@ describe('RaceService.saveHeatResults (#88)', () => {
 
     expect(await service.saveHeatResults(1, 5, valid)).toBeNull();
     expect(transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('RaceService.remove (#94)', () => {
+  /** Race 5 is a preliminary; `later` is what findRacesBuiltFrom finds. */
+  function setup(race: object | null, later: object[]) {
+    const prisma = {
+      race: {
+        findUnique: jest.fn().mockResolvedValue(race),
+        findMany: jest.fn().mockResolvedValue(later),
+        delete: jest.fn((args: unknown) => ({ deleted: args })),
+      },
+      heatLane: { deleteMany: jest.fn((args: unknown) => ({ many: args })) },
+      $transaction: jest.fn((ops: unknown[]) => Promise.resolve(ops)),
+    };
+    const progression = {
+      getStagesBuiltFrom: jest.fn().mockReturnValue([RaceStage.SEMIFINAL]),
+    };
+    const service = new RaceService(
+      prisma as unknown as PrismaService,
+      progression as unknown as RaceProgressionService,
+      {} as RaceGenerationService,
+      {} as CompetitionService,
+    );
+    return { service, prisma };
+  }
+
+  const preliminary = {
+    id: 5,
+    raceType: RaceStage.PRELIMINARY,
+    racerType: 'scout',
+  };
+
+  it('returns null when the race does not exist', async () => {
+    const { service, prisma } = setup(null, []);
+    await expect(service.remove(99)).resolves.toBeNull();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('refuses while a later race was built from it, deleting nothing', async () => {
+    const { service, prisma } = setup(preliminary, [
+      { id: 8, raceName: 'Semifinal' },
+    ]);
+    await expect(service.remove(5)).rejects.toThrow(ConflictException);
+    await expect(service.remove(5)).rejects.toThrow(/race 8 \(Semifinal\)/);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.race.delete).not.toHaveBeenCalled();
+  });
+
+  it('deletes the heats and the race together when nothing depends on it', async () => {
+    const { service, prisma } = setup(preliminary, []);
+    await service.remove(5);
+    expect(prisma.heatLane.deleteMany).toHaveBeenCalledWith({
+      where: { raceId: 5 },
+    });
+    expect(prisma.race.delete).toHaveBeenCalledWith({ where: { id: 5 } });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
   });
 });

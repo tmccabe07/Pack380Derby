@@ -83,13 +83,21 @@ export class RaceController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete race by race id' })
+  @ApiOperation({
+    summary: 'Delete race by race id',
+    description:
+      'Deletes the race and its heats. Refused with 409 if a later stage, dead heat or run-off was created from it.',
+  })
   @ApiResponse({
     status: 200,
     description: 'The deleted race',
     type: RaceResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Race not found' })
+  @ApiResponse({
+    status: 409,
+    description: 'A later stage was built from this race; delete that first',
+  })
   async remove(@Param('id') id: string) {
     const race = await this.raceService.remove(+id);
     if (!race) {

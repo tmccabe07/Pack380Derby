@@ -1,4 +1,9 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ConflictException,
+  Logger,
+} from '@nestjs/common';
 import { CreateRaceDto } from './dto/create-race.dto';
 import { UpdateRaceDto } from './dto/update-race.dto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -640,18 +645,24 @@ export class RaceService {
       return null;
     }
 
-    // Delete associated HeatLane records first due to foreign key constraint
-    await this.prisma.heatLane.deleteMany({
-      where: {
-        raceId: id,
-      },
-    });
+    // A later stage, dead heat or run-off was built from this race's places,
+    // so deleting it would leave them without their source (#94). Delete the
+    // later races first.
+    const later = (await this.findRacesBuiltFrom(id)) ?? [];
+    if (later.length > 0) {
+      const names = later.map((r) => `race ${r.id} (${r.raceName})`).join(', ');
+      throw new ConflictException(
+        `Race ${id} can't be deleted because ${names} was created from it. Delete that first.`,
+      );
+    }
 
-    return await this.prisma.race.delete({
-      where: {
-        id: id,
-      },
-    });
+    // Heat lanes reference the race, so remove them in the same transaction:
+    // a failure can't leave a race with half its heats.
+    const [, deleted] = await this.prisma.$transaction([
+      this.prisma.heatLane.deleteMany({ where: { raceId: id } }),
+      this.prisma.race.delete({ where: { id } }),
+    ]);
+    return deleted;
   }
 
   async clearRaceTable(): Promise<string> {

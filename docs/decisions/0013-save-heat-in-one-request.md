@@ -24,4 +24,4 @@ Issue #88 also asks for tablet-sized controls, an optional tap-in-finish-order e
 - A failed save leaves the heat as it was, and the scorer sees why and keeps what they typed.
 - Scorers can't save part of a heat. A heat with a car that didn't run still needs a place for every car.
 - Correcting a heat after the next stage exists doesn't change who is in it. To fix a result that would change advancement, delete and recreate the later race.
-- Still to do for #88: the current-heat pointer (needs a migration) and tablet sizing, in a second PR. Tap-in-finish-order entry is deferred to a follow-up issue.
+- Still to do for #88: the current-heat pointer (needs a migration) and tablet sizing, in a second PR. Tap-in-finish-order entry is deferred to #167 as a nice-to-have.

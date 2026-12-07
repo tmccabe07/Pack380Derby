@@ -9,9 +9,11 @@ interface CarFormProps {
   onChange: (car: Omit<Car, "id">) => void;
   racer: Racer;
   hideSubmit?: boolean;
+  // The edit page shows the racer's own fields, so the read-only summary is redundant.
+  hideRacerSummary?: boolean;
   onSubmit?: () => void; // parent handles submit
 }
-export default function CarForm({ car, onChange, racer, hideSubmit, onSubmit }: CarFormProps) {
+export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSummary, onSubmit }: CarFormProps) {
 
   function handleChange<K extends keyof Omit<Car, "id">>(field: K, value: Omit<Car, "id">[K]) {
     onChange({ ...car, [field]: value });
@@ -85,11 +87,11 @@ export default function CarForm({ car, onChange, racer, hideSubmit, onSubmit }: 
 
   return (
     <>
-      <div className="mb-4 p-3 bg-gray-50 border rounded">
+      {!hideRacerSummary && <div className="mb-4 p-3 bg-gray-50 border rounded">
         <div><span className="font-bold">Racer:</span> {racer.name}</div>
         <div><span className="font-bold">Rank:</span> {racer.rank}</div>
         {racer.den && <div><span className="font-bold">Den:</span> {racer.den}</div>}
-      </div>
+      </div>}
   <form onSubmit={handleInternalSubmit} className="space-y-4">
         <div>
           <label className="block text-sm font-bold mb-1">Car Name</label>

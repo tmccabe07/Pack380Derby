@@ -8,7 +8,8 @@ import { isDeepStrictEqual } from 'node:util';
 
 // tokens: { participant, organizer }. Setup and race flows use the organizer
 // token; the auth checks below cover what participants can and cannot do.
-export async function runChecks(base, tokens) {
+// sql(statement) runs a statement against the smoke database (see run.mjs).
+export async function runChecks(base, tokens, sql) {
   const results = [];
   const check = (name, actual, expected) => {
     const pass = isDeepStrictEqual(actual, expected);
@@ -463,6 +464,36 @@ export async function runChecks(base, tokens) {
     'results: unknown exclude is rejected',
     (await filterResults('cub&exclude=99')).status,
     400,
+  );
+
+  // --- Race generation is all-or-nothing (#79). Kept last: it leaves the
+  // HeatLane ID sequence broken. Pointing the sequence back at an id that's
+  // already taken makes the heat-lane insert fail after the race row and the
+  // blank racers and cars are written (10 cubs on 6 lanes need 2 blanks).
+  // Nothing from the failed attempt should be left behind.
+  const rowCounts = async () => {
+    const counts = {};
+    for (const p of ['race', 'heat-lane', 'car', 'racer']) {
+      counts[p] = (await call('GET', `/api/${p}`)).json?.length;
+    }
+    return counts;
+  };
+  const before = await rowCounts();
+  sql(`SELECT setval(pg_get_serial_sequence('"HeatLane"', 'id'), 1, false);`);
+  const failedRace = await call('POST', '/api/race', {
+    raceName: 'smoke rollback',
+    raceType: 10,
+    racerType: 'cub',
+  });
+  check(
+    'race generation: forced heat-lane failure is reported',
+    failedRace.status >= 400,
+    true,
+  );
+  check(
+    'race generation: failure leaves no race, lanes or blank cars',
+    await rowCounts(),
+    before,
   );
 
   return results;

@@ -26,7 +26,7 @@ export class RankResultsResponseDto {
   @ApiProperty({
     example: 10,
     description:
-      'Race type code (10=preliminary, 20=semi, 30=final, 40=preliminarydeadheat, 50=semideadheat). Null when aggregating across all race types.',
+      'Race type code (10=preliminary, 20=semi, 30=final, 40=preliminarydeadheat, 50=semideadheat, 60=final run-off). Null when aggregating across all race types.',
     required: false,
     nullable: true,
   })

@@ -21,12 +21,13 @@ interface FakeLane {
 interface LaneWhere {
   raceType: number;
   racerType: string;
-  result?: null;
+  result?: null | { not: null };
 }
 
 /**
  * Just enough of Prisma's heatLane queries for createRaceAndHeats: filters
- * by stage and racer type, and optionally by "no result".
+ * by stage and racer type, and optionally by "no result" or "has a result".
+ * A race "exists" when it has at least one lane.
  */
 function fakePrisma(lanes: FakeLane[]) {
   const matching = (where: LaneWhere) =>
@@ -34,9 +35,27 @@ function fakePrisma(lanes: FakeLane[]) {
       (l) =>
         l.raceType === where.raceType &&
         l.racerType === where.racerType &&
-        (where.result !== null || l.result === null),
+        (where.result === undefined ||
+          (where.result === null ? l.result === null : l.result !== null)),
     );
   return {
+    race: {
+      findFirst: jest.fn(({ where }: { where: LaneWhere }) => {
+        const lane = matching({ ...where, result: undefined })[0];
+        return Promise.resolve(lane ? { id: lane.raceId } : null);
+      }),
+    },
+    car: {
+      findMany: jest.fn(({ where }: { where: { id: { in: number[] } } }) =>
+        Promise.resolve(
+          where.id.in.map((id) => ({
+            id,
+            name: `Car ${id}`,
+            racer: { name: `Racer ${id}` },
+          })),
+        ),
+      ),
+    },
     heatLane: {
       findMany: jest.fn(({ where }: { where: LaneWhere }) =>
         Promise.resolve(matching(where)),
@@ -53,6 +72,7 @@ describe('RaceService', () => {
   let generator: {
     createNextStageRace: jest.Mock;
     createDeadheatRace: jest.Mock;
+    createFinalRunoffRace: jest.Mock;
   };
 
   /** Builds the service over the given lanes; `advancing` cars move on. */
@@ -60,6 +80,7 @@ describe('RaceService', () => {
     generator = {
       createNextStageRace: jest.fn().mockResolvedValue({ id: 100 }),
       createDeadheatRace: jest.fn().mockResolvedValue({ id: 101 }),
+      createFinalRunoffRace: jest.fn().mockResolvedValue({ id: 102 }),
     };
     // The real progression rules, but with a fixed number of advancing cars
     // so the tests don't depend on car counts or competition config.
@@ -213,6 +234,206 @@ describe('RaceService', () => {
         'cub',
       );
       expect(generator.createDeadheatRace).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('final run-offs (#87)', () => {
+    const createFinal = () =>
+      service.createRaceAndHeats({
+        raceType: RaceStage.FINAL,
+        racerType: 'cub',
+      });
+
+    /** A cub final lane in race 3, all in one heat. */
+    const final = (carId: number, result: number | null): FakeLane => ({
+      carId,
+      raceId: 3,
+      heatId: 0,
+      raceType: RaceStage.FINAL,
+      racerType: 'cub',
+      result,
+    });
+
+    /** A cub final run-off lane. */
+    const runoff = (
+      raceId: number,
+      carId: number,
+      result: number | null,
+    ): FakeLane => ({
+      carId,
+      raceId,
+      heatId: 0,
+      raceType: RaceStage.FINAL_DEADHEAT,
+      racerType: 'cub',
+      result,
+    });
+
+    /** A cub semifinal lane in race 2. */
+    const semi = (carId: number, result: number): FakeLane => ({
+      carId,
+      raceId: 2,
+      heatId: 0,
+      raceType: RaceStage.SEMIFINAL,
+      racerType: 'cub',
+      result,
+    });
+
+    it('creates the final from the semifinal when there is no final yet', async () => {
+      await setup([semi(1, 1), semi(2, 2)], 2);
+
+      await createFinal();
+
+      expect(generator.createNextStageRace).toHaveBeenCalledWith(
+        [1, 2],
+        RaceStage.FINAL,
+        'cub',
+      );
+      expect(generator.createFinalRunoffRace).not.toHaveBeenCalled();
+    });
+
+    it('creates a run-off for every tie in the final', async () => {
+      // Two separate ties: cars 1 and 2 for 1st, cars 4 and 5 for 4th.
+      await setup(
+        [final(1, 1), final(2, 1), final(3, 3), final(4, 4), final(5, 4)],
+        6,
+      );
+
+      await createFinal();
+
+      expect(generator.createFinalRunoffRace).toHaveBeenCalledWith(
+        [
+          [1, 2],
+          [4, 5],
+        ],
+        'cub',
+      );
+      expect(generator.createNextStageRace).not.toHaveBeenCalled();
+    });
+
+    it('refuses while the final is not fully scored', async () => {
+      await setup([final(1, 1), final(2, null)], 6);
+
+      await expect(createFinal()).rejects.toThrow(
+        'Cannot create the final run-off. Heats not fully scored: final race 3 heat 1.',
+      );
+      expect(generator.createFinalRunoffRace).not.toHaveBeenCalled();
+    });
+
+    it('refuses while a run-off is not fully scored', async () => {
+      await setup(
+        [final(1, 2), final(2, 2), runoff(9, 1, 1), runoff(9, 2, null)],
+        6,
+      );
+
+      await expect(createFinal()).rejects.toThrow(
+        'final run-off race 9 heat 1',
+      );
+      expect(generator.createFinalRunoffRace).not.toHaveBeenCalled();
+    });
+
+    it('refuses with a 400 when the final has no ties left', async () => {
+      await setup(
+        [
+          final(1, 2),
+          final(2, 2),
+          final(3, 3),
+          runoff(9, 1, 2),
+          runoff(9, 2, 1),
+        ],
+        6,
+      );
+
+      const attempt = createFinal();
+      await expect(attempt).rejects.toBeInstanceOf(BadRequestException);
+      await expect(attempt).rejects.toThrow('no run-off is needed');
+      expect(generator.createFinalRunoffRace).not.toHaveBeenCalled();
+    });
+
+    it('creates another run-off when the first one tied', async () => {
+      await setup(
+        [final(1, 2), final(2, 2), runoff(9, 1, 1), runoff(9, 2, 1)],
+        6,
+      );
+
+      await createFinal();
+
+      expect(generator.createFinalRunoffRace).toHaveBeenCalledWith(
+        [[1, 2]],
+        'cub',
+      );
+    });
+
+    describe('final status', () => {
+      const status = () => service.getFinalStatus('cub');
+
+      it('reports no final before one exists', async () => {
+        await setup([semi(1, 1)], 6);
+        expect(await status()).toEqual({
+          nextStep: 'no-final',
+          ties: [],
+          runoffHeats: [],
+        });
+      });
+
+      it('asks for the final to be scored before reporting ties', async () => {
+        await setup([final(1, 1), final(2, null)], 6);
+        expect(await status()).toMatchObject({
+          nextStep: 'score-final',
+          ties: [],
+        });
+      });
+
+      it('asks for a run-off and names the tied cars and places', async () => {
+        await setup(
+          [final(1, 1), final(2, 1), final(3, 3), final(4, 4), final(5, 4)],
+          6,
+        );
+        expect(await status()).toEqual({
+          nextStep: 'create-runoff',
+          ties: [
+            {
+              fromPlace: 1,
+              toPlace: 2,
+              cars: [
+                { carId: 1, carName: 'Car 1', racerName: 'Racer 1' },
+                { carId: 2, carName: 'Car 2', racerName: 'Racer 2' },
+              ],
+            },
+            {
+              fromPlace: 4,
+              toPlace: 5,
+              cars: [
+                { carId: 4, carName: 'Car 4', racerName: 'Racer 4' },
+                { carId: 5, carName: 'Car 5', racerName: 'Racer 5' },
+              ],
+            },
+          ],
+          runoffHeats: [],
+        });
+      });
+
+      it('asks for the run-off to be scored and says which places it decides', async () => {
+        await setup(
+          [final(1, 2), final(2, 2), runoff(9, 1, null), runoff(9, 2, null)],
+          6,
+        );
+        expect(await status()).toMatchObject({
+          nextStep: 'score-runoff',
+          runoffHeats: [{ raceId: 9, heatId: 0, fromPlace: 1, toPlace: 2 }],
+        });
+      });
+
+      it('is done once the run-off breaks every tie', async () => {
+        await setup(
+          [final(1, 2), final(2, 2), runoff(9, 1, 2), runoff(9, 2, 1)],
+          6,
+        );
+        expect(await status()).toEqual({
+          nextStep: 'done',
+          ties: [],
+          runoffHeats: [{ raceId: 9, heatId: 0, fromPlace: 1, toPlace: 2 }],
+        });
+      });
     });
   });
 });

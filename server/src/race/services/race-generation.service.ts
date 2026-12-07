@@ -83,6 +83,24 @@ export class RaceGenerationService {
     cars: Car[],
     racerType: RacerType,
   ): Promise<Race> {
+    // Shuffle who races together and spread cars evenly across heats.
+    const heats = buildBalancedHeats(
+      this.shuffleCars(cars),
+      this.competitionService.getUsableLaneCount(),
+    );
+    return this.createRaceWithHeats(stage, heats, racerType);
+  }
+
+  /**
+   * Creates a race whose heats are already decided, putting each heat's cars
+   * on a random choice of the usable lanes, so which lanes stay empty is
+   * random too.
+   */
+  private async createRaceWithHeats(
+    stage: RaceStage,
+    heats: Car[][],
+    racerType: RacerType,
+  ): Promise<Race> {
     const usableLanes = this.competitionService.getUsableLanes();
     // Use usable lane count instead of the passed parameter
     const effectiveLanesPerHeat = this.competitionService.getUsableLaneCount();
@@ -102,14 +120,6 @@ export class RaceGenerationService {
           racerType: racerType,
         },
       });
-
-      // Shuffle who races together and spread cars evenly across heats, then
-      // put each heat's cars on a random choice of the usable lanes, so which
-      // lanes stay empty is random too.
-      const heats = buildBalancedHeats(
-        this.shuffleCars(cars),
-        effectiveLanesPerHeat,
-      );
 
       const heatLanes = heats.flatMap((heatCars, heatIndex) => {
         const lanes = this.shuffleCars(usableLanes);
@@ -164,5 +174,32 @@ export class RaceGenerationService {
     });
 
     return this.createRace(stage, cars, racerType);
+  }
+
+  /**
+   * Creates one final run-off race covering every group of cars still tied
+   * for a place in the final (#87). Each group gets its own heat, so cars
+   * only race the cars they're tied with. A group bigger than the usable
+   * lanes is split into balanced heats and compared on its total across them.
+   */
+  async createFinalRunoffRace(
+    tieGroups: number[][],
+    racerType: RacerType,
+  ): Promise<Race> {
+    const cars = await this.prisma.car.findMany({
+      where: { id: { in: tieGroups.flat() } },
+    });
+    const byId = new Map(cars.map((c) => [c.id, c]));
+    const lanesPerHeat = this.competitionService.getUsableLaneCount();
+
+    const heats = tieGroups.flatMap((group) =>
+      buildBalancedHeats(
+        this.shuffleCars(group)
+          .map((id) => byId.get(id))
+          .filter((c): c is Car => c !== undefined),
+        lanesPerHeat,
+      ),
+    );
+    return this.createRaceWithHeats(RaceStage.FINAL_DEADHEAT, heats, racerType);
   }
 }

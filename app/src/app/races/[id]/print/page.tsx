@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { use } from "react";
-import { fetchRaceById, fetchHeatsForRace, Race, HeatLane } from "@/lib/api/races";
+import { fetchRaceById, fetchHeatsForRace, Race, HeatLane, RaceType, fetchFinalStatus, runoffHeatLabels } from "@/lib/api/races";
 import { withEmptyLanes } from "@/lib/api/heats";
 import { useUsableLanes } from "@/hooks/useUsableLanes";
 // import { useParams } from "next/navigation";
@@ -14,6 +14,17 @@ export default function RacePrintPage({ params }: { params: Promise<{ id: string
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const usableLanes = useUsableLanes();
+  const [heatLabels, setHeatLabels] = useState<Record<string, string>>({});
+
+  // A run-off's heats are labelled with the places each one decides (#87).
+  useEffect(() => {
+    if (race?.raceType !== RaceType.FinalDeadheat || !race.racerType) return;
+    let cancelled = false;
+    fetchFinalStatus(race.racerType)
+      .then(s => { if (!cancelled) setHeatLabels(runoffHeatLabels(Number(race.id), s.runoffHeats)); })
+      .catch(() => { /* labels are a helper; leave them off */ });
+    return () => { cancelled = true; };
+  }, [race]);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,7 +69,7 @@ export default function RacePrintPage({ params }: { params: Promise<{ id: string
                 className="mb-12"
                 style={{ breakInside: "avoid", pageBreakInside: "avoid" }}
               >
-                <h3 className="text-xl font-bold mb-2">Heat {Number(heatId) + 1}</h3>
+                <h3 className="text-xl font-bold mb-2">Heat {Number(heatId) + 1}{heatLabels[heatId] && ` — ${heatLabels[heatId]}`}</h3>
                 <table
                   className="min-w-full border border-gray-400 mb-4"
                   style={{ breakInside: "avoid", pageBreakInside: "avoid" }}

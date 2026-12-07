@@ -37,7 +37,8 @@ export class RaceProgressionService {
       heatMultiplier: 1, //Will be overridden by competition service
       stageName: 'final',
       nextStage: null,
-      deadheatStage: null,
+      // Ties for any place in the final are broken by a run-off (#87)
+      deadheatStage: RaceStage.FINAL_DEADHEAT,
     },
     [RaceStage.PRELIM_DEADHEAT]: {
       heatMultiplier: 2, //Will be overridden by competition service
@@ -50,6 +51,12 @@ export class RaceProgressionService {
       stageName: 'semi-deadheat',
       nextStage: RaceStage.FINAL,
       deadheatStage: RaceStage.SEMI_DEADHEAT,
+    },
+    [RaceStage.FINAL_DEADHEAT]: {
+      heatMultiplier: 1, // Not used: a run-off only orders the tied cars
+      stageName: 'final-runoff',
+      nextStage: null,
+      deadheatStage: RaceStage.FINAL_DEADHEAT,
     },
   };
 

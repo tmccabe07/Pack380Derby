@@ -4,6 +4,7 @@ import Layout from "@/components/Layout";
 import DashboardCard from "@/components/DashboardCard";
 import { useDashboardData } from "@/hooks/useDashboardData";
 import { Leaderboard } from "@/components/results/Leaderboard";
+import { RunoffLeaderboard } from "@/components/results/RunoffLeaderboard";
 import { RaceType } from "@/lib/api/races";
 import { RacerType } from "@/lib/api/racers";
 import RacerLoginSelect from "@/components/racers/RacerLoginSelect";
@@ -47,6 +48,7 @@ export default function Home() {
             <Leaderboard raceType={RaceType.Preliminary} racerType={RacerType.CUB} />
             <Leaderboard raceType={RaceType.Semifinal} racerType={RacerType.CUB} />
             <Leaderboard raceType={RaceType.Final} racerType={RacerType.CUB} />
+            <RunoffLeaderboard racerType={RacerType.CUB} />
           </div>
 
           {/* Sibling and Adult Leaderboards */}
@@ -54,13 +56,15 @@ export default function Home() {
           <div className="mb-8">
             <Leaderboard raceType={RaceType.Preliminary} racerType={RacerType.SIBLING} />
             <Leaderboard raceType={RaceType.Semifinal} racerType={RacerType.SIBLING} />
-            <Leaderboard raceType={RaceType.Final} racerType={RacerType.SIBLING} />            
+            <Leaderboard raceType={RaceType.Final} racerType={RacerType.SIBLING} />
+            <RunoffLeaderboard racerType={RacerType.SIBLING} />
           </div>
 
           <div className="mb-8">
             <Leaderboard raceType={RaceType.Preliminary} racerType={RacerType.ADULT} />
             <Leaderboard raceType={RaceType.Semifinal} racerType={RacerType.ADULT} />
             <Leaderboard raceType={RaceType.Final} racerType={RacerType.ADULT} />
+            <RunoffLeaderboard racerType={RacerType.ADULT} />
           </div>
           
           {/* Den Leaderboard */}

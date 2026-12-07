@@ -19,6 +19,10 @@ interface HeatLanesTableProps {
   raceId?: string | number;
   emptyMessage?: string;
   compact?: boolean;
+  // Extra line under "Heat N", keyed by heat ID, e.g. which places a run-off heat decides (#87).
+  heatLabels?: Record<string, string>;
+  // Called after a heat's places are saved, so the page can refresh anything that depends on them.
+  onHeatSaved?: () => void;
 }
 
 function computeStatus(entries: CompatibleHeatEntry[]): "Upcoming" | "Completed" {
@@ -31,6 +35,8 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
   raceId,
   emptyMessage,
   compact,
+  heatLabels,
+  onHeatSaved,
 }) => {
   const { isAdmin } = useAdmin();
   const usableLanes = useUsableLanes();
@@ -102,6 +108,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
       });
       setFieldErrors({});
       setSavedState(s => ({ ...s, [`${heatId}`]: 'true' }));
+      onHeatSaved?.();
     } catch {
       setError("Failed to save result");
       setSavedState(s => ({ ...s, [`${heatId}`]: 'failure' }));
@@ -143,6 +150,9 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                 <td className="py-2 px-2 align-top" rowSpan={rowCount}>
                   <div className="flex flex-col gap-1">
                     <span>Heat {Number(group.heatId) + 1}</span>
+                    {heatLabels?.[String(group.heatId)] && (
+                      <span className="text-xs font-semibold text-amber-700" data-testid="heat-label">{heatLabels[String(group.heatId)]}</span>
+                    )}
                     {raceId && (
                       <div className="flex flex-col gap-1">
                         <Link href={`/races/${raceId}/heats/${group.heatId}`} className="text-blue-600 hover:underline text-xs">View Heat</Link>

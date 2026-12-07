@@ -41,14 +41,14 @@ export class ResultsController {
   @ApiQuery({
     name: 'include',
     description:
-      'Comma-separated filter values. Can be: racerType (cub/sibling/adult), raceType (10/20/30/40/50), rank (lion/tiger/wolf/bear/webelos/aol), or combinations like "cub,10" or "lion,20"',
+      'Comma-separated filter values. Can be: racerType (cub/sibling/adult), raceType (10/20/30/40/50/60), rank (lion/tiger/wolf/bear/webelos/aol), or combinations like "cub,10" or "lion,20"',
     example: 'cub',
     required: true,
   })
   @ApiQuery({
     name: 'exclude',
     description:
-      'Comma-separated raceType values to exclude (10/20/30/40/50). Example: "30" or "10,20"',
+      'Comma-separated raceType values to exclude (10/20/30/40/50/60). Example: "30" or "10,20"',
     example: '30',
     required: false,
   })

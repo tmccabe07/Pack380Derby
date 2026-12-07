@@ -3,6 +3,7 @@
 import { fetchCarById, Car, deleteCarById } from "@/lib/api/cars";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import CarCard from "@/components/cars/CarCard";
 import { use } from 'react';
 import Layout from "@/components/Layout";
@@ -72,6 +73,12 @@ export default function CarViewPage({ params }: { params: Promise<{ id: string }
             </div>
             {isAdmin && (
               <div className="flex flex-col gap-3 w-full md:w-auto md:items-end">
+                <Link
+                  href={`/cars/${car.id}/edit`}
+                  className="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Edit registration
+                </Link>
                 <button
                   onClick={handleDelete}
                   className="inline-flex justify-center items-center rounded-md bg-red-600 text-white px-4 py-2 text-sm font-medium shadow hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/60 focus-visible:ring-offset-2"

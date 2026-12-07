@@ -94,10 +94,11 @@ export class RaceGenerationService {
 
   // Ensure Postgres ID sequences are in sync with table max(id).
   // Prevents "Unique constraint failed on the fields: (id)" when sequences drift.
-  // Making generation transactional doesn't remove the need for this: drift
-  // comes from scripts/load-db.ts, which restores exported rows with their
-  // original ids and doesn't move the sequences (see #156). Racer and Car are
-  // covered here because every race with blanks inserts into them.
+  // Drift comes from inserting rows with explicit ids, as a restore does.
+  // scripts/load-db.ts resets the sequence of each table it loads (#156), so
+  // this is a fallback for data restored some other way, such as by hand.
+  // Racer and Car are covered here because every race with blanks inserts
+  // into them; it's cheap, so it stays as a safety net on race day.
   private async ensureIdSequencesInSync(): Promise<void> {
     try {
       await this.prisma.$executeRawUnsafe(

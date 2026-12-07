@@ -17,3 +17,4 @@ Short records of significant project decisions and why they were made.
 | [0007](0007-organizer-and-participant-access.md) | Separate organizer and participant access on the server | Accepted |
 | [0008](0008-unscored-lanes-block-advancement.md) | Unscored lanes are null and block advancement | Accepted (blank filler part superseded by 0009) |
 | [0009](0009-empty-lanes-without-placeholders.md) | Represent empty lanes without placeholder cars | Accepted |
+| [0010](0010-voting-honor-system.md) | Keep the honor system for voting | Accepted |

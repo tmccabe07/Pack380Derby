@@ -198,7 +198,7 @@ export class RaceService {
     }
   }
 
-  /** Heats in a stage with a non-blank lane that has no result yet. */
+  /** Heats in a stage with a lane that has no result yet. */
   private async findUnscoredHeats(
     stage: RaceStage,
     racerType: string,
@@ -208,8 +208,6 @@ export class RaceService {
         raceType: stage,
         racerType: racerType,
         result: null,
-        // Blank filler cars are never scored.
-        car: { name: { not: 'blank' } },
       },
       select: { raceId: true, heatId: true, result: true },
     });
@@ -315,9 +313,6 @@ export class RaceService {
       where: {
         raceType: stage,
         racerType: racerType,
-        car: {
-          name: { not: 'blank' }, // Exclude blank cars
-        },
       },
       select: {
         carId: true,
@@ -347,9 +342,6 @@ export class RaceService {
         where: {
           raceType: deadheatStage,
           racerType: racerType,
-          car: {
-            name: { not: 'blank' },
-          },
         },
         select: {
           carId: true,
@@ -392,9 +384,6 @@ export class RaceService {
       where: {
         raceType: stage,
         racerType: racerType,
-        car: {
-          name: { not: 'blank' }, // Exclude blank cars
-        },
       },
       select: {
         carId: true,

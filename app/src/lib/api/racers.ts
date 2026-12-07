@@ -41,9 +41,7 @@ export async function fetchRacers() {
   if (!res.ok) {
     throw await errorFromResponse(res, "Failed to fetch Racers");
   }
-  const results = res.json();
-  const racers = await results;
-  return racers.filter((racer: Racer) => racer.name.toLowerCase() !== "blank");
+  return res.json();
 }
 
 export async function createRacer(racer: Racer): Promise<Racer> {

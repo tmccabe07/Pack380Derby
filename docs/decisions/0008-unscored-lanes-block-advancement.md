@@ -1,6 +1,6 @@
 # 8. Unscored lanes are null and block advancement
 
-- **Status:** Accepted
+- **Status:** Accepted. The point about blank filler cars is superseded by [0009](0009-empty-lanes-without-placeholders.md), which removed them.
 - **Date:** 2026-12-06
 - **Issue / PR:** #85
 

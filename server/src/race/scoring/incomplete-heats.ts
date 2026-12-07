@@ -27,8 +27,7 @@ export function stageLabel(stage: number): string {
 
 /**
  * Heats with at least one lane that has no result yet (`null`), each listed
- * once, ordered by race then heat. Callers leave out blank filler cars, which
- * are never scored.
+ * once, ordered by race then heat.
  */
 export function findIncompleteHeats(lanes: LaneScore[]): HeatRef[] {
   const seen = new Map<string, HeatRef>();

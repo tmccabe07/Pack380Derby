@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import { use } from "react";
 import { fetchRaceById, fetchHeatsForRace, Race, HeatLane } from "@/lib/api/races";
+import { withEmptyLanes } from "@/lib/api/heats";
+import { useUsableLanes } from "@/hooks/useUsableLanes";
 // import { useParams } from "next/navigation";
 
 export default function RacePrintPage({ params }: { params: Promise<{ id: string }> }) {
@@ -11,6 +13,7 @@ export default function RacePrintPage({ params }: { params: Promise<{ id: string
   const [heatsByRank, setHeatsByRank] = useState<Record<string, Record<string, HeatLane[]>>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const usableLanes = useUsableLanes();
 
   useEffect(() => {
     let cancelled = false;
@@ -69,12 +72,19 @@ export default function RacePrintPage({ params }: { params: Promise<{ id: string
                     </tr>
                   </thead>
                   <tbody>
-                    {lanes.map((lane) => (
-                      <tr key={lane.lane} style={{ breakInside: "avoid", pageBreakInside: "avoid" }}>
-                        <td className="py-2 px-4 border-b border-gray-200">{lane.lane}</td>
-                        <td className="py-2 px-4 border-b border-gray-200">{lane.carId}</td>
-                        <td className="py-2 px-4 border-b border-gray-200">{lane.car?.name || ""}</td>
-                        <td className="py-2 px-4 border-b border-gray-200">{lane.car?.racer?.name || ""}</td>
+                    {/* Empty lanes are printed too, so whoever stages the cars knows to leave them open (#86). */}
+                    {withEmptyLanes(lanes, usableLanes).map(({ lane, entry }) => (
+                      <tr key={lane} style={{ breakInside: "avoid", pageBreakInside: "avoid" }}>
+                        <td className="py-2 px-4 border-b border-gray-200">{lane}</td>
+                        {entry ? (
+                          <>
+                            <td className="py-2 px-4 border-b border-gray-200">{entry.carId}</td>
+                            <td className="py-2 px-4 border-b border-gray-200">{entry.car?.name || ""}</td>
+                            <td className="py-2 px-4 border-b border-gray-200">{entry.car?.racer?.name || ""}</td>
+                          </>
+                        ) : (
+                          <td className="py-2 px-4 border-b border-gray-200 italic" colSpan={3}>empty</td>
+                        )}
                       </tr>
                     ))}
                   </tbody>

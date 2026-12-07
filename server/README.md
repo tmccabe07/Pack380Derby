@@ -391,7 +391,7 @@ With exclusions:
 ```
 
 **Notes:**
-- Blank cars (used to fill empty lanes) are automatically excluded from results
+- Empty lanes have no heat lane row, so they never appear in results
 - Results are sorted by weightedTotal (ascending - lower is better)
 - When filtering by racerType only or rank only, raceType in the response will be null (aggregating across all race types)
 - raceType mapping: 10=preliminary, 20=semifinal, 30=final, 40=preliminarydeadheat, 50=semideadheat

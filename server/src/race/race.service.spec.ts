@@ -16,19 +16,17 @@ interface FakeLane {
   raceType: number;
   racerType: string;
   result: number | null;
-  blank?: boolean;
 }
 
 interface LaneWhere {
   raceType: number;
   racerType: string;
   result?: null;
-  car?: { name: { not: string } };
 }
 
 /**
  * Just enough of Prisma's heatLane queries for createRaceAndHeats: filters
- * by stage and racer type, and optionally by "no result" and "not blank".
+ * by stage and racer type, and optionally by "no result".
  */
 function fakePrisma(lanes: FakeLane[]) {
   const matching = (where: LaneWhere) =>
@@ -36,8 +34,7 @@ function fakePrisma(lanes: FakeLane[]) {
       (l) =>
         l.raceType === where.raceType &&
         l.racerType === where.racerType &&
-        (where.result !== null || l.result === null) &&
-        (!where.car || !l.blank),
+        (where.result !== null || l.result === null),
     );
   return {
     heatLane: {
@@ -99,7 +96,6 @@ describe('RaceService', () => {
     carId: number,
     heatId: number,
     result: number | null,
-    blank = false,
   ): FakeLane => ({
     carId,
     raceId: 1,
@@ -107,7 +103,6 @@ describe('RaceService', () => {
     raceType: RaceStage.PRELIMINARY,
     racerType: 'cub',
     result,
-    blank,
   });
 
   /** A cub prelim dead-heat lane in race 2. */
@@ -144,16 +139,9 @@ describe('RaceService', () => {
       expect(generator.createDeadheatRace).not.toHaveBeenCalled();
     });
 
-    it('ignores unscored blank filler lanes', async () => {
-      await setup(
-        [
-          prelim(1, 0, 1),
-          prelim(2, 0, 2),
-          prelim(3, 1, 1),
-          prelim(99, 1, null, true),
-        ],
-        2,
-      );
+    it('advances when a heat has empty lanes (#86)', async () => {
+      // Heat 2 has one car and no row for its empty lane, so it's fully scored.
+      await setup([prelim(1, 0, 1), prelim(2, 0, 2), prelim(3, 1, 1)], 2);
 
       await createSemifinal();
 

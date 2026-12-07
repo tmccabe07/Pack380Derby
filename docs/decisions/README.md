@@ -21,3 +21,4 @@ Short records of significant project decisions and why they were made.
 | [0012](0012-final-runoffs.md) | Break every tie in the final with a run-off | Accepted |
 | [0013](0013-save-heat-in-one-request.md) | Save a heat's results in one request | Accepted |
 | [0014](0014-current-heat-pointer.md) | Keep a "current heat" pointer on the server | Accepted |
+| [0015](0015-now-racing-display.md) | "Now racing" projector display | Accepted |

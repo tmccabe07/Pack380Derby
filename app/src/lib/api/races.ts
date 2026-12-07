@@ -98,6 +98,8 @@ export interface HeatLane {
   lane: number;
   carId: number;
   result?: number; // place or time/result
+  raceType?: number;
+  racerType?: string;
   car?: CarSummary;
   status?: "Upcoming" | "Completed";
 }
@@ -153,6 +155,13 @@ export async function fetchHeatsForRace(raceId: number): Promise<Record<RankType
 
   logger.debug("races", "Grouped heat lanes by rank and heatId with status", hl);
   return hl;
+}
+
+/** Every lane of every heat in a race, in heat then lane order. */
+export async function fetchRaceLanes(raceId: number): Promise<HeatLane[]> {
+  const res = await fetchPinewoodAPI(`/api/race/${raceId}/heats`);
+  if (!res.ok) throw await errorFromResponse(res, `Failed to fetch heats for race ${raceId}`);
+  return res.json();
 }
 
 export async function fetchHeatLanes(raceId: number, heatId: number): Promise<HeatLane[]> {

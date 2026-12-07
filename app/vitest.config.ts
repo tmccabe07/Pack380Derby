@@ -4,7 +4,7 @@ import path from 'path';
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['src/lib/api/**/__tests__/**/*.spec.ts'],
+    include: ['src/lib/**/__tests__/**/*.spec.ts'],
     exclude: ['src/lib/api/cars.spec.ts'],
     coverage: {
       reporter: ['text', 'html'],

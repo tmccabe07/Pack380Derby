@@ -85,6 +85,15 @@ export async function fetchLaterRaces(raceId: string | number): Promise<Race[]> 
   return res.json();
 }
 
+/**
+ * Deletes a race and its heats. The server refuses (409) while a later stage,
+ * dead heat or run-off was built from it, and the error says which (#94).
+ */
+export async function deleteRace(raceId: string | number): Promise<void> {
+  const res = await fetchPinewoodAPI(`/api/race/${raceId}`, { method: "DELETE" });
+  if (!res.ok) throw await errorFromResponse(res, "Failed to delete race");
+}
+
 export async function fetchRacesByType(raceType: RaceType): Promise<Race[]> {
   const res = await fetchPinewoodAPI(`/api/race/round/${raceType}`);
   if (!res.ok) throw await errorFromResponse(res, `Failed to fetch races for raceType ${raceType}`);

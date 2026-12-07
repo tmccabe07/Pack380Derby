@@ -1,10 +1,12 @@
 "use client";
 import Layout from "@/components/Layout";
 import { useEffect, useMemo, useState, use } from "react";
-import { fetchRaceById, Race, fetchHeatsForRace, HeatLane, RACE_TYPE_LABELS, RaceType, fetchFinalStatus, runoffHeatLabels } from "@/lib/api/races";
+import { fetchRaceById, Race, fetchHeatsForRace, HeatLane, RACE_TYPE_LABELS, RaceType, fetchFinalStatus, runoffHeatLabels, deleteRace } from "@/lib/api/races";
 import FinalRunoffNotice from "@/components/races/FinalRunoffNotice";
 import HeatLanesTable from "@/components/heats/HeatLanesTable";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useAdmin } from "@/hooks/useAdmin";
 
 export default function RaceDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   // Unwrap promised route params (Next.js 15+ provides params as a Promise in client components)
@@ -15,6 +17,9 @@ export default function RaceDetailsPage({ params }: { params: Promise<{ id: stri
   const [error, setError] = useState<string | null>(null);
   // Bumped after a heat is saved so the run-off notice checks the final again (#87).
   const [savedCount, setSavedCount] = useState(0);
+  const router = useRouter();
+  const { isAdmin } = useAdmin();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [heatLabels, setHeatLabels] = useState<Record<string, string>>({});
   // Built only when the loaded heats change. HeatLanesTable resets to its
   // groups whenever it gets a new array, so a fresh array on every render
@@ -72,6 +77,19 @@ export default function RaceDetailsPage({ params }: { params: Promise<{ id: stri
     return () => { cancelled = true; };
   }, [id]);
 
+  async function handleDelete() {
+    if (!race) return;
+    if (!confirm(`Delete race #${race.id} and all of its heats and results? This can't be undone.`)) return;
+    setDeleteError(null);
+    try {
+      await deleteRace(id);
+      router.push("/races");
+    } catch (e) {
+      // e.g. a later stage was built from this race: the message says which.
+      setDeleteError(e instanceof Error ? e.message : "Failed to delete race");
+    }
+  }
+
   if (loading) return <Layout>Loading...</Layout>;
   if (error) return <Layout><div className="text-red-600">{error}</div></Layout>;
   if (!race) return <Layout>Race not found.</Layout>;
@@ -91,7 +109,13 @@ export default function RaceDetailsPage({ params }: { params: Promise<{ id: stri
       />
       <div className="mb-6">
         <Link href={`/races/${id}/print`} className="inline-block bg-gray-700 text-white px-4 py-2 rounded hover:bg-gray-800">Print Heat Sheets</Link>
-      </div>      
+      </div>
+      {isAdmin && (
+        <div className="mb-6">
+          <button onClick={handleDelete} className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700">Delete Race</button>
+          {deleteError && <p role="alert" className="mt-2 text-red-600">{deleteError}</p>}
+        </div>
+      )}
     </Layout>
   );
 }

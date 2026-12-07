@@ -1,5 +1,12 @@
-import { describe, it, expect } from "vitest";
-import { groupRunoffResults, placesLabel, runoffHeatLabels } from "../races";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+vi.mock("../api", () => ({ fetchPinewoodAPI: vi.fn() }));
+
+import { fetchPinewoodAPI } from "../api";
+import { deleteRace, groupRunoffResults, placesLabel, runoffHeatLabels } from "../races";
+
+const mockFetch = vi.mocked(fetchPinewoodAPI);
+beforeEach(() => mockFetch.mockReset());
 
 describe("placesLabel", () => {
   it("names the range of places a run-off decides", () => {
@@ -56,5 +63,23 @@ describe("groupRunoffResults", () => {
   it("orders run-offs oldest first and falls back to the heat number", () => {
     const groups = groupRunoffResults([lane(12, 0, 5, 1), lane(9, 0, 1, 1)], runoffHeats);
     expect(groups.map(g => g.label)).toEqual(["Run-off for places 1–2", "Run-off heat 1"]);
+  });
+});
+
+describe("deleteRace (#94)", () => {
+  it("deletes the race by id", async () => {
+    mockFetch.mockResolvedValue(new Response("{}", { status: 200 }));
+    await deleteRace(4);
+    expect(mockFetch).toHaveBeenCalledWith("/api/race/4", { method: "DELETE" });
+  });
+
+  it("throws the server's reason when a later stage depends on the race", async () => {
+    mockFetch.mockResolvedValue(
+      new Response(JSON.stringify({ message: "Race 4 can't be deleted because race 8 (Semifinal) was created from it." }), {
+        status: 409,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+    await expect(deleteRace(4)).rejects.toThrow(/race 8/);
   });
 });

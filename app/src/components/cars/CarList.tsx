@@ -1,14 +1,17 @@
 "use client"
 // components/CarList.tsx
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fetchCars, Car} from "@/lib/api/cars";
 import CarCard from "./CarCard";
+import RacerFilterBar from "@/components/RacerFilterBar";
+import { denOptions, matchesRacerFilters, NO_FILTERS, RacerFilters } from "@/lib/utils/racer-filters";
 
 
 export default function CarList() {
   const [cars, setCars] = useState<Car[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [filters, setFilters] = useState<RacerFilters>(NO_FILTERS);
 
   async function loadCars() {
     try {
@@ -26,6 +29,10 @@ export default function CarList() {
     loadCars();
   }, []);
 
+  // A car is filtered by the division, rank and den of its racer.
+  const visible = useMemo(() => cars.filter((c) => matchesRacerFilters(c.racer, filters)), [cars, filters]);
+  const dens = useMemo(() => denOptions(cars.map((c) => c.racer), filters), [cars, filters]);
+
   if (loading) {
     return <p className="text-center text-gray-500">Loading cars...</p>;
   }
@@ -40,8 +47,10 @@ export default function CarList() {
 
   return (
     <div className="mt-6">
+      <RacerFilterBar filters={filters} onChange={setFilters} dens={dens} shown={visible.length} total={cars.length} />
+      {visible.length === 0 && <p className="text-center text-gray-500">No cars match these filters.</p>}
       <ul className="space-y-2">
-        {cars.map((car) => (
+        {visible.map((car) => (
           <li
             key={car.id}
             className="border p-4 rounded shadow-sm hover:shadow-md transition"

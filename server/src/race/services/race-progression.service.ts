@@ -141,6 +141,19 @@ export class RaceProgressionService {
     return this.defaultConfigs[currentStage]?.deadheatStage ?? null;
   }
 
+  /**
+   * Stages whose races are built from this stage's results: the next stage
+   * and this stage's dead heat (or run-off). For a dead heat, that's another
+   * dead heat if it ties again.
+   */
+  getStagesBuiltFrom(stage: RaceStage): RaceStage[] {
+    const config = this.defaultConfigs[stage];
+    if (!config) return [];
+    return [config.nextStage, config.deadheatStage].filter(
+      (s): s is RaceStage => s !== null,
+    );
+  }
+
   getPreviousStage(targetStage: RaceStage): RaceStage | null {
     // Find which stage has targetStage as its nextStage
     for (const [stage, config] of Object.entries(this.defaultConfigs)) {

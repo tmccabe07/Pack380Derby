@@ -19,3 +19,4 @@ Short records of significant project decisions and why they were made.
 | [0009](0009-empty-lanes-without-placeholders.md) | Represent empty lanes without placeholder cars | Accepted |
 | [0010](0010-voting-honor-system.md) | Keep the honor system for voting | Accepted |
 | [0012](0012-final-runoffs.md) | Break every tie in the final with a run-off | Accepted |
+| [0013](0013-save-heat-in-one-request.md) | Save a heat's results in one request | Accepted |

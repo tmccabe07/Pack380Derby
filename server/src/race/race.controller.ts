@@ -4,6 +4,7 @@ import {
   Post,
   Body,
   Patch,
+  Put,
   Param,
   Delete,
   UseInterceptors,
@@ -29,6 +30,7 @@ import { UpdateRaceDto } from './dto/update-race.dto';
 import { Race } from '@prisma/client';
 import { RaceResponseDto } from './dto/race-response.dto';
 import { FinalStatusResponseDto } from './dto/final-status-response.dto';
+import { SaveHeatResultsDto } from './dto/save-heat-results.dto';
 
 @ApiTags('race')
 @ApiBearerAuth('bearer')
@@ -195,6 +197,71 @@ export class RaceController {
     }
 
     return heatLanes;
+  }
+
+  @Put(':raceId/heat/:heatId/results')
+  @ApiOperation({
+    summary: 'Save the places for every car in a heat together',
+    description:
+      'All lanes are saved, or none are. Every car in the heat needs a place from 1 to the number of cars, with no two cars sharing a place.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'The heat lanes with their saved places',
+    isArray: true,
+  })
+  @ApiBadRequestResponse({
+    description:
+      'A car is missing a place, or places are repeated or out of range',
+  })
+  async saveHeatResults(
+    @Param('raceId', ParseIntPipe) raceId: number,
+    @Param('heatId', ParseIntPipe) heatId: number,
+    @Body() body: SaveHeatResultsDto,
+  ) {
+    const lanes = await this.raceService.saveHeatResults(
+      raceId,
+      heatId,
+      body.results,
+    );
+    if (!lanes) {
+      throw new NotFoundException(
+        `No heat lanes found for heat ID ${heatId} in race ID ${raceId}.`,
+      );
+    }
+    return lanes;
+  }
+
+  @Get(':raceId/heat/:heatId/next')
+  @ApiOperation({
+    summary: 'Next heat to score in the same stage and division',
+    description:
+      'The first unscored heat after this one, or an earlier one that was skipped. `next` is null when every other heat is scored.',
+  })
+  async findNextHeat(
+    @Param('raceId', ParseIntPipe) raceId: number,
+    @Param('heatId', ParseIntPipe) heatId: number,
+  ) {
+    const next = await this.raceService.findNextUnscoredHeat(raceId, heatId);
+    if (next === undefined) {
+      throw new NotFoundException(`Race with ID ${raceId} does not exist.`);
+    }
+    return { next };
+  }
+
+  @Get(':id/later-races')
+  @ApiOperation({
+    summary: 'Races already created from this race’s results',
+    description:
+      'The next stage, dead heat or run-off in the same division created after this race. Changing this race’s places does not change who is in them.',
+  })
+  @ApiResponse({ status: 200, type: RaceResponseDto, isArray: true })
+  async findLaterRaces(@Param('id', ParseIntPipe) id: number) {
+    const races = await this.raceService.findRacesBuiltFrom(id);
+    if (!races) {
+      throw new NotFoundException(`Race with ID ${id} does not exist.`);
+    }
+    return races;
   }
 
   @Get('final-status/:racerType')

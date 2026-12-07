@@ -348,6 +348,61 @@ export async function runChecks(base, tokens, { sql, script }) {
     [await count('car'), await count('racer')],
     [carsBefore, racersBefore],
   );
+  // Saving a whole heat at once (#88).
+  {
+    const prelimLanes = await lanes(10, 'cub');
+    const { raceId, heatId } = prelimLanes[0];
+    // In lane order, to match the heat endpoint.
+    const heat = prelimLanes
+      .filter((l) => l.raceId === raceId && l.heatId === heatId)
+      .sort((a, b) => a.lane - b.lane);
+    const url = `/api/race/${raceId}/heat/${heatId}/results`;
+    const placesNow = async () =>
+      (await call('GET', `/api/race/${raceId}/heat/${heatId}`)).json.map(
+        (l) => l.result,
+      );
+
+    const dup = await call('PUT', url, {
+      results: heat.map((l) => ({ laneId: l.id, result: 1 })),
+    });
+    check(
+      'heat save: duplicate places refused, nothing saved',
+      [dup.status, await placesNow()],
+      [400, heat.map(() => null)],
+    );
+    check(
+      'heat save: participant is refused',
+      (
+        await call(
+          'PUT',
+          url,
+          { results: heat.map((l, i) => ({ laneId: l.id, result: i + 1 })) },
+          participant,
+        )
+      ).status,
+      403,
+    );
+    const ok = await call('PUT', url, {
+      results: heat.map((l, i) => ({ laneId: l.id, result: heat.length - i })),
+    });
+    check(
+      'heat save: every lane saved together',
+      [ok.status, await placesNow()],
+      [200, heat.map((_, i) => heat.length - i)],
+    );
+    const next = (await call('GET', `/api/race/${raceId}/heat/${heatId}/next`))
+      .json?.next;
+    check(
+      'heat save: next heat is the following prelim heat',
+      next && next.raceId === raceId && next.heatId !== heatId,
+      true,
+    );
+    check(
+      'heat save: no later races built from the prelim yet',
+      (await call('GET', `/api/race/${raceId}/later-races`)).json,
+      [],
+    );
+  }
   check(
     'cub semifinal: refused while prelim heats are unscored',
     await refusedUnscored(20, 'cub'),
@@ -355,6 +410,16 @@ export async function runChecks(base, tokens, { sql, script }) {
   );
   await score(10, 'cub');
   check('cub semifinal: created', await createStage(20, 'cub'), [201, 20]);
+  check(
+    'heat save: prelim warns that the semifinal was built from it',
+    (
+      await call(
+        'GET',
+        `/api/race/${(await lanes(10, 'cub'))[0].raceId}/later-races`,
+      )
+    ).json?.map((r) => r.raceType),
+    [20],
+  );
   check('cub semifinal: best 8 advance', await carsIn(20, 'cub'), range(1, 8));
   check('cub semifinal: every lane full (4, 4)', await heatShape(20, 'cub'), {
     sizes: [4, 4],

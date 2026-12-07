@@ -74,6 +74,17 @@ export async function fetchRaceById(id: string): Promise<Race | null> {
   return res.json();
 }
 
+/**
+ * Races in the same division already created from this race's results: the
+ * next stage, or a dead heat or run-off for its ties. Changing this race's
+ * places afterwards doesn't change who is in them (#88).
+ */
+export async function fetchLaterRaces(raceId: string | number): Promise<Race[]> {
+  const res = await fetchPinewoodAPI(`/api/race/${raceId}/later-races`);
+  if (!res.ok) throw await errorFromResponse(res, "Failed to check for later races");
+  return res.json();
+}
+
 export async function fetchRacesByType(raceType: RaceType): Promise<Race[]> {
   const res = await fetchPinewoodAPI(`/api/race/round/${raceType}`);
   if (!res.ok) throw await errorFromResponse(res, `Failed to fetch races for raceType ${raceType}`);

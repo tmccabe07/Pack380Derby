@@ -437,3 +437,79 @@ describe('RaceService', () => {
     });
   });
 });
+
+describe('RaceService.saveHeatResults (#88)', () => {
+  /** Lanes 11-13 make up heat 0 of race 1. */
+  function setup(transaction: jest.Mock) {
+    const prisma = {
+      heatLane: {
+        findMany: jest.fn(({ where }: { where: { heatId: number } }) =>
+          Promise.resolve(
+            where.heatId === 0 ? [{ id: 11 }, { id: 12 }, { id: 13 }] : [],
+          ),
+        ),
+        update: jest.fn((args: unknown) => args),
+      },
+      $transaction: transaction,
+    };
+    const service = new RaceService(
+      prisma as unknown as PrismaService,
+      {} as RaceProgressionService,
+      {} as RaceGenerationService,
+      {} as CompetitionService,
+    );
+    return { service, prisma };
+  }
+
+  const valid = [
+    { laneId: 11, result: 3 },
+    { laneId: 12, result: 1 },
+    { laneId: 13, result: 2 },
+  ];
+
+  it('writes every lane in one transaction', async () => {
+    const transaction = jest.fn().mockResolvedValue([]);
+    const { service, prisma } = setup(transaction);
+
+    await service.saveHeatResults(1, 0, valid);
+
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect((transaction.mock.calls[0] as unknown[])[0]).toEqual([
+      { where: { id: 11 }, data: { result: 3 } },
+      { where: { id: 12 }, data: { result: 1 } },
+      { where: { id: 13 }, data: { result: 2 } },
+    ]);
+    expect(prisma.heatLane.update).toHaveBeenCalledTimes(3);
+  });
+
+  it('writes nothing and returns a 400 for duplicate places', async () => {
+    const transaction = jest.fn();
+    const { service } = setup(transaction);
+
+    await expect(
+      service.saveHeatResults(1, 0, [
+        { laneId: 11, result: 1 },
+        { laneId: 12, result: 1 },
+        { laneId: 13, result: 2 },
+      ]),
+    ).rejects.toThrow(BadRequestException);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('passes on a failed write so the scorer is told', async () => {
+    const transaction = jest.fn().mockRejectedValue(new Error('connection'));
+    const { service } = setup(transaction);
+
+    await expect(service.saveHeatResults(1, 0, valid)).rejects.toThrow(
+      'connection',
+    );
+  });
+
+  it('returns null for a heat that does not exist', async () => {
+    const transaction = jest.fn();
+    const { service } = setup(transaction);
+
+    expect(await service.saveHeatResults(1, 5, valid)).toBeNull();
+    expect(transaction).not.toHaveBeenCalled();
+  });
+});

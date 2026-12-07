@@ -14,6 +14,10 @@ Run `npm ci` in both `server/` and `app/` first, and `npx prisma generate` in `s
 
 The Playwright suite drives a real browser against a real API, app and Postgres database. Playwright starts everything itself: it migrates and seeds the test database, builds and starts the API on port 3100 and the app on port 3101, signs in once, then runs the specs. The ports are different from the usual dev servers (3000 and 3001), so a dev session can stay open.
 
+### Logging in
+
+The test stack has its own two passwords, set in `app/playwright.config.ts` (override with `E2E_PASSWORD` and `E2E_ORGANIZER_PASSWORD`). The suite signs in once as a participant; tests that need organizer screens call `becomeOrganizer(page)` from `app/tests/helpers.ts`. `05-organizer-access.spec.ts` mocks the API to check which controls each role sees.
+
 ### One-time setup
 
 ```sh

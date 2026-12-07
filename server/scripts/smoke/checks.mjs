@@ -6,7 +6,9 @@
 // purpose, update the expectation here in the same PR.
 import { isDeepStrictEqual } from 'node:util';
 
-export async function runChecks(base, token) {
+// tokens: { participant, organizer }. Setup and race flows use the organizer
+// token; the auth checks below cover what participants can and cannot do.
+export async function runChecks(base, tokens) {
   const results = [];
   const check = (name, actual, expected) => {
     const pass = isDeepStrictEqual(actual, expected);
@@ -18,7 +20,8 @@ export async function runChecks(base, token) {
     }
   };
 
-  const auth = { Authorization: `Bearer ${token}` };
+  const auth = { Authorization: `Bearer ${tokens.organizer}` };
+  const participant = { Authorization: `Bearer ${tokens.participant}` };
   async function call(method, path, body, headers = auth) {
     const init = { method, headers: { ...headers } };
     if (body instanceof FormData) init.body = body;
@@ -63,7 +66,7 @@ export async function runChecks(base, token) {
     'auth: non-Bearer scheme is rejected',
     (
       await call('GET', '/api/racer', undefined, {
-        Authorization: `Basic ${token}`,
+        Authorization: `Basic ${tokens.organizer}`,
       })
     ).status,
     401,
@@ -72,6 +75,48 @@ export async function runChecks(base, token) {
     'auth: valid token is accepted',
     (await call('GET', '/api/racer')).status,
     200,
+  );
+  check(
+    'auth: roles are reported',
+    [
+      (await call('GET', '/api/auth/me')).json?.role,
+      (await call('GET', '/api/auth/me', undefined, participant)).json?.role,
+    ],
+    ['organizer', 'participant'],
+  );
+  check(
+    'auth: participant can read',
+    (await call('GET', '/api/racer', undefined, participant)).status,
+    200,
+  );
+  check(
+    'auth: participant cannot create a racer',
+    (
+      await call(
+        'POST',
+        '/api/racer',
+        { name: 'Smoke Intruder', den: '1', rank: 'lion', racerType: 'cub' },
+        participant,
+      )
+    ).status,
+    403,
+  );
+  check(
+    'auth: participant cannot change competition config',
+    (
+      await call(
+        'PUT',
+        '/api/competition/config',
+        { numLanes: 4, usableLanes: [1, 2, 3, 4] },
+        participant,
+      )
+    ).status,
+    403,
+  );
+  check(
+    'auth: participant cannot read vote totals',
+    (await call('GET', '/api/voting', undefined, participant)).status,
+    403,
   );
 
   // --- Competition config: 4 lanes, so 8 cars reach the semifinal and 4 the final

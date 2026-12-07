@@ -6,15 +6,9 @@ interface LoginProps {
 }
 
 export default function Login({ onLogin, error }: LoginProps) {
-  // Check for ?password= in the URL
-  function getInitialPassword() {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      return params.get("password") || "";
-    }
-    return "";
-  }
-  const [password, setPassword] = useState<string>(getInitialPassword());
+  // Passwords are never read from the URL: they'd end up in browser history
+  // and server logs.
+  const [password, setPassword] = useState<string>("");
   const [show, setShow] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -30,7 +24,7 @@ export default function Login({ onLogin, error }: LoginProps) {
       >
         <h2 className="text-2xl font-bold mb-4 text-center">Login Required</h2>
         <label className="block mb-2 text-sm font-medium text-gray-700">
-          Enter the shared derby password:
+          Enter the derby password (organizer or participant):
         </label>
         <div className="relative mb-4">
           <input

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { asOrganizer } from './helpers';
+import { becomeOrganizer } from './helpers';
 
 test.describe('sign-in', () => {
   // These two start signed out.
@@ -45,7 +45,8 @@ test.describe('dashboard and navigation', () => {
   });
 
   test('organizer view offers race creation', async ({ page }) => {
-    await page.goto(asOrganizer('/races'));
+    await becomeOrganizer(page);
+    await page.goto('/races');
     await expect(page.getByRole('link', { name: '+ Create Race' })).toBeVisible();
   });
 });

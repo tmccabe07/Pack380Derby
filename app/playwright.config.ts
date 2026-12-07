@@ -9,14 +9,17 @@ import path from 'path';
  * RESETS the test database before starting, so never point E2E_DATABASE_URL at
  * a database you care about; the seed script refuses names without "e2e" or "test".
  */
-const API_PORT = Number(process.env.E2E_API_PORT ?? 3100);
+export const API_PORT = Number(process.env.E2E_API_PORT ?? 3100);
 const APP_PORT = Number(process.env.E2E_APP_PORT ?? 3101);
 const DATABASE_URL =
   process.env.E2E_DATABASE_URL ??
   `postgresql://${process.env.USER ?? 'postgres'}@localhost:5432/pinewood_derby_e2e`;
 
-// Shared password for the throwaway test stack only.
+// Passwords for the throwaway test stack only. The API checks both: the
+// participant password can read and vote, the organizer password can change data.
 export const E2E_PASSWORD = process.env.E2E_PASSWORD ?? 'e2e-derby-password';
+export const E2E_ORGANIZER_PASSWORD =
+  process.env.E2E_ORGANIZER_PASSWORD ?? 'e2e-organizer-password';
 export const STORAGE_STATE = path.join(__dirname, 'tests/.auth/participant.json');
 
 export default defineConfig({
@@ -54,6 +57,7 @@ export default defineConfig({
       env: {
         DATABASE_URL,
         API_BEARER_TOKEN: E2E_PASSWORD,
+        ORGANIZER_TOKEN: E2E_ORGANIZER_PASSWORD,
         PORT: String(API_PORT),
         USE_SSL: 'false',
         NODE_ENV: 'e2e',
@@ -68,7 +72,6 @@ export default defineConfig({
       timeout: 240_000,
       env: {
         NEXT_PUBLIC_DERBY_API_URL: `http://localhost:${API_PORT}`,
-        NEXT_PUBLIC_DERBY_API_TOKEN: '',
       },
     },
   ],

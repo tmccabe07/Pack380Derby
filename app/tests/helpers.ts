@@ -1,21 +1,32 @@
 import { expect, type Page } from '@playwright/test';
+import { E2E_ORGANIZER_PASSWORD } from '../playwright.config';
 
-/** Organizer screens are unlocked by this query flag in the current app. */
-export const asOrganizer = (path: string) => `${path}${path.includes('?') ? '&' : '?'}admin=true`;
+/**
+ * Makes this page an organizer from its next navigation on.
+ *
+ * The app keeps the organizer password in sessionStorage, which Playwright's
+ * saved sign-in state does not carry, so it is planted before each page load.
+ * The app still asks the server which role the password has.
+ */
+export async function becomeOrganizer(page: Page): Promise<void> {
+  await page.addInitScript((password) => {
+    window.sessionStorage.setItem('organizer_password', password);
+  }, E2E_ORGANIZER_PASSWORD);
+}
 
 export const RACE_TYPE = { preliminary: '10', semifinal: '20', final: '30' } as const;
 
-/** Creates a race through the organizer form and returns its id from the URL. */
+/** Creates a race through the organizer form (the page must be an organizer) and returns its id from the URL. */
 export async function createRace(
   page: Page,
   raceType: keyof typeof RACE_TYPE,
   racerType: 'cub' | 'sibling' | 'adult' = 'cub',
 ): Promise<string> {
-  await page.goto(asOrganizer('/races/create'));
+  await page.goto('/races/create');
   await page.getByTestId('race-type-select').selectOption(RACE_TYPE[raceType]);
   await page.getByTestId('racer-type-select').selectOption(racerType);
   await page.getByRole('button', { name: 'Create Race' }).click();
-  await page.waitForURL(/\/races\/\d+\?admin=true$/);
+  await page.waitForURL(/\/races\/\d+$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(`Race #`);
   return new URL(page.url()).pathname.split('/').pop()!;
 }

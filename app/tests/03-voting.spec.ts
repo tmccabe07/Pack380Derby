@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { chooseRacer } from './helpers';
+import { becomeOrganizer, chooseRacer } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -37,6 +37,7 @@ test('a cub votes once in each category', async ({ page }) => {
 });
 
 test('tallies show one vote for each chosen car', async ({ page }) => {
+  await becomeOrganizer(page); // vote totals are organizer only
   await page.goto('/voting/results');
   await expect(page.getByRole('heading', { name: 'Voting Results' })).toBeVisible();
   const creative = page.locator('div.mb-10', { has: page.getByRole('heading', { name: 'Most Creative' }) });
@@ -56,6 +57,7 @@ test('voting again replaces the earlier vote', async ({ page }) => {
   await page.getByRole('button', { name: 'Submit Vote' }).click();
   await expect(page.getByText('Thank you for voting!')).toBeVisible();
 
+  await becomeOrganizer(page); // vote totals are organizer only
   await page.goto('/voting/results');
   const creative = page.locator('div.mb-10', { has: page.getByRole('heading', { name: 'Most Creative' }) });
   await expect(creative.getByText('Car #7')).toBeVisible();
@@ -72,6 +74,7 @@ test('a second voter adds to the tally', async ({ page }) => {
   await page.getByRole('button', { name: 'Submit Vote' }).click();
   await expect(page.getByText('Thank you for voting!')).toBeVisible();
 
+  await becomeOrganizer(page); // vote totals are organizer only
   await page.goto('/voting/results');
   const creative = page.locator('div.mb-10', { has: page.getByRole('heading', { name: 'Most Creative' }) });
   await expect(creative.getByText('Votes: 2')).toBeVisible();

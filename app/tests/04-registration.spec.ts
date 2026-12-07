@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
-import { asOrganizer } from './helpers';
+import { becomeOrganizer } from './helpers';
 
 // Runs last: registering cars changes the size of the field.
 test.describe.configure({ mode: 'serial' });
 
 async function openRegistration(page: import('@playwright/test').Page) {
-  await page.goto(asOrganizer('/cars/registration'));
+  await becomeOrganizer(page);
+  await page.goto('/cars/registration');
   await page.getByRole('button', { name: 'Register Racer & Car' }).click();
   await expect(page.getByRole('heading', { name: 'Register Racer & Car' })).toBeVisible();
 }

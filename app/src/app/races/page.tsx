@@ -18,7 +18,7 @@ export default function RacesPage() {
   const [data, setData] = useState<Record<number, RaceWithHeats[]>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { isAdmin, withAdmin } = useAdmin();
+  const { isAdmin } = useAdmin();
 
   
 
@@ -66,7 +66,7 @@ export default function RacesPage() {
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold">Race Rounds</h1>
         {isAdmin && (
-          <Link href={withAdmin("/races/create")}
+          <Link href="/races/create"
             className="bg-blue-600 text-white px-4 py-2 rounded font-semibold hover:bg-blue-700 transition"
           >
             + Create Race
@@ -122,7 +122,7 @@ export default function RacesPage() {
                                           {races.length > 0 && (
                                             <>
                                               {' '}
-                                              <Link href={withAdmin(`/races/${race.id}/heats/${heatId}`)} className="text-blue-600 hover:underline text-xs ml-2">View Heat</Link>
+                                              <Link href={`/races/${race.id}/heats/${heatId}`} className="text-blue-600 hover:underline text-xs ml-2">View Heat</Link>
                                             </>
                                           )}
                                         </td>
@@ -147,7 +147,7 @@ export default function RacesPage() {
                                               <span key={lane.carId}>
                                                 {/* Admin-only: wrap car name with link */}
                                                 <span className="admin">
-                                                  <Link href={withAdmin(`/cars/${lane.carId}`)} className="text-blue-600 hover:underline">
+                                                  <Link href={`/cars/${lane.carId}`} className="text-blue-600 hover:underline">
                                                     {lane.car?.name || `Car #${lane.carId}`}
                                                   </Link>
                                                 </span>

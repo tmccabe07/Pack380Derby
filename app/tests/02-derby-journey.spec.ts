@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { asOrganizer, createRace, readHeat, scoreHeatInLaneOrder, type LaneEntry } from './helpers';
+import { becomeOrganizer, createRace, readHeat, scoreHeatInLaneOrder, type LaneEntry } from './helpers';
 
 /**
  * One cub division run from preliminary to final on a six-lane track.
@@ -20,6 +20,8 @@ let finalHeat: LaneEntry[] = [];
 
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
+  // The whole journey is run by an organizer.
+  await becomeOrganizer(page);
 });
 test.afterAll(async () => {
   await page.close();
@@ -57,7 +59,7 @@ test('scorer cannot enter a place outside the heat', async () => {
 });
 
 test('scorer records both preliminary heats', async () => {
-  await page.goto(asOrganizer(`/races/${prelimId}`));
+  await page.goto(`/races/${prelimId}`);
   prelimHeats = [await scoreHeatInLaneOrder(page, 0), await scoreHeatInLaneOrder(page, 1)];
 
   // Results survive a reload.

@@ -14,3 +14,4 @@ Short records of significant project decisions and why they were made.
 | [0004](0004-lint-in-ci.md) | Run lint in CI and fail on warnings | Accepted (server tests part superseded by 0006) |
 | [0005](0005-sibling-adult-rank.md) | Store a sibling's or adult's rank as their racer type | Accepted |
 | [0006](0006-server-tests-in-ci.md) | Run server unit tests in CI | Accepted |
+| [0007](0007-organizer-and-participant-access.md) | Separate organizer and participant access on the server | Accepted |

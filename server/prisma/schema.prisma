@@ -77,5 +77,9 @@ model CompetitionConfig {
   usableLanes         Int[]    @default([1, 2, 3, 4, 5, 6])
   semifinalMultiplier Int      @default(2)
   finalMultiplier     Int      @default(1)
+  // The heat on the track now, for displays to follow (#88). Moved forward
+  // when the scorer uses "Save and next heat". Null until the first move.
+  currentRaceId       Int?
+  currentHeatId       Int?
   updatedAt           DateTime @updatedAt
 }

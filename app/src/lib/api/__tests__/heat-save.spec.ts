@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("../api", () => ({ fetchPinewoodAPI: vi.fn() }));
 
 import { fetchPinewoodAPI } from "../api";
-import { fetchNextHeat, isHeatScored, saveHeatResults } from "../heats";
+import { fetchCurrentHeat, fetchNextHeat, isHeatScored, saveHeatResults, setCurrentHeat } from "../heats";
 
 const mockFetch = vi.mocked(fetchPinewoodAPI);
 const reply = (status: number, body: unknown) =>
@@ -69,5 +69,41 @@ describe("isHeatScored", () => {
 
   it("is false for a heat with no cars", () => {
     expect(isHeatScored([])).toBe(false);
+  });
+});
+
+describe("current heat pointer (#88)", () => {
+  const current = {
+    raceId: 4,
+    heatId: 1,
+    raceName: "Cub prelim",
+    raceType: 10,
+    racerType: "cub",
+    lanes: [{ lane: 1, carId: 11, carName: "Car 11", racerName: "Racer 11", result: null }],
+  };
+
+  it("reads the current heat", async () => {
+    mockFetch.mockResolvedValue(reply(200, { current }));
+    expect(await fetchCurrentHeat()).toEqual(current);
+    expect(mockFetch.mock.calls[0][0]).toBe("/api/competition/current-heat");
+  });
+
+  it("is null before a heat has been set", async () => {
+    mockFetch.mockResolvedValue(reply(200, { current: null }));
+    expect(await fetchCurrentHeat()).toBeNull();
+  });
+
+  it("moves the pointer with a PUT", async () => {
+    mockFetch.mockResolvedValue(reply(200, { current }));
+    expect(await setCurrentHeat({ raceId: 4, heatId: 1 })).toEqual(current);
+    const [path, init] = mockFetch.mock.calls[0];
+    expect(path).toBe("/api/competition/current-heat");
+    expect(init?.method).toBe("PUT");
+    expect(JSON.parse(String(init?.body))).toEqual({ raceId: 4, heatId: 1 });
+  });
+
+  it("throws the server's reason when the heat doesn't exist", async () => {
+    mockFetch.mockResolvedValue(reply(404, { message: "Race 4 has no heat 8." }));
+    await expect(setCurrentHeat({ raceId: 4, heatId: 7 })).rejects.toThrow("Race 4 has no heat 8.");
   });
 });

@@ -65,6 +65,18 @@ PUT /api/competition/config
     "finalMultiplier": 1
 }
 
+##### Get the current heat
+GET /api/competition/current-heat
+
+The heat on the track now, for displays to follow (see `docs/decisions/0014-current-heat-pointer.md`). Readable with either password. `current` is null until a heat has been set, or if its race was deleted.
+Returns: { "current": { "raceId": 4, "heatId": 1, "raceName": "...", "raceType": 10, "racerType": "cub", "lanes": [{ "lane": 1, "carId": 11, "carName": "...", "racerName": "...", "result": null }] } }
+
+##### Set the current heat
+PUT /api/competition/current-heat
+{ "raceId": 4, "heatId": 1 }
+
+Organizer only. The app calls this when the scorer uses "Save and next heat". Returns 404 if the heat doesn't exist. `heatId` is 0-based (the app shows heat 1).
+
 ### Racer Management
 
 #### Get all racers

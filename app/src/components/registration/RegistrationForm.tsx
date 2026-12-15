@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Racer, createRacer, searchRacers, RankType, RacerType } from "@/lib/api/racers";
 import { Car, createCar, fetchCars, updateCar } from "@/lib/api/cars";
 import CarForm from "@/components/cars/CarForm";
@@ -24,12 +24,27 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
   });
   // Track existing car id if editing
   const [existingCarId, setExistingCarId] = useState<string | null>(null);
+  const [carLoading, setCarLoading] = useState(false);
+  // True when the form currently holds a car loaded from the server for the selected scout.
+  const loadedExistingRef = useRef(false);
 
   // UI state
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   // Remove local image handling; delegated to CarForm
+
+  const emptyCar = (): Omit<Car, "id"> => ({ name: "", image: "", year: currentYear, racerId: "", weight: "" });
+
+  // Changing role starts over. Search text alone must not reset the car: the volunteer
+  // may already have typed a car name (#115).
+  useEffect(() => {
+    setSelectedScout(null);
+    setExistingCarId(null);
+    loadedExistingRef.current = false;
+    setCar(emptyCar());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role]);
 
   // Load scout results as the user types
   useEffect(() => {
@@ -40,42 +55,51 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
         .finally(() => setSearching(false));
     } else {
       setScoutResults([]);
-      setSelectedScout(null);
-      setExistingCarId(null);
-      // reset car if leaving scout role
-      setCar({ name: "", image: "", year: currentYear, racerId: "", weight: "" });
     }
-  }, [role, search, currentYear]);
+  }, [role, search]);
 
-  // When a scout is selected, attempt to load existing car
+  // When a scout is selected, attempt to load their existing car.
+  // Only an existing car overwrites the form; if none is found, keep whatever was typed
+  // while the lookup was running.
   useEffect(() => {
-    async function loadCar() {
-      if (selectedScout) {
-        try {
-          const cars = await fetchCars(String(selectedScout.id));
-          const existing = cars.find(c => c.year === currentYear);
-          
-          if (existing) {
-            setExistingCarId(existing.id);
-            setCar({
-              name: existing.name,
-              image: existing.image,
-              year: existing.year,
-              racerId: existing.racerId,
-              weight: existing.weight,
-            });
-          } else {
-            setExistingCarId(null);
-            setCar({ name: "", image: "", year: currentYear, racerId: "", weight: "" });
-          }
-        } catch {
+    if (!selectedScout) {
+      setExistingCarId(null);
+      setCarLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setCarLoading(true);
+    fetchCars(String(selectedScout.id))
+      .then(cars => {
+        if (cancelled) return;
+        const existing = cars.find(c => c.year === currentYear);
+        if (existing) {
+          setExistingCarId(existing.id);
+          setCar({
+            name: existing.name,
+            image: existing.image,
+            year: existing.year,
+            racerId: existing.racerId,
+            weight: existing.weight,
+          });
+        } else {
+          // A different scout was chosen after one whose car was loaded: clear that car.
+          // Otherwise leave typed values alone.
+          if (loadedExistingRef.current) setCar(emptyCar());
           setExistingCarId(null);
         }
-      } else {
-        setExistingCarId(null);
-      }
-    }
-    loadCar();
+        loadedExistingRef.current = !!existing;
+      })
+      .catch(() => {
+        if (!cancelled) setExistingCarId(null);
+      })
+      .finally(() => {
+        if (!cancelled) setCarLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedScout, currentYear]);
 
   // Car changes handled via CarForm onChange
@@ -202,6 +226,8 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
           {/* Car Section using CarForm */}
           <div className="p-4 border rounded bg-white">
             <h3 className="font-semibold text-lg mb-4">Car Information</h3>
+            {carLoading && <div className="text-sm text-gray-500 mb-2">Looking up existing car...</div>}
+            {existingCarId && !carLoading && <div className="text-sm text-blue-700 mb-2">Editing existing car</div>}
             <CarForm
               car={car}
               racer={

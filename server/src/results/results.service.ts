@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { RankResultsResponseDto } from './dto/rank-results-response.dto';
 import { UnifiedResultsResponseDto } from './dto/unified-results-response.dto';
 import { RaceStage } from '../common/types/race.types';
+import { pickBestOfTheRest } from '../race/scoring/best-of-the-rest';
 import {
   groupRunoffLanes,
   orderFinalStandings,
@@ -284,89 +285,25 @@ export class ResultsService {
       `Found ${heatLanes.length} heat lanes for non-finals cars`,
     );
 
-    // For each car, determine the highest race type they participated in and their score at that stage
-    const carHighestStage = new Map<
-      number,
-      {
-        rank: string;
-        highestRaceType: number;
-        totalPlace: number;
-      }
-    >();
-
-    heatLanes.forEach((lane) => {
-      if (lane.carId && lane.result !== null && lane.raceType !== null) {
-        const weightedScore = lane.result * 100;
-        const existing = carHighestStage.get(lane.carId);
-        const racerRank = lane.car?.racer?.rank || rank;
-
-        if (existing) {
-          // If this is a higher race type, replace with new stage data
-          if (lane.raceType > existing.highestRaceType) {
-            this.logger.debug(
-              `Car ${lane.carId}: upgrading from stage ${existing.highestRaceType} to ${lane.raceType}`,
-            );
-            existing.highestRaceType = lane.raceType;
-            existing.totalPlace = weightedScore;
-          } else if (lane.raceType === existing.highestRaceType) {
-            // Same stage, add to the score
-            existing.totalPlace += weightedScore;
-          }
-          // If lower race type, ignore it
-        } else {
-          this.logger.debug(
-            `Car ${lane.carId}: initial stage ${lane.raceType}, score ${weightedScore}`,
-          );
-          carHighestStage.set(lane.carId, {
-            rank: racerRank,
-            highestRaceType: lane.raceType,
-            totalPlace: weightedScore,
-          });
-        }
-      }
-    });
-
-    this.logger.debug(
-      `Car highest stages: ${JSON.stringify(Array.from(carHighestStage.entries()))}`,
-    );
-
-    // Convert to array and sort by highest stage first (descending), then by score within stage (ascending)
-    const sortedResults = Array.from(carHighestStage.entries())
-      .map(([carId, data]) => ({
-        carId,
-        rank: data.rank,
-        raceType: data.highestRaceType,
-        totalPlace: data.totalPlace,
-      }))
-      .sort((a, b) => {
-        // First sort by race type (higher stage is better)
-        if (a.raceType !== b.raceType) {
-          return b.raceType - a.raceType;
-        }
-        // Within same stage, sort by score (lower is better)
-        return a.totalPlace - b.totalPlace;
-      });
-
-    this.logger.debug(`Sorted results: ${JSON.stringify(sortedResults)}`);
-
-    // Return all cars with the best combination (highest stage + best score at that stage)
-    if (sortedResults.length === 0) {
-      this.logger.debug('No results found');
-      return [];
-    }
-
-    const topStage = sortedResults[0].raceType;
-    const topScore = sortedResults[0].totalPlace;
-    this.logger.debug(`Top stage: ${topStage}, Top score: ${topScore}`);
-
-    const finalResults = sortedResults.filter(
-      (result) =>
-        result.raceType === topStage && result.totalPlace === topScore,
+    // Furthest stage first, then lowest total at that stage; dead heats only
+    // break ties within a stage (see pickBestOfTheRest, #116).
+    const best = pickBestOfTheRest(
+      heatLanes.flatMap((lane) =>
+        lane.carId !== null && lane.result !== null && lane.raceType !== null
+          ? [
+              {
+                carId: lane.carId,
+                raceType: lane.raceType,
+                result: lane.result,
+              },
+            ]
+          : [],
+      ),
     );
     this.logger.debug(
-      `Returning ${finalResults.length} results: ${JSON.stringify(finalResults)}`,
+      `Returning ${best.length} results: ${JSON.stringify(best)}`,
     );
 
-    return finalResults;
+    return best.map((r) => ({ ...r, rank }));
   }
 }

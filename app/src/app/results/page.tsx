@@ -6,6 +6,17 @@ import { RankType, RacerType } from "@/lib/api/racers";
 import { RaceType } from "@/lib/api/races";
 import { Leaderboard } from "@/components/results/Leaderboard";
 
+// Best of the Rest is only awarded within the Cub Scout ranks. There is no trophy
+// for siblings or adults, and "cub" is a racer type rather than a rank.
+const BEST_OF_THE_REST_RANKS: RankType[] = [
+  RankType.Lion,
+  RankType.Tiger,
+  RankType.Wolf,
+  RankType.Bear,
+  RankType.Webelos,
+  RankType.AOL,
+];
+
 export default function ResultsPage() {
 
   const [results, setResults] = useState<Record<string, ResultItem[]>>({});
@@ -16,7 +27,7 @@ export default function ResultsPage() {
     let cancelled = false;
     async function load() {
       try {
-        const ranks = Object.values(RankType);
+        const ranks = BEST_OF_THE_REST_RANKS;
         const resultsObj: Record<string, ResultItem[]> = {};
         for (const rank of ranks) {
           try {
@@ -57,7 +68,12 @@ export default function ResultsPage() {
           </div>
         {loading && <div>Loading results...</div>}
         {error && <div className="text-red-600">{error}</div>}
-        <h2 className="text-2xl font-bold mb-8">Best of the rest...</h2>
+        <h2 className="text-2xl font-bold mb-2">Best of the Rest</h2>
+        <p className="text-gray-600 mb-8 max-w-3xl">
+          Recognizes the best car in each Cub Scout rank that did not make the final top 6,
+          so every rank gets a little extra recognition. Cars are ranked by how far they got
+          in the race and how well they placed there.
+        </p>
         {!loading && !error && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                     

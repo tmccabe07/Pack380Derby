@@ -72,50 +72,59 @@ export async function getVotingCategories(): Promise<VotingCategory[]> {
 
 import type { VotingCategory } from "@/types/VotingCategory";
 
-export async function updateVotingCategories(categories: Array<Pick<VotingCategory, "name" | "description">>) {
-  // Fetch existing categories
+// A row from the edit form. Existing categories carry their server id; new
+// rows have none.
+export type VotingCategoryInput = { id?: number; name: string; description: string };
+
+// Saves edits by id, never by name, so renaming a category keeps its votes.
+// This never deletes: removing a category is a separate, confirmed action
+// (deleteVotingCategory), because the server deletes its votes with it (#128).
+export async function updateVotingCategories(categories: VotingCategoryInput[]) {
   const existingRes = await fetchPinewoodAPI(`/api/voting/category`);
   if (!existingRes.ok) throw await errorFromResponse(existingRes, "Failed to fetch existing voting categories");
   const existing = await existingRes.json();
-  const categoryList: { id?: number; name: string; description?: string }[] = Array.isArray(existing)
+  const categoryList: { id: number; name: string; description?: string }[] = Array.isArray(existing)
     ? existing
     : existing.categories || [];
 
-  // Delete categories not in the new list
-  for (const cat of categoryList) {
-    if (!categories.some(c => c.name === cat.name)) {
-      if (cat.id !== undefined) {
-        const res = await fetchPinewoodAPI(`/api/voting/category/${cat.id}`, {
-          method: "DELETE",
-        });
-        if (!res.ok) throw await errorFromResponse(res, `Failed to delete voting category "${cat.name}"`);
-      }
-    }
-  }
-
-  // Create or update categories
   for (const cat of categories) {
-    const existingCat = categoryList.find(c => c.name === cat.name);
+    const existingCat = categoryList.find(c => c.id === cat.id);
     if (!existingCat) {
-      // Create new category
       const res = await fetchPinewoodAPI(`/api/voting/category`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: cat.name, description: cat.description }),
       });
       if (!res.ok) throw await errorFromResponse(res, `Failed to create voting category "${cat.name}"`);
-    } else if (existingCat.description !== cat.description) {
-      // Update description if changed
-      const res = await fetchPinewoodAPI(`/api/voting/category/${existingCat.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ description: cat.description }),
-      });
-      if (!res.ok) throw await errorFromResponse(res, `Failed to update voting category "${cat.name}"`);
+      continue;
     }
+    // Send only what changed.
+    const changes: { name?: string; description?: string } = {};
+    if (existingCat.name !== cat.name) changes.name = cat.name;
+    if ((existingCat.description ?? "") !== cat.description) changes.description = cat.description;
+    if (Object.keys(changes).length === 0) continue;
+    const res = await fetchPinewoodAPI(`/api/voting/category/${existingCat.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(changes),
+    });
+    if (!res.ok) throw await errorFromResponse(res, `Failed to update voting category "${existingCat.name}"`);
   }
 
   // Return what the server has now, not the local list
   return getVotingCategories();
 }
 
+// Deletes a category AND all its votes (server behavior). Callers must confirm first.
+export async function deleteVotingCategory(id: number, name: string) {
+  const res = await fetchPinewoodAPI(`/api/voting/category/${id}`, { method: "DELETE" });
+  if (!res.ok) throw await errorFromResponse(res, `Failed to delete voting category "${name}"`);
+}
+
+// Votes cast per category id, for the delete confirmation. Organizer only.
+export async function getVotingCategoryVoteCounts(): Promise<Record<number, number>> {
+  const res = await fetchPinewoodAPI(`/api/voting/category-with-votes`);
+  if (!res.ok) throw await errorFromResponse(res, "Failed to load vote counts");
+  const categories: { id: number; votes?: unknown[] }[] = await res.json();
+  return Object.fromEntries(categories.map(c => [c.id, c.votes?.length ?? 0]));
+}

@@ -54,3 +54,16 @@ export async function setBestOfTheRestPublished(published: boolean): Promise<boo
   if (!res.ok) throw await errorFromResponse(res, "Failed to change whether Best of the Rest is published");
   return (await res.json()).published;
 }
+
+/**
+ * Organizer only: chooses which tied car wins a Best of the Rest rank, or with
+ * null clears the choice. Publishing is refused while a tie has no winner.
+ */
+export async function setBestOfTheRestWinner(rank: string, carId: number | null): Promise<void> {
+  const res = await fetchPinewoodAPI(`/api/publication/best-of-the-rest/winner/${rank}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ carId }),
+  });
+  if (!res.ok) throw await errorFromResponse(res, "Failed to choose the Best of the Rest winner");
+}

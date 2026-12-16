@@ -37,4 +37,18 @@ export class RankResultsResponseDto {
     description: 'The summed place of all heats for this car, plus 100',
   })
   totalPlace: number;
+
+  @ApiProperty({
+    description:
+      'True when more than one car is tied for the award in this rank',
+    required: false,
+  })
+  tied?: boolean;
+
+  @ApiProperty({
+    description:
+      'Organizers only: whether this tied car is the one chosen as the winner. Absent until a car is chosen.',
+    required: false,
+  })
+  winner?: boolean;
 }

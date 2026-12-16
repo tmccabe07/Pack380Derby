@@ -1,6 +1,9 @@
 import { Controller, Get, Query, Param, Req } from '@nestjs/common';
 import { PublicationService } from '../publication/publication.service';
-import { bestOfTheRestHidden } from '../publication/publication.logic';
+import {
+  applyPick,
+  bestOfTheRestHidden,
+} from '../publication/publication.logic';
 import { Role } from '../common/auth/access';
 import type { RequestWithRole } from '../common/auth/access';
 import { ResultsService } from './results.service';
@@ -111,12 +114,17 @@ export class ResultsController {
     @Param('rank') rank: string,
     @Req() request: RequestWithRole,
   ): Promise<RankResultsResponseDto[]> {
+    const organizer = request.role === Role.Organizer;
     if (
-      request.role !== Role.Organizer &&
+      !organizer &&
       bestOfTheRestHidden(await this.publication.getPublished())
     ) {
       return [];
     }
-    return this.resultsService.getBestOfTheRest(rank);
+    // A tie shows every tied car to organizers, with the chosen winner
+    // flagged. Everyone else sees just the chosen winner (#97).
+    const results = await this.resultsService.getBestOfTheRest(rank);
+    const picks = await this.publication.getBestOfTheRestPicks();
+    return applyPick(results, picks[rank.toLowerCase()], organizer);
   }
 }

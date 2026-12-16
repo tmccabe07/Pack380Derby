@@ -1,5 +1,12 @@
 import { RaceStage } from '../common/types/race.types';
-import { bestOfTheRestHidden, hiddenRounds } from './publication.logic';
+import {
+  applyPick,
+  bestOfTheRestHidden,
+  hiddenRounds,
+  parsePicks,
+  unresolvedTieRanks,
+  validPick,
+} from './publication.logic';
 
 describe('hiddenRounds', () => {
   it('hides every semifinal and final until something is published', () => {
@@ -44,5 +51,60 @@ describe('best of the rest', () => {
     // Publishing the rounds alone doesn't reveal it.
     expect(bestOfTheRestHidden(['cub:20', 'cub:30'])).toBe(true);
     expect(bestOfTheRestHidden(['cub:best'])).toBe(false);
+  });
+});
+
+describe('Best of the Rest ties', () => {
+  const entries = [{ carId: 11 }, { carId: 17 }];
+
+  it('only counts a pick that is still one of the tied cars', () => {
+    expect(validPick([11, 17], 17)).toBe(17);
+    expect(validPick([11, 17], 5)).toBeUndefined();
+    expect(validPick([11], 11)).toBeUndefined();
+    expect(validPick([11, 17], undefined)).toBeUndefined();
+  });
+
+  it('lists ranks whose tie has no valid pick', () => {
+    expect(
+      unresolvedTieRanks(
+        { wolf: [11, 17], bear: [3], tiger: [4, 5], lion: [] },
+        { wolf: 17, tiger: 99 },
+      ),
+    ).toEqual(['tiger']);
+    expect(unresolvedTieRanks({ wolf: [11, 17] }, {})).toEqual(['wolf']);
+  });
+
+  it('flags a tie with no pick on every car', () => {
+    expect(applyPick(entries, undefined, false)).toEqual([
+      { carId: 11, tied: true },
+      { carId: 17, tied: true },
+    ]);
+  });
+
+  it('does not flag a single winner as tied', () => {
+    expect(applyPick([{ carId: 3 }], undefined, true)).toEqual([
+      { carId: 3, tied: false },
+    ]);
+  });
+
+  it('shows organizers every tied car with the pick flagged', () => {
+    expect(applyPick(entries, 17, true)).toEqual([
+      { carId: 11, tied: true, winner: false },
+      { carId: 17, tied: true, winner: true },
+    ]);
+  });
+
+  it('shows everyone else only the picked car', () => {
+    expect(applyPick(entries, 17, false)).toEqual([{ carId: 17, tied: false }]);
+  });
+
+  it('ignores a stale pick', () => {
+    expect(applyPick(entries, 99, false)).toHaveLength(2);
+  });
+
+  it('reads saved picks defensively', () => {
+    expect(parsePicks({ wolf: 17, bear: 'x' })).toEqual({ wolf: 17 });
+    expect(parsePicks(null)).toEqual({});
+    expect(parsePicks([1])).toEqual({});
   });
 });

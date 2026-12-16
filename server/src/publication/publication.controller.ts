@@ -9,6 +9,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PublicationService, RoundPublication } from './publication.service';
 import { SetRoundPublishedDto } from './dto/set-round-published.dto';
+import { SetBestOfTheRestWinnerDto } from './dto/set-best-of-the-rest-winner.dto';
 
 @ApiTags('publication')
 @ApiBearerAuth('bearer')
@@ -43,6 +44,19 @@ export class PublicationController {
     return {
       published: await this.publication.setBestOfTheRest(body.published),
     };
+  }
+
+  @Put('best-of-the-rest/winner/:rank')
+  @ApiOperation({
+    summary: 'Choose the winner of a tied Best of the Rest rank',
+    description:
+      'Organizer only. The car must be one of the cars currently tied for the rank. Send carId null to clear the choice.',
+  })
+  async setBestOfTheRestWinner(
+    @Param('rank') rank: string,
+    @Body() body: SetBestOfTheRestWinnerDto,
+  ): Promise<Record<string, number>> {
+    return this.publication.setBestOfTheRestWinner(rank, body.carId);
   }
 
   @Put(':racerType/:stage')

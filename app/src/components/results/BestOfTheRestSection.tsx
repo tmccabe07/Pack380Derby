@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { fetchBestOfTheRestResults, ResultItem } from "@/lib/api/results";
-import { fetchBestOfTheRestPublished } from "@/lib/api/publication";
+import { fetchBestOfTheRestPublished, setBestOfTheRestWinner } from "@/lib/api/publication";
 import { RankType } from "@/lib/api/racers";
 import PublishBestOfTheRestControl from "./PublishBestOfTheRestControl";
 
@@ -26,6 +26,7 @@ export default function BestOfTheRestSection({ showPublishControl = false }: Bes
   const [published, setPublished] = useState<boolean | null>(null);
   const [results, setResults] = useState<Record<string, ResultItem[]>>({});
   const [loading, setLoading] = useState(true);
+  const [tieError, setTieError] = useState<string | null>(null);
   // Reloads the lists after publishing or unpublishing.
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -54,7 +55,21 @@ export default function BestOfTheRestSection({ showPublishControl = false }: Bes
     return () => { cancelled = true; };
   }, [reloadKey, showPublishControl]);
 
+  async function chooseWinner(rank: string, carId: number | null) {
+    setTieError(null);
+    try {
+      await setBestOfTheRestWinner(rank, carId);
+      setReloadKey(k => k + 1);
+    } catch (err) {
+      setTieError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
   if (!showPublishControl && !published) return null;
+
+  const unresolved = Object.entries(results)
+    .filter(([, items]) => items.length > 1 && !items.some(i => i.winner))
+    .map(([rank]) => rank);
 
   return (
     <section data-testid="best-of-the-rest">
@@ -65,6 +80,12 @@ export default function BestOfTheRestSection({ showPublishControl = false }: Bes
         in the race and how well they placed there.
       </p>
       {showPublishControl && <PublishBestOfTheRestControl onChange={() => setReloadKey(k => k + 1)} />}
+      {showPublishControl && unresolved.length > 0 && (
+        <p className="mb-4 text-sm text-amber-800" data-testid="unresolved-ties">
+          Tied: {unresolved.join(", ")}. Choose the car that won each tie before publishing.
+        </p>
+      )}
+      {tieError && <div className="mb-4 text-sm text-red-600" role="alert">{tieError}</div>}
       {loading ? (
         <div>Loading results...</div>
       ) : (
@@ -81,12 +102,13 @@ export default function BestOfTheRestSection({ showPublishControl = false }: Bes
                       <th className="py-2 px-2 text-left">Place</th>
                       <th className="py-2 px-2 text-left">Car</th>
                       <th className="py-2 px-2 text-left">Racer</th>
+                      {items.length > 1 && <th className="py-2 px-2 text-left">Tie</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {items.map((result: ResultItem, idx: number) => (
                       <tr key={result.carId || idx} className="border-t">
-                        <td className="py-2 px-2">{result.place ?? idx + 1}</td>
+                        <td className="py-2 px-2">{result.place ?? 1}</td>
                         <td className="py-2 px-2">
                           <a href={`/cars/${result.carId}`} className="text-blue-600 hover:underline">
                             {result.car?.name || result.carId}
@@ -97,6 +119,20 @@ export default function BestOfTheRestSection({ showPublishControl = false }: Bes
                             {result.car?.racer?.name || result.racerId}
                           </a>
                         </td>
+                        {items.length > 1 && (
+                          <td className="py-2 px-2" data-testid={`tie-${rank}-${result.carId}`}>
+                            {result.winner ? <span className="font-semibold text-green-700">Winner</span> : <span className="text-amber-700">Tied</span>}
+                            {showPublishControl && (
+                              <button
+                                type="button"
+                                onClick={() => chooseWinner(rank, result.winner ? null : Number(result.carId))}
+                                className="ml-2 px-2 py-1 rounded border bg-white hover:bg-gray-50"
+                              >
+                                {result.winner ? "Clear" : "Choose as winner"}
+                              </button>
+                            )}
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>

@@ -5,7 +5,7 @@ import { RankResultsResponseDto } from './dto/rank-results-response.dto';
 import { UnifiedResultsResponseDto } from './dto/unified-results-response.dto';
 import { HiddenRound } from '../publication/publication.logic';
 import { RaceStage } from '../common/types/race.types';
-import { pickBestOfTheRest } from '../race/scoring/best-of-the-rest';
+import { findBestOfTheRest } from './best-of-the-rest.query';
 import {
   groupRunoffLanes,
   orderFinalStandings,
@@ -237,84 +237,6 @@ export class ResultsService {
 
   async getBestOfTheRest(rank: string): Promise<RankResultsResponseDto[]> {
     this.logger.debug(`getBestOfTheRest called with rank: ${rank}`);
-
-    // Get all car IDs that are in the finals race (raceType 30) for racers with the specified rank
-    const finalCarIds = await this.prisma.heatLane.findMany({
-      select: {
-        carId: true,
-      },
-      where: {
-        raceType: 30, // Finals race type
-        car: {
-          racer: {
-            rank: rank,
-          },
-        },
-      },
-      distinct: ['carId'],
-    });
-
-    const finalsCarIdSet = new Set(
-      finalCarIds.map((lane) => lane.carId).filter((id) => id !== null),
-    );
-    this.logger.debug(
-      `Finals car IDs (excluded): ${JSON.stringify(Array.from(finalsCarIdSet))}`,
-    );
-
-    // Get all heat lanes for cars whose racers have the specified rank, excluding finals cars
-    const heatLanes = await this.prisma.heatLane.findMany({
-      select: {
-        carId: true,
-        result: true,
-        raceType: true,
-        car: {
-          select: {
-            racer: {
-              select: {
-                rank: true,
-              },
-            },
-          },
-        },
-      },
-      where: {
-        result: {
-          not: 0,
-        },
-        carId: {
-          notIn: Array.from(finalsCarIdSet),
-        },
-        car: {
-          racer: {
-            rank: rank,
-          },
-        },
-      },
-    });
-
-    this.logger.debug(
-      `Found ${heatLanes.length} heat lanes for non-finals cars`,
-    );
-
-    // Furthest stage first, then lowest total at that stage; dead heats only
-    // break ties within a stage (see pickBestOfTheRest, #116).
-    const best = pickBestOfTheRest(
-      heatLanes.flatMap((lane) =>
-        lane.carId !== null && lane.result !== null && lane.raceType !== null
-          ? [
-              {
-                carId: lane.carId,
-                raceType: lane.raceType,
-                result: lane.result,
-              },
-            ]
-          : [],
-      ),
-    );
-    this.logger.debug(
-      `Returning ${best.length} results: ${JSON.stringify(best)}`,
-    );
-
-    return best.map((r) => ({ ...r, rank }));
+    return findBestOfTheRest(this.prisma, rank);
   }
 }

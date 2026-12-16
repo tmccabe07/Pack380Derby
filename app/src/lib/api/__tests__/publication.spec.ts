@@ -5,7 +5,7 @@ vi.mock("../api", () => ({ fetchPinewoodAPI: vi.fn() }));
 import { fetchPinewoodAPI } from "../api";
 import { RaceType } from "../races";
 import { RacerType } from "../racers";
-import { fetchPublication, isPublishableStage, setRoundPublished } from "../publication";
+import { fetchPublication, isPublishableStage, setBestOfTheRestWinner, setRoundPublished } from "../publication";
 
 const mockFetch = vi.mocked(fetchPinewoodAPI);
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
@@ -38,5 +38,19 @@ describe("results publication API (#97)", () => {
   it("passes on the server's reason when publishing is refused", async () => {
     mockFetch.mockResolvedValue(fail(400, "The cub final still has 2 unscored heats. Score them before publishing."));
     await expect(setRoundPublished(RacerType.CUB, RaceType.Final, true)).rejects.toThrow(/unscored heats/);
+  });
+
+  it("chooses and clears the winner of a tied Best of the Rest rank", async () => {
+    mockFetch.mockResolvedValue(ok({}));
+    await setBestOfTheRestWinner("wolf", 17);
+    await setBestOfTheRestWinner("wolf", null);
+    expect(mockFetch.mock.calls[0][0]).toBe("/api/publication/best-of-the-rest/winner/wolf");
+    expect(JSON.parse(String(mockFetch.mock.calls[0][1]?.body))).toEqual({ carId: 17 });
+    expect(JSON.parse(String(mockFetch.mock.calls[1][1]?.body))).toEqual({ carId: null });
+  });
+
+  it("passes on the server's reason when the car isn't tied", async () => {
+    mockFetch.mockResolvedValue(fail(400, "Car 5 isn't tied for wolf Best of the Rest."));
+    await expect(setBestOfTheRestWinner("wolf", 5)).rejects.toThrow(/isn't tied/);
   });
 });

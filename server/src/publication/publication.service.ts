@@ -2,8 +2,14 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RaceService } from '../race/race.service';
 import { RaceStage } from '../common/types/race.types';
+import { findBestOfTheRest } from '../results/best-of-the-rest.query';
 import {
   BEST_OF_THE_REST_KEY,
+  BestOfTheRestPicks,
+  CUB_RANKS,
+  parsePicks,
+  unresolvedTieRanks,
+  validPick,
   DIVISIONS,
   HiddenRound,
   PUBLISHABLE_STAGES,
@@ -104,6 +110,7 @@ export class PublicationService {
     if (published) {
       await this.requireSettled('cub', RaceStage.SEMIFINAL);
       await this.requireSettled('cub', RaceStage.FINAL);
+      await this.requireTiesPicked();
     }
     const next = published
       ? [...new Set([...current, BEST_OF_THE_REST_KEY])]
@@ -113,6 +120,66 @@ export class PublicationService {
       data: { publishedResults: next },
     });
     return published;
+  }
+
+  async getBestOfTheRestPicks(): Promise<BestOfTheRestPicks> {
+    const row = await this.prisma.competitionConfig.findUnique({
+      where: { id: CONFIG_ID },
+      select: { bestOfTheRestWinners: true },
+    });
+    return parsePicks(row?.bestOfTheRestWinners);
+  }
+
+  /**
+   * Chooses (or with null, clears) the winner of a tied rank. The car must be
+   * one of the cars currently tied for that rank.
+   */
+  async setBestOfTheRestWinner(
+    rank: string,
+    carId: number | null,
+  ): Promise<BestOfTheRestPicks> {
+    const name = rank.toLowerCase();
+    if (!(CUB_RANKS as readonly string[]).includes(name)) {
+      throw new BadRequestException(
+        `Best of the Rest is awarded in the cub ranks: ${CUB_RANKS.join(', ')}.`,
+      );
+    }
+    const picks = await this.getBestOfTheRestPicks();
+    if (carId === null) {
+      delete picks[name];
+    } else {
+      const tied = (await findBestOfTheRest(this.prisma, name)).map(
+        (r) => r.carId,
+      );
+      if (validPick(tied, carId) === undefined) {
+        throw new BadRequestException(
+          `Car ${carId} isn't tied for ${name} Best of the Rest. Pick one of the tied cars.`,
+        );
+      }
+      picks[name] = carId;
+    }
+    await this.prisma.competitionConfig.update({
+      where: { id: CONFIG_ID },
+      data: { bestOfTheRestWinners: picks },
+    });
+    return picks;
+  }
+
+  /** Every tied rank needs a chosen winner before Best of the Rest is announced. */
+  private async requireTiesPicked(): Promise<void> {
+    const picks = await this.getBestOfTheRestPicks();
+    const carIdsByRank: Record<string, number[]> = {};
+    for (const rank of CUB_RANKS) {
+      carIdsByRank[rank] = (await findBestOfTheRest(this.prisma, rank)).map(
+        (r) => r.carId,
+      );
+    }
+    const unresolved = unresolvedTieRanks(carIdsByRank, picks);
+    if (unresolved.length > 0) {
+      throw new BadRequestException(
+        `${unresolved.join(', ')} ${unresolved.length === 1 ? 'has a tie' : 'have ties'} for Best of the Rest. Choose the winner of each tie on the organizer results page before publishing.`,
+      );
+    }
   }
 
   /** A round can't be published while it still has unscored heats or ties to break. */

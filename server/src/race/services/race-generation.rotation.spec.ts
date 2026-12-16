@@ -43,6 +43,7 @@ function setup(
       ),
     },
     race: {
+      count: jest.fn(() => Promise.resolve(existing.length)),
       findMany: jest.fn(() => Promise.resolve(existing)),
       findFirst: jest.fn(() => Promise.resolve(later)),
     },
@@ -82,6 +83,15 @@ describe('RaceGenerationService lane rotation (#98)', () => {
     }
     expect(lanesByCar.size).toBe(60);
     for (const set of lanesByCar.values()) expect(set.size).toBe(3);
+  });
+
+  it('refuses to stack rotation rounds on existing preliminary races', async () => {
+    const row: Row = { lane: 1, carId: 1, heatId: 0, raceId: 1, result: null };
+    const { service, tx } = setup(4, [{ id: 1, raceName: 'p', lane: [row] }]);
+    await expect(
+      service.createPreliminaryRounds(RacerType.CUB, 3),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(tx.race.create).not.toHaveBeenCalled();
   });
 
   it('regenerates only unscored rounds and keeps scored lanes as history', async () => {

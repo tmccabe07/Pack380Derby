@@ -68,6 +68,17 @@ export class RaceGenerationService {
     racerType: RacerType,
     rounds: number,
   ): Promise<Race[]> {
+    // Rotation plans every round together, so a second batch on top of an
+    // existing one would be scheduled blind to it. Late entries use
+    // regeneratePreliminaryRounds instead.
+    const existing = await this.prisma.race.count({
+      where: { raceType: RaceStage.PRELIMINARY, racerType },
+    });
+    if (existing > 0) {
+      throw new ConflictException(
+        `This division already has ${existing} preliminary race(s). Delete them first to start again, or regenerate the unscored rounds to add a late entry.`,
+      );
+    }
     const cars = await this.findPreliminaryCars(racerType);
     const schedule = scheduleLaneRotation({
       cars: cars.map((c) => c.id),

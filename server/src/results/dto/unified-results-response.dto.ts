@@ -27,7 +27,7 @@ export class UnifiedResultsResponseDto {
   @ApiProperty({
     example: 10,
     description:
-      'Race type code (10=preliminary, 20=semi, 30=final, 40=preliminarydeadheat, 50=semideadheat). Null when aggregating across all race types.',
+      'Race type code (10=preliminary, 20=semi, 30=final, 40=preliminarydeadheat, 50=semideadheat, 60=final run-off). Null when aggregating across all race types.',
     required: false,
     nullable: true,
   })
@@ -39,4 +39,12 @@ export class UnifiedResultsResponseDto {
       'The weighted total place of all heats for this car (result * 100 for each heat, summed)',
   })
   weightedTotal: number;
+
+  @ApiProperty({
+    example: 3,
+    description:
+      'Place in the final, using run-offs to break ties. Cars still tied share a place. Only set when filtering by raceType 30.',
+    required: false,
+  })
+  place?: number;
 }

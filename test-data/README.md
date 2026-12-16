@@ -37,7 +37,7 @@ Contains 11 test cars, one for each racer (racerIds 1-11).
 ## Race Configuration & Results
 
 Create 3 preliminary races. 
-Each preliminary race should have 2 heats, with 1 blank car added in one of them. 
+Each preliminary race should have 2 heats, one of them with an empty lane. 
 
 To test happy path:
 Update the results such that 6 cars advance without a deadheat. 

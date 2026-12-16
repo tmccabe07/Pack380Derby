@@ -53,10 +53,7 @@ export async function fetchCarsByRank(rank: RankType): Promise<Car[]> {
     throw await errorFromResponse(res, `Failed to fetch cars for rank: ${rank}`);
   }
   const cars: Car[] = await res.json();
-  const results = await Promise.all(cars.map(enrichCar));
-  // Filter out cars where the name is "blank"
-  const filteredResults = results.filter(car => car.name.toLowerCase() !== "blank");
-  return filteredResults;
+  return Promise.all(cars.map(enrichCar));
 }
 
 /**
@@ -70,10 +67,7 @@ export async function fetchCarsByRacerType(type: RacerType): Promise<Car[]> {
     throw await errorFromResponse(res, `Failed to fetch cars for racer type: ${type}`);
   }
   const cars: Car[] = await res.json();
-  const results = await Promise.all(cars.map(enrichCar));
-  // Filter out cars where the name is "blank"
-  const filteredResults = results.filter(car => car.name.toLowerCase() !== "blank");
-  return filteredResults;
+  return Promise.all(cars.map(enrichCar));
 
 }
 
@@ -113,10 +107,7 @@ export async function fetchCars(racerId?: string) {
     throw await errorFromResponse(res, "Failed to fetch cars");
   }
   const cars: Car[] = await res.json();
-  const results = await Promise.all(cars.map(enrichCar));
-  // Filter out cars where the name is "blank"
-  const filteredResults = results.filter(car => car.name.toLowerCase() !== "blank");
-  return filteredResults;
+  return Promise.all(cars.map(enrichCar));
 }
 
 /**

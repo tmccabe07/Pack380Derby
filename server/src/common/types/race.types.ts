@@ -6,6 +6,8 @@ export enum RaceStage {
   FINAL = 30,
   PRELIM_DEADHEAT = 40,
   SEMI_DEADHEAT = 50,
+  // Run-off to break ties for a place in the final (#87)
+  FINAL_DEADHEAT = 60,
 }
 
 export enum RacerType {

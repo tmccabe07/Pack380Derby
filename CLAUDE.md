@@ -33,9 +33,9 @@ cp env.example .env              # Windows: copy env.example .env
 
 The server needs **both** env files:
 - `server/.env` is read by the Prisma CLI (`npm run db:migrate`, `db:generate`). Needs `DATABASE_URL`.
-- `server/dev.env` is read at runtime by `npm run start:dev`. Needs `DATABASE_URL` and `API_BEARER_TOKEN`.
+- `server/dev.env` is read at runtime by `npm run start:dev`. Needs `DATABASE_URL`, `API_BEARER_TOKEN` (participant password) and `ORGANIZER_TOKEN` (organizer password). They must differ, or the server won't start.
 
-**The tokens must match:** `NEXT_PUBLIC_DERBY_API_TOKEN` in `app/.env` must equal `API_BEARER_TOKEN` in `server/dev.env`, or every API call returns 401.
+You log in to the app with one of those two passwords; `app/.env` holds no token. Routes that change data are organizer only unless marked `@ParticipantAllowed()`. See `SETUP_AUTHENTICATION.md`.
 
 Then run `npm run db:migrate` in `server/`, and `npm run start:all` at the root to start both server and app.
 

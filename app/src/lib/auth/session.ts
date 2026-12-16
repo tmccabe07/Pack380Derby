@@ -1,21 +1,33 @@
-// import md5 from "md5";
+import type { Role } from "@/lib/api/auth";
 
-export function getSessionPassword() {
+// The password someone typed at login, sent as the API bearer token.
+// The organizer password goes in sessionStorage so it's forgotten when the tab
+// or browser closes (the check-in laptop may be shared). The participant
+// password goes in localStorage so families on phones stay logged in; it's
+// shared with everyone anyway.
+const PARTICIPANT_KEY = "shared_password";
+const ORGANIZER_KEY = "organizer_password";
+
+export function getSessionPassword(): string | null {
   if (typeof window === "undefined") return null;
-  return window.localStorage.getItem("shared_password");
+  return (
+    window.sessionStorage.getItem(ORGANIZER_KEY) ||
+    window.localStorage.getItem(PARTICIPANT_KEY)
+  );
 }
 
-export function setSessionPassword(password: string) {
+export function setSessionPassword(password: string, role: Role) {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem("shared_password", password);
+  clearSessionPassword();
+  if (role === "organizer") {
+    window.sessionStorage.setItem(ORGANIZER_KEY, password);
+  } else {
+    window.localStorage.setItem(PARTICIPANT_KEY, password);
+  }
 }
 
 export function clearSessionPassword() {
   if (typeof window === "undefined") return;
-  window.localStorage.removeItem("shared_password");
-}
-
-export function getApiAuthToken(password: string, /*apiToken: string*/) {
-//   return md5(password + apiToken);
-    return (password);
+  window.sessionStorage.removeItem(ORGANIZER_KEY);
+  window.localStorage.removeItem(PARTICIPANT_KEY);
 }

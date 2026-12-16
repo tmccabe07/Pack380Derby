@@ -26,7 +26,7 @@ export class RankResultsResponseDto {
   @ApiProperty({
     example: 10,
     description:
-      'Race type code (10=preliminary, 20=semi, 30=final, 40=preliminarydeadheat, 50=semideadheat). Null when aggregating across all race types.',
+      'Race type code (10=preliminary, 20=semi, 30=final, 40=preliminarydeadheat, 50=semideadheat, 60=final run-off). Null when aggregating across all race types.',
     required: false,
     nullable: true,
   })
@@ -37,4 +37,18 @@ export class RankResultsResponseDto {
     description: 'The summed place of all heats for this car, plus 100',
   })
   totalPlace: number;
+
+  @ApiProperty({
+    description:
+      'True when more than one car is tied for the award in this rank',
+    required: false,
+  })
+  tied?: boolean;
+
+  @ApiProperty({
+    description:
+      'Organizers only: whether this tied car is the one chosen as the winner. Absent until a car is chosen.',
+    required: false,
+  })
+  winner?: boolean;
 }

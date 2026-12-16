@@ -1,4 +1,12 @@
-import { IsString, IsNotEmpty, IsInt, IsIn } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsInt,
+  IsIn,
+  IsOptional,
+  Min,
+  Max,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateRaceDto {
@@ -24,4 +32,29 @@ export class CreateRaceDto {
   })
   @IsNotEmpty()
   racerType: string;
+
+  @ApiProperty({
+    example: 'rotation',
+    description:
+      'Preliminary only. rotation builds every round at once so each car runs a different lane in every round (while rounds <= lanes); random (the default) creates one independently shuffled race.',
+    required: false,
+    enum: ['random', 'rotation'],
+  })
+  @IsOptional()
+  @IsIn(['random', 'rotation'], {
+    message: 'laneMode must be one of: random, rotation',
+  })
+  laneMode?: 'random' | 'rotation';
+
+  @ApiProperty({
+    example: 3,
+    description:
+      'Preliminary rotation only: how many rounds to create, 1 to 12. Defaults to 3.',
+    required: false,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  rounds?: number;
 }

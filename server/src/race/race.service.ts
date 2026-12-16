@@ -1,4 +1,9 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ConflictException,
+  Logger,
+} from '@nestjs/common';
 import { CreateRaceDto } from './dto/create-race.dto';
 import { UpdateRaceDto } from './dto/update-race.dto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -8,6 +13,27 @@ import { RaceProgressionService } from './services/race-progression.service';
 import { RaceGenerationService } from './services/race-generation.service';
 import { CompetitionService } from '../competition/competition.service';
 import { errorMessage } from '../common/utils/error';
+import {
+  describeIncompleteHeats,
+  findIncompleteHeats,
+  HeatRef,
+} from './scoring/incomplete-heats';
+import {
+  findUnbrokenTies,
+  groupRunoffLanes,
+  orderFinalStandings,
+  RunoffRace,
+  runoffHeatPlaces,
+} from './scoring/final-standings';
+import { FinalStatusResponseDto } from './dto/final-status-response.dto';
+import {
+  checkHeatResults,
+  nextUnscoredHeat,
+  SubmittedResult,
+} from './scoring/heat-results';
+
+/** Preliminary runs per car, decided for the January 30 derby (#98). */
+const DEFAULT_PRELIMINARY_ROUNDS = 3;
 
 @Injectable()
 export class RaceService {
@@ -32,13 +58,50 @@ export class RaceService {
     // Create the PRELIMINARY race - this is the starting point
     if (targetStage === RaceStage.PRELIMINARY) {
       this.logger.debug('createRaceAndHeats: creating preliminary race');
+      if (createRaceDto.laneMode === 'rotation') {
+        // All rounds at once (#98). The first round is returned so the caller
+        // can open the stage; the rest follow it in the race list.
+        const rounds = await this.generator.createPreliminaryRounds(
+          racerType as RacerType,
+          createRaceDto.rounds ?? DEFAULT_PRELIMINARY_ROUNDS,
+        );
+        return rounds[0];
+      }
       return this.generator.createPreliminaryRace(racerType as RacerType);
+    }
+
+    // Once a division has a final, asking for the final again means breaking
+    // its ties with a run-off (#87), the same way asking for the next stage
+    // again is how a dead heat gets used.
+    if (targetStage === RaceStage.FINAL) {
+      const existingFinal = await this.prisma.race.findFirst({
+        where: { raceType: RaceStage.FINAL, racerType: racerType },
+      });
+      if (existingFinal) {
+        return this.createFinalRunoff(racerType as RacerType);
+      }
     }
 
     // For all other stages, we need to get results from the previous stage
     const previousStage = this.progression.getPreviousStage(targetStage);
     if (!previousStage) {
       throw new Error(`Cannot create ${targetStage}: no previous stage found`);
+    }
+
+    // Nobody advances until every heat of the previous stage, and its dead
+    // heat if there is one, has a place for every lane. An unscored lane would
+    // otherwise total 0, the best possible score (#85).
+    const deadheatStage = this.progression.getDeadheatStage(previousStage);
+    const incomplete: Array<{ stage: number; heats: HeatRef[] }> = [];
+    for (const stage of [previousStage, deadheatStage]) {
+      if (!stage) continue;
+      const heats = await this.findUnscoredHeats(stage, racerType);
+      if (heats.length > 0) incomplete.push({ stage, heats });
+    }
+    if (incomplete.length > 0) {
+      throw new BadRequestException(
+        describeIncompleteHeats(targetStage, incomplete),
+      );
     }
 
     // Calculate who advances to the target stage
@@ -49,8 +112,8 @@ export class RaceService {
     );
     this.logger.debug(`advancingCount for ${targetStage}: ${advancingCount}`);
 
-    // Check if deadheat exists and has results
-    const deadheatStage = this.progression.getDeadheatStage(previousStage);
+    // Check if a deadheat exists. The check above guarantees that if it does,
+    // it is fully scored, so its results can be used.
     let hasDeadheatResults = false;
 
     if (deadheatStage) {
@@ -177,6 +240,135 @@ export class RaceService {
     }
   }
 
+  /**
+   * Creates a run-off for every group of cars still tied for a place in the
+   * final. The final and any earlier run-offs must be fully scored first.
+   */
+  private async createFinalRunoff(racerType: RacerType): Promise<Race> {
+    const incomplete: Array<{ stage: number; heats: HeatRef[] }> = [];
+    for (const stage of [RaceStage.FINAL, RaceStage.FINAL_DEADHEAT]) {
+      const heats = await this.findUnscoredHeats(stage, racerType);
+      if (heats.length > 0) incomplete.push({ stage, heats });
+    }
+    if (incomplete.length > 0) {
+      throw new BadRequestException(
+        describeIncompleteHeats(RaceStage.FINAL_DEADHEAT, incomplete),
+      );
+    }
+
+    const finalResults = await this.getStageResultsOnly(
+      RaceStage.FINAL,
+      racerType,
+    );
+    const runoffs = await this.getRunoffRaces(racerType);
+    const ties = findUnbrokenTies(finalResults, runoffs);
+    this.logger.debug(
+      `unbroken ties in ${racerType} final: ${JSON.stringify(ties)}`,
+    );
+
+    if (ties.length === 0) {
+      throw new BadRequestException(
+        `The ${racerType} final already exists and has no ties, so no run-off is needed. Every car has a place.`,
+      );
+    }
+    return this.generator.createFinalRunoffRace(ties, racerType);
+  }
+
+  /** Whether the organizer has published this division's final (#97). */
+  async isFinalPublished(racerType: string): Promise<boolean> {
+    const row = await this.prisma.competitionConfig.findUnique({
+      where: { id: 1 },
+      select: { publishedResults: true },
+    });
+    return (row?.publishedResults ?? []).includes(
+      `${racerType}:${RaceStage.FINAL}`,
+    );
+  }
+
+  /**
+   * Where a division's final stands, so the app can tell an organizer when a
+   * run-off is needed and which places each run-off heat decides (#87).
+   */
+  async getFinalStatus(racerType: string): Promise<FinalStatusResponseDto> {
+    const final = await this.prisma.race.findFirst({
+      where: { raceType: RaceStage.FINAL, racerType: racerType },
+    });
+    if (!final) return { nextStep: 'no-final', ties: [], runoffHeats: [] };
+
+    const finalResults = await this.getStageResultsOnly(
+      RaceStage.FINAL,
+      racerType,
+    );
+    const runoffs = await this.getRunoffRaces(racerType);
+    const runoffLanes = await this.prisma.heatLane.findMany({
+      where: { raceType: RaceStage.FINAL_DEADHEAT, racerType: racerType },
+      select: { raceId: true, heatId: true, carId: true },
+    });
+    const runoffHeats = runoffHeatPlaces(finalResults, runoffs, runoffLanes);
+
+    if ((await this.findUnscoredHeats(RaceStage.FINAL, racerType)).length) {
+      // Unscored lanes count as 0, so ties mean nothing yet.
+      return { nextStep: 'score-final', ties: [], runoffHeats };
+    }
+
+    const tiedGroups = orderFinalStandings(finalResults, runoffs).filter(
+      (s) => s.carIds.length > 1,
+    );
+    const cars = await this.prisma.car.findMany({
+      where: { id: { in: tiedGroups.flatMap((g) => g.carIds) } },
+      select: { id: true, name: true, racer: { select: { name: true } } },
+    });
+    const carById = new Map(cars.map((c) => [c.id, c]));
+    const ties = tiedGroups.map(({ place, carIds }) => ({
+      fromPlace: place,
+      toPlace: place + carIds.length - 1,
+      cars: carIds.map((carId) => ({
+        carId,
+        carName: carById.get(carId)?.name ?? `Car ${carId}`,
+        racerName: carById.get(carId)?.racer?.name ?? null,
+      })),
+    }));
+
+    const runoffUnscored = (
+      await this.findUnscoredHeats(RaceStage.FINAL_DEADHEAT, racerType)
+    ).length;
+    const nextStep = runoffUnscored
+      ? 'score-runoff'
+      : ties.length
+        ? 'create-runoff'
+        : 'done';
+    return { nextStep, ties, runoffHeats };
+  }
+
+  /** Totals per car for each final run-off race in a division. */
+  async getRunoffRaces(racerType: string): Promise<RunoffRace[]> {
+    const lanes = await this.prisma.heatLane.findMany({
+      where: {
+        raceType: RaceStage.FINAL_DEADHEAT,
+        racerType: racerType,
+        result: { not: null },
+      },
+      select: { raceId: true, carId: true, result: true },
+    });
+    return groupRunoffLanes(lanes);
+  }
+
+  /** Heats in a stage with a lane that has no result yet. */
+  async findUnscoredHeats(
+    stage: RaceStage,
+    racerType: string,
+  ): Promise<HeatRef[]> {
+    const lanes = await this.prisma.heatLane.findMany({
+      where: {
+        raceType: stage,
+        racerType: racerType,
+        result: null,
+      },
+      select: { raceId: true, heatId: true, result: true },
+    });
+    return findIncompleteHeats(lanes);
+  }
+
   async findAll() {
     return this.prisma.race.findMany({
       orderBy: [
@@ -248,6 +440,80 @@ export class RaceService {
     });
   }
 
+  /**
+   * Saves the places for every car in one heat together (#88). Either every
+   * lane is updated or, if the input is invalid or the database write fails,
+   * none are. Returns null if the heat doesn't exist.
+   */
+  async saveHeatResults(
+    raceId: number,
+    heatId: number,
+    results: SubmittedResult[],
+  ) {
+    const lanes = await this.prisma.heatLane.findMany({
+      where: { raceId, heatId },
+      select: { id: true },
+    });
+    if (lanes.length === 0) return null;
+
+    const problem = checkHeatResults(
+      lanes.map((l) => l.id),
+      results,
+    );
+    if (problem) throw new BadRequestException(problem);
+
+    await this.prisma.$transaction(
+      results.map(({ laneId, result }) =>
+        this.prisma.heatLane.update({
+          where: { id: laneId },
+          data: { result },
+        }),
+      ),
+    );
+    return this.findHeatLanesByHeatAndRace(heatId, raceId);
+  }
+
+  /**
+   * The next heat to score after this one, in the same stage and division
+   * (#88). Returns undefined if the race doesn't exist, null if every other
+   * heat is scored.
+   */
+  async findNextUnscoredHeat(
+    raceId: number,
+    heatId: number,
+  ): Promise<HeatRef | null | undefined> {
+    const race = await this.findOne(raceId);
+    if (!race) return undefined;
+    const unscored = await this.findUnscoredHeats(
+      race.raceType as RaceStage,
+      race.racerType,
+    );
+    return nextUnscoredHeat(unscored, { raceId, heatId });
+  }
+
+  /**
+   * Races in the same division created after this one from its results: the
+   * next stage, or a dead heat or run-off for its ties. Changing this race's
+   * places doesn't change who is in them, so the app warns the scorer (#88).
+   * Returns null if the race doesn't exist.
+   */
+  async findRacesBuiltFrom(raceId: number): Promise<Race[] | null> {
+    const race = await this.findOne(raceId);
+    if (!race) return null;
+    const stages = this.progression.getStagesBuiltFrom(
+      race.raceType as RaceStage,
+    );
+    if (stages.length === 0) return [];
+    return this.prisma.race.findMany({
+      where: {
+        id: { gt: race.id },
+        racerType: race.racerType,
+        raceType: { in: stages },
+      },
+      orderBy: [{ id: 'asc' }],
+    });
+  }
+
   async findRoundByRaceType(raceType: number) {
     return await this.prisma.race.findMany({
       where: {
@@ -276,9 +542,6 @@ export class RaceService {
       where: {
         raceType: stage,
         racerType: racerType,
-        car: {
-          name: { not: 'blank' }, // Exclude blank cars
-        },
       },
       select: {
         carId: true,
@@ -308,9 +571,6 @@ export class RaceService {
         where: {
           raceType: deadheatStage,
           racerType: racerType,
-          car: {
-            name: { not: 'blank' },
-          },
         },
         select: {
           carId: true,
@@ -353,9 +613,6 @@ export class RaceService {
       where: {
         raceType: stage,
         racerType: racerType,
-        car: {
-          name: { not: 'blank' }, // Exclude blank cars
-        },
       },
       select: {
         carId: true,
@@ -411,18 +668,29 @@ export class RaceService {
       return null;
     }
 
-    // Delete associated HeatLane records first due to foreign key constraint
-    await this.prisma.heatLane.deleteMany({
-      where: {
-        raceId: id,
-      },
-    });
+    // A later stage, dead heat or run-off was built from this race's places,
+    // so deleting it would leave them without their source (#94). Delete the
+    // later races first.
+    const later = (await this.findRacesBuiltFrom(id)) ?? [];
+    if (later.length > 0) {
+      const names = later.map((r) => `race ${r.id} (${r.raceName})`).join(', ');
+      throw new ConflictException(
+        `Race ${id} can't be deleted because ${names} was created from it. Delete that first.`,
+      );
+    }
 
-    return await this.prisma.race.delete({
-      where: {
-        id: id,
-      },
-    });
+    // Heat lanes reference the race, so remove them in the same transaction:
+    // a failure can't leave a race with half its heats.
+    const [, deleted] = await this.prisma.$transaction([
+      this.prisma.heatLane.deleteMany({ where: { raceId: id } }),
+      this.prisma.race.delete({ where: { id } }),
+    ]);
+    return deleted;
+  }
+
+  /** Rebuilds the unscored preliminary rounds, for a late entry (#98). */
+  regeneratePreliminaryRounds(racerType: RacerType): Promise<Race[]> {
+    return this.generator.regeneratePreliminaryRounds(racerType);
   }
 
   async clearRaceTable(): Promise<string> {

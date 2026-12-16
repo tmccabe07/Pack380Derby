@@ -6,7 +6,11 @@
 // purpose, update the expectation here in the same PR.
 import { isDeepStrictEqual } from 'node:util';
 
-export async function runChecks(base, token) {
+// tokens: { participant, organizer }. Setup and race flows use the organizer
+// token; the auth checks below cover what participants can and cannot do.
+// db: { sql(statement), script(name, ...args) } act on the smoke database
+// directly (see run.mjs); script returns a promise of whether it succeeded.
+export async function runChecks(base, tokens, { sql, script }) {
   const results = [];
   const check = (name, actual, expected) => {
     const pass = isDeepStrictEqual(actual, expected);
@@ -18,7 +22,8 @@ export async function runChecks(base, token) {
     }
   };
 
-  const auth = { Authorization: `Bearer ${token}` };
+  const auth = { Authorization: `Bearer ${tokens.organizer}` };
+  const participant = { Authorization: `Bearer ${tokens.participant}` };
   async function call(method, path, body, headers = auth) {
     const init = { method, headers: { ...headers } };
     if (body instanceof FormData) init.body = body;
@@ -63,7 +68,7 @@ export async function runChecks(base, token) {
     'auth: non-Bearer scheme is rejected',
     (
       await call('GET', '/api/racer', undefined, {
-        Authorization: `Basic ${token}`,
+        Authorization: `Basic ${tokens.organizer}`,
       })
     ).status,
     401,
@@ -72,6 +77,48 @@ export async function runChecks(base, token) {
     'auth: valid token is accepted',
     (await call('GET', '/api/racer')).status,
     200,
+  );
+  check(
+    'auth: roles are reported',
+    [
+      (await call('GET', '/api/auth/me')).json?.role,
+      (await call('GET', '/api/auth/me', undefined, participant)).json?.role,
+    ],
+    ['organizer', 'participant'],
+  );
+  check(
+    'auth: participant can read',
+    (await call('GET', '/api/racer', undefined, participant)).status,
+    200,
+  );
+  check(
+    'auth: participant cannot create a racer',
+    (
+      await call(
+        'POST',
+        '/api/racer',
+        { name: 'Smoke Intruder', den: '1', rank: 'lion', racerType: 'cub' },
+        participant,
+      )
+    ).status,
+    403,
+  );
+  check(
+    'auth: participant cannot change competition config',
+    (
+      await call(
+        'PUT',
+        '/api/competition/config',
+        { numLanes: 4, usableLanes: [1, 2, 3, 4] },
+        participant,
+      )
+    ).status,
+    403,
+  );
+  check(
+    'auth: participant cannot read vote totals',
+    (await call('GET', '/api/voting', undefined, participant)).status,
+    403,
   );
 
   // --- Competition config: 4 lanes, so 8 cars reach the semifinal and 4 the final
@@ -219,6 +266,93 @@ export async function runChecks(base, token) {
     (await call('DELETE', '/api/voting/99999')).status,
     404,
   );
+  // --- People's Choice (#189): tie, override, publish, public winners.
+  {
+    const cars = (await call('GET', '/api/car')).json;
+    const racers = (await call('GET', '/api/racer')).json;
+    const cat = (
+      await call('POST', '/api/voting/category', { name: 'Smoke People Choice' })
+    ).json;
+    const [carA, carB] = cars;
+    // One vote each from two voters: a tie for first.
+    for (const [voter, car] of [
+      [racers[0], carA],
+      [racers[1], carB],
+    ]) {
+      await call('POST', '/api/voting', {
+        voterId: voter.id,
+        carId: car.id,
+        categoryId: cat.id,
+        score: 1,
+      });
+    }
+    const resultFor = async () =>
+      (await call('GET', '/api/voting/results')).json.find(
+        (r) => r.categoryId === cat.id,
+      );
+    const tied = await resultFor();
+    check(
+      "people's choice: a tie has no winner",
+      [tied.tie, tied.winnerCarId],
+      [true, null],
+    );
+    check(
+      "people's choice: a tie cannot be published",
+      (await call('PUT', `/api/voting/category/${cat.id}/published`, { published: true })).status,
+      400,
+    );
+    check(
+      "people's choice: participants cannot see the results or change anything",
+      [
+        (await call('GET', '/api/voting/results', undefined, participant)).status,
+        (
+          await call('PUT', `/api/voting/category/${cat.id}/winner`, { carId: carA.id }, participant)
+        ).status,
+        (
+          await call('PUT', `/api/voting/category/${cat.id}/published`, { published: true }, participant)
+        ).status,
+      ],
+      [403, 403, 403],
+    );
+    await call('PUT', `/api/voting/category/${cat.id}/winner`, {
+      carId: carB.id,
+      note: 'Tie broken by the committee',
+    });
+    check(
+      "people's choice: the override is the winner",
+      (await resultFor()).winnerCarId,
+      carB.id,
+    );
+    check(
+      "people's choice: nothing is public before publishing",
+      (await call('GET', '/api/voting/winners', undefined, participant)).json.some(
+        (w) => w.categoryId === cat.id,
+      ),
+      false,
+    );
+    check(
+      "people's choice: participants do not see the override in the category list",
+      (await call('GET', '/api/voting/category', undefined, participant)).json.find(
+        (c) => c.id === cat.id,
+      ),
+      { id: cat.id, name: 'Smoke People Choice', description: null },
+    );
+    check(
+      "people's choice: publishing works once there is a winner",
+      (await call('PUT', `/api/voting/category/${cat.id}/published`, { published: true })).status,
+      200,
+    );
+    const published = (
+      await call('GET', '/api/voting/winners', undefined, participant)
+    ).json.find((w) => w.categoryId === cat.id);
+    check(
+      "people's choice: participants see only the winner, no counts",
+      [published?.carId, 'totalScore' in (published ?? {})],
+      [carB.id, false],
+    );
+    await call('DELETE', `/api/voting/category/${cat.id}`);
+  }
+
   check(
     'not found: non-numeric heat-lane id returns 400',
     (await call('GET', '/api/heat-lane/abc')).status,
@@ -231,12 +365,26 @@ export async function runChecks(base, token) {
   );
 
   // --- Races
-  // Real (non-blank) lanes of a stage for a racer type.
+  // Lanes of a stage for a racer type. Empty lanes have no row (#86).
   async function lanes(raceType, racerType) {
     const all = (await call('GET', `/api/heat-lane/byType/${raceType}`)).json;
-    return all.filter(
-      (l) => l.racerType === racerType && l.car?.name !== 'blank',
-    );
+    return all.filter((l) => l.racerType === racerType);
+  }
+  const count = async (p) => (await call('GET', `/api/${p}`)).json?.length;
+  // Cars per heat, largest first, and whether every heat puts each car on its
+  // own usable lane (1-4 here). Empty lanes have no row (#86).
+  async function heatShape(raceType, racerType) {
+    const byHeat = {};
+    for (const l of await lanes(raceType, racerType)) {
+      (byHeat[`${l.raceId}:${l.heatId}`] ??= []).push(l.lane);
+    }
+    const heats = Object.values(byHeat);
+    return {
+      sizes: heats.map((h) => h.length).sort((a, b) => b - a),
+      lanesOk: heats.every(
+        (h) => new Set(h).size === h.length && h.every((n) => n >= 1 && n <= 4),
+      ),
+    };
   }
   const carsIn = async (raceType, racerType) =>
     [
@@ -261,17 +409,192 @@ export async function runChecks(base, token) {
     });
     return [r.status, r.json?.raceType];
   }
+  // Creating a stage while earlier heats lack results is refused (#85).
+  async function refusedUnscored(raceType, racerType) {
+    const r = await call('POST', '/api/race', {
+      raceName: `smoke ${raceType}`,
+      raceType,
+      racerType,
+    });
+    return [r.status, /not fully scored/.test(r.json?.message ?? '')];
+  }
 
   // Cubs, no ties: 10 -> 8 -> 4
+  const carsBefore = await count('car');
+  const racersBefore = await count('racer');
   check('cub prelim: created', await createStage(10, 'cub'), [201, 10]);
   check('cub prelim: all 10 cars race', await carsIn(10, 'cub'), range(1, 10));
+  // 10 cubs on 4 lanes: some heats full, some with an empty lane (#86).
+  check(
+    'cub prelim: heats of 4, 3, 3 with empty lanes left out',
+    await heatShape(10, 'cub'),
+    { sizes: [4, 3, 3], lanesOk: true },
+  );
+  check(
+    'cub prelim: no placeholder racers or cars created',
+    [await count('car'), await count('racer')],
+    [carsBefore, racersBefore],
+  );
+  // Saving a whole heat at once (#88).
+  {
+    const prelimLanes = await lanes(10, 'cub');
+    const { raceId, heatId } = prelimLanes[0];
+    // In lane order, to match the heat endpoint.
+    const heat = prelimLanes
+      .filter((l) => l.raceId === raceId && l.heatId === heatId)
+      .sort((a, b) => a.lane - b.lane);
+    const url = `/api/race/${raceId}/heat/${heatId}/results`;
+    const placesNow = async () =>
+      (await call('GET', `/api/race/${raceId}/heat/${heatId}`)).json.map(
+        (l) => l.result,
+      );
+
+    const dup = await call('PUT', url, {
+      results: heat.map((l) => ({ laneId: l.id, result: 1 })),
+    });
+    check(
+      'heat save: duplicate places refused, nothing saved',
+      [dup.status, await placesNow()],
+      [400, heat.map(() => null)],
+    );
+    check(
+      'heat save: participant is refused',
+      (
+        await call(
+          'PUT',
+          url,
+          { results: heat.map((l, i) => ({ laneId: l.id, result: i + 1 })) },
+          participant,
+        )
+      ).status,
+      403,
+    );
+    const ok = await call('PUT', url, {
+      results: heat.map((l, i) => ({ laneId: l.id, result: heat.length - i })),
+    });
+    check(
+      'heat save: every lane saved together',
+      [ok.status, await placesNow()],
+      [200, heat.map((_, i) => heat.length - i)],
+    );
+    const next = (await call('GET', `/api/race/${raceId}/heat/${heatId}/next`))
+      .json?.next;
+    check(
+      'heat save: next heat is the following prelim heat',
+      next && next.raceId === raceId && next.heatId !== heatId,
+      true,
+    );
+    // Current-heat pointer for displays (#88).
+    check(
+      'current heat: participant can read it',
+      (
+        await call(
+          'GET',
+          '/api/competition/current-heat',
+          undefined,
+          participant,
+        )
+      ).status,
+      200,
+    );
+    check(
+      'current heat: participant cannot move it',
+      (
+        await call(
+          'PUT',
+          '/api/competition/current-heat',
+          { raceId, heatId },
+          participant,
+        )
+      ).status,
+      403,
+    );
+    check(
+      'current heat: refused for a heat that does not exist',
+      (
+        await call('PUT', '/api/competition/current-heat', {
+          raceId,
+          heatId: 99,
+        })
+      ).status,
+      404,
+    );
+    await call('PUT', '/api/competition/current-heat', next);
+    const current = (await call('GET', '/api/competition/current-heat')).json
+      ?.current;
+    check(
+      'current heat: points at the heat it was moved to, with its cars',
+      [current?.raceId, current?.heatId, current?.lanes?.length > 0],
+      [next?.raceId, next?.heatId, true],
+    );
+    check(
+      'heat save: no later races built from the prelim yet',
+      (await call('GET', `/api/race/${raceId}/later-races`)).json,
+      [],
+    );
+  }
+  check(
+    'cub semifinal: refused while prelim heats are unscored',
+    await refusedUnscored(20, 'cub'),
+    [400, true],
+  );
   await score(10, 'cub');
   check('cub semifinal: created', await createStage(20, 'cub'), [201, 20]);
+  check(
+    'heat save: prelim warns that the semifinal was built from it',
+    (
+      await call(
+        'GET',
+        `/api/race/${(await lanes(10, 'cub'))[0].raceId}/later-races`,
+      )
+    ).json?.map((r) => r.raceType),
+    [20],
+  );
   check('cub semifinal: best 8 advance', await carsIn(20, 'cub'), range(1, 8));
+  check('cub semifinal: every lane full (4, 4)', await heatShape(20, 'cub'), {
+    sizes: [4, 4],
+    lanesOk: true,
+  });
   await score(20, 'cub');
   check('cub final: created', await createStage(30, 'cub'), [201, 30]);
   check('cub final: best 4 advance', await carsIn(30, 'cub'), range(1, 4));
+  check('cub final: one full heat', await heatShape(30, 'cub'), {
+    sizes: [4],
+    lanesOk: true,
+  });
   await score(30, 'cub');
+  // Asking for the final again makes a run-off for final ties (#87); this
+  // final has none, so it's refused and nothing is created.
+  {
+    const r = await call('POST', '/api/race', {
+      raceName: 'smoke 30',
+      raceType: 30,
+      racerType: 'cub',
+    });
+    check(
+      'cub final run-off: refused when the final has no ties',
+      [r.status, /no run-off is needed/.test(r.json?.message ?? '')],
+      [400, true],
+    );
+  }
+  check('cub final run-off: none created', await carsIn(60, 'cub'), []);
+  check(
+    'cub final status: done, no ties',
+    (await call('GET', '/api/race/final-status/cub')).json,
+    { nextStep: 'done', ties: [], runoffHeats: [] },
+  );
+  check(
+    'sibling final status: no final yet',
+    (await call('GET', '/api/race/final-status/sibling')).json?.nextStep,
+    'no-final',
+  );
+  check(
+    'cub final: results give each car its place',
+    (await call('GET', '/api/results?include=cub,30')).json?.map(
+      (x) => x.place,
+    ),
+    [1, 2, 3, 4],
+  );
 
   // Siblings: cars 8 and 9 tie for the last semifinal spot
   check('sibling prelim: created', await createStage(10, 'sibling'), [201, 10]);
@@ -279,6 +602,11 @@ export async function runChecks(base, token) {
     'sibling prelim: all 9 cars race',
     await carsIn(10, 'sibling'),
     range(1, 9),
+  );
+  check(
+    'sibling prelim: every heat has an empty lane (3, 3, 3)',
+    await heatShape(10, 'sibling'),
+    { sizes: [3, 3, 3], lanesOk: true },
   );
   await score(10, 'sibling', 9);
   check(
@@ -290,6 +618,11 @@ export async function runChecks(base, token) {
     'sibling dead heat: only the tied cars race',
     await carsIn(40, 'sibling'),
     [8, 9],
+  );
+  check(
+    'sibling semifinal: refused while the dead heat is unscored',
+    await refusedUnscored(20, 'sibling'),
+    [400, true],
   );
   check('sibling semifinal: not created yet', await carsIn(20, 'sibling'), []);
 
@@ -419,6 +752,153 @@ export async function runChecks(base, token) {
     (await filterResults('cub&exclude=99')).status,
     400,
   );
+
+  // --- Race generation is all-or-nothing (#79). Kept last: it leaves the
+  // HeatLane ID sequence broken. Pointing the sequence back at an id that's
+  // already taken makes the heat-lane insert fail after the race row is
+  // written. Nothing from the failed attempt should be left behind.
+  const rowCounts = async () => {
+    const counts = {};
+    for (const p of ['race', 'heat-lane', 'car', 'racer']) {
+      counts[p] = (await call('GET', `/api/${p}`)).json?.length;
+    }
+    return counts;
+  };
+  const before = await rowCounts();
+  sql(`SELECT setval(pg_get_serial_sequence('"HeatLane"', 'id'), 1, false);`);
+  const failedRace = await call('POST', '/api/race', {
+    raceName: 'smoke rollback',
+    raceType: 10,
+    racerType: 'cub',
+  });
+  check(
+    'race generation: forced heat-lane failure is reported',
+    failedRace.status >= 400,
+    true,
+  );
+  check(
+    'race generation: failure leaves no race or lanes',
+    await rowCounts(),
+    before,
+  );
+
+  // --- Restoring from a backup with load-db.ts (#156). Exports keep their ids,
+  // so load-db.ts has to move each table's id sequence past them. Start from
+  // what a fresh database looks like: empty tables, sequences at 1. Then load
+  // the fixtures (ids 1-10, races 1-6) and make sure new rows still get ids.
+  // heatlane is lowercase, as in the export file name.
+  check('restore: clear the database', await script('clear-db.ts'), true);
+  for (const table of ['Racer', 'Car', 'Race', 'HeatLane']) {
+    sql(`ALTER SEQUENCE "${table}_id_seq" RESTART WITH 1;`);
+  }
+  for (const [file, table] of [
+    ['racer_small.json', 'racer'],
+    ['car_small.json', 'car'],
+    ['race_small.json', 'race'],
+    ['heatlane_small.json', 'heatlane'],
+  ]) {
+    check(
+      `restore: load ${file}`,
+      await script('load-db.ts', `test/fixtures/${file}`, table),
+      true,
+    );
+  }
+  const newRacer = await call('POST', '/api/racer', {
+    name: 'Smoke Restored',
+    den: '1',
+    rank: 'lion',
+    racerType: 'cub',
+  });
+  check('restore: create a racer afterwards', newRacer.status, 201);
+  const newCar = await call('POST', '/api/car', {
+    name: 'Smoke Restored Car',
+    weight: '5.0',
+    racerId: newRacer.json?.id,
+    year: 2026,
+    image: '',
+  });
+  check('restore: create a car afterwards', newCar.status, 201);
+  check(
+    'restore: generate a race afterwards',
+    (
+      await call('POST', '/api/race', {
+        raceName: 'smoke restored',
+        raceType: 10,
+        racerType: 'cub',
+      })
+    ).status,
+    201,
+  );
+
+  // --- Backup and restore (#94). The database holds the restored fixtures plus
+  // the racer, car and race created above. Back it up, empty it, restore, and
+  // check the same data comes back.
+  const snapshot = async () => ({
+    racers: (await call('GET', '/api/racer')).json,
+    cars: (await call('GET', '/api/car')).json,
+    races: (await call('GET', '/api/race')).json,
+    results: (await call('GET', '/api/results?include=cub')).json,
+    config: (await call('GET', '/api/competition/config')).json,
+  });
+  check(
+    'backup: a participant cannot download it',
+    (await call('GET', '/api/admin/backup', undefined, participant)).status,
+    403,
+  );
+  check(
+    'backup: a participant cannot export CSV',
+    (await call('GET', '/api/admin/export/racers.csv', undefined, participant)).status,
+    403,
+  );
+  for (const name of ['racers', 'cars', 'results']) {
+    const res = await fetch(base + `/api/admin/export/${name}.csv`, { headers: auth });
+    const text = await res.text();
+    check(`export: ${name}.csv is a CSV with rows`, [res.status, res.headers.get('content-type')?.startsWith('text/csv'), text.split('\r\n').length > 2], [200, true, true]);
+  }
+  const beforeBackup = await snapshot();
+  const backupRes = await call('GET', '/api/admin/backup');
+  check('backup: organizer downloads a backup', [backupRes.status, backupRes.json?.version, Object.keys(backupRes.json?.tables ?? {}).length], [200, 1, 7]);
+
+  const upload = (confirm, backup) => {
+    const fd = new FormData();
+    fd.append('file', new Blob([JSON.stringify(backup)], { type: 'application/json' }), 'backup.json');
+    if (confirm !== undefined) fd.append('confirm', confirm);
+    return fd;
+  };
+  check(
+    'restore: refused while the database has data',
+    (await call('POST', '/api/admin/restore', upload('RESTORE', backupRes.json))).status,
+    409,
+  );
+  check('restore: clear the database', await script('clear-db.ts'), true);
+  check(
+    'restore: refused without the typed confirmation',
+    (await call('POST', '/api/admin/restore', upload('nope', backupRes.json))).status,
+    400,
+  );
+  check(
+    'restore: refused when a row points at a missing racer',
+    (
+      await call('POST', '/api/admin/restore', upload('RESTORE', {
+        ...backupRes.json,
+        tables: { ...backupRes.json.tables, car: backupRes.json.tables.car.map((c) => ({ ...c, racerId: 99999 })) },
+      }))
+    ).status,
+    400,
+  );
+  check(
+    'restore: a participant cannot restore',
+    (await call('POST', '/api/admin/restore', upload('RESTORE', backupRes.json), participant)).status,
+    403,
+  );
+  check(
+    'restore: loads the backup into the empty database',
+    (await call('POST', '/api/admin/restore', upload('RESTORE', backupRes.json))).status,
+    201,
+  );
+  check('restore: the same data and results are back', await snapshot(), beforeBackup);
+  const again = await call('POST', '/api/racer', { name: 'After Restore', den: '1', rank: 'lion', racerType: 'cub' });
+  check('restore: new racers get fresh ids afterwards', again.status, 201);
 
   return results;
 }

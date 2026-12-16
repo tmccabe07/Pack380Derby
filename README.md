@@ -4,7 +4,7 @@ Cub Scouts Pack 380 Pinewood Derby application
 ## Architecture
 
 - [Web Service](./server)
-- [Web Application](./client)
+- [Web Application](./app)
 
 ## Development
 
@@ -18,10 +18,14 @@ If using postgres. Setup with `brew` on a Mac or similar on Windows.
 ```bash
 cd server
 npm install
-cp env.example .env
+cp env.example .env       # Windows: copy env.example .env
+cp env.example dev.env    # Windows: copy env.example dev.env
 ```
 
-modify the `.env` for your configuration
+The server needs both files:
+
+- `.env` is read by Prisma (`npm run db:migrate`). Set `DATABASE_URL`.
+- `dev.env` is read by `npm run start:dev`. Set `DATABASE_URL` and the two passwords: `API_BEARER_TOKEN` (participants) and `ORGANIZER_TOKEN` (organizers). They must be different, or the server won't start. See [SETUP_AUTHENTICATION.md](./SETUP_AUTHENTICATION.md).
 
 ```bash
 npm run db:migrate
@@ -29,17 +33,17 @@ npm run start:dev
 ```
 
 
-visit API Docs at https://localhost:3000/api/docs
+visit API Docs at http://localhost:3000/api/docs (https if `USE_SSL=true`)
 
 ### Getting started with app
 
 ```bash
 cd app
 npm install
-cp env.example .env
+cp env.example .env       # Windows: copy env.example .env
 ```
 
-modify the `.env` for your configuration
+`.env` only needs `NEXT_PUBLIC_DERBY_API_URL` (the server's address). Don't put a password in it: anything named `NEXT_PUBLIC_*` is sent to every browser. You log in to the app with the participant or organizer password from `server/dev.env`.
 
 ```bash
 npm run start:dev
@@ -48,7 +52,7 @@ npm run start:dev
 
 ## Testing
 
-### Playwright
+See [TESTING.md](./TESTING.md). For each package's commands, see the test and lint table in [CLAUDE.md](./CLAUDE.md).
 
 
 ## Event data and exports
@@ -72,6 +76,14 @@ From `server/`, with `DATABASE_URL` set in `server/.env`:
 ```bash
 npx ts-node scripts/export-db.ts jan30   # writes ../data/<table>_jan30.json
 ```
+
+### Back up and restore from the app
+
+Organizers can use **Backup** in the sidebar (`/backup`) to:
+
+- **Download backup**: one JSON file with everything (racers, cars with photos, races, heats, results, votes, competition settings). It has real names, so keep it out of git, for example in `data/` or the pack's shared drive.
+- **Export CSV**: racers, cars (no photos) or results, for spreadsheets.
+- **Restore from backup**: loads a backup file into an **empty** database after you type `RESTORE`. It is refused if the database already has racers, cars or races, and it is all or nothing. To restore over existing data, first run `npx ts-node scripts/clear-db.ts`. See [decision 0016](docs/decisions/0016-backup-and-restore-in-the-app.md).
 
 ### Anonymize an export
 
@@ -98,3 +110,11 @@ npx ts-node scripts/clear-db.ts
 npx ts-node scripts/load-db.ts racer_jan30.json racer                      # from ../data/
 npx ts-node scripts/load-db.ts test/fixtures/racer_small.json racer        # a fixture
 ```
+
+`load-db.ts` replaces the table's rows, then resets its id sequence past the
+highest loaded id, so new racers, cars and races don't collide with restored
+ones. The table name ignores case, so the export file prefix works as is
+(`heatlane`, `voteCategory`). Load parent tables first: racer, car, race,
+heatlane, then voteCategory and vote. Exports from before #86 contain
+placeholder "blank" racers and cars; `load-db.ts` skips them, along with the
+heat lanes and votes that point at them.

@@ -5,6 +5,7 @@ import { fetchBestOfTheRestResults, ResultItem } from "@/lib/api/results";
 import { RankType, RacerType } from "@/lib/api/racers";
 import { RaceType } from "@/lib/api/races";
 import { Leaderboard } from "@/components/results/Leaderboard";
+import PeoplesChoiceSection from "@/components/voting/PeoplesChoiceSection";
 
 // Best of the Rest is only awarded within the Cub Scout ranks. There is no trophy
 // for siblings or adults, and "cub" is a racer type rather than a rank.
@@ -121,6 +122,10 @@ export default function ResultsPage() {
             ))}
           </div>
         )}
+        {/* After Best of the Rest, which closes the race results (#189). */}
+        <div className="mt-12">
+          <PeoplesChoiceSection />
+        </div>
       </div>
     </Layout>
   );

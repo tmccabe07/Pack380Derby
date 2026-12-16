@@ -4,7 +4,9 @@ import {
   Vote as VoteModel,
 } from '@prisma/client';
 
-export class VoteCategoryResponseDto implements VoteCategoryModel {
+export class VoteCategoryResponseDto
+  implements Pick<VoteCategoryModel, 'id' | 'name' | 'description'>
+{
   @ApiProperty({
     example: 1,
     description: 'The unique identifier of the vote category',

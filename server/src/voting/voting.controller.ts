@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Put,
   Body,
   Param,
   Delete,
@@ -17,7 +18,14 @@ import {
   ApiBody,
   ApiBearerAuth,
 } from '@nestjs/swagger';
-import { VotingService } from './voting.service';
+import {
+  CategoryResult,
+  PublicVoteCategory,
+  PublishedWinner,
+  VotingService,
+} from './voting.service';
+import { SetWinnerDto } from './dto/set-winner.dto';
+import { SetPublishedDto } from './dto/set-published.dto';
 import { OrganizerOnly, ParticipantAllowed } from '../common/auth/access';
 import { CreateVoteDto } from './dto/create-vote.dto';
 import { CreateVoteCategoryDto } from './dto/create-vote-category.dto';
@@ -57,7 +65,7 @@ export class VotingController {
     type: VoteCategoryResponseDto,
     isArray: true,
   })
-  async getCategories(): Promise<VoteCategory[]> {
+  async getCategories(): Promise<PublicVoteCategory[]> {
     return this.votingService.getCategories();
   }
 
@@ -122,6 +130,27 @@ export class VotingController {
     @Param('categoryId', ParseIntPipe) categoryId: number,
   ): Promise<Vote[]> {
     return this.votingService.getVotesByCategoryId(categoryId);
+  }
+
+  // These two literal routes must stay above GET :id, or "results" and
+  // "winners" would be read as a vote id.
+  @Get('results')
+  @OrganizerOnly()
+  @ApiOperation({
+    summary:
+      "Organizer results per category: totals, ties, override and published state (People's Choice)",
+  })
+  async getResults(): Promise<CategoryResult[]> {
+    return this.votingService.getResultsForOrganizer();
+  }
+
+  @Get('winners')
+  @ApiOperation({
+    summary:
+      "Winners of published categories only (People's Choice). No vote counts.",
+  })
+  async getPublishedWinners(): Promise<PublishedWinner[]> {
+    return this.votingService.getPublishedWinners();
   }
 
   @Get(':id')
@@ -239,6 +268,43 @@ export class VotingController {
     @Param('categoryId', ParseIntPipe) categoryId: number,
   ) {
     return this.votingService.getSumScoresByCategory(categoryId);
+  }
+
+  @Put('category/:id/winner')
+  @ApiOperation({ summary: 'Override the winner of a voting category' })
+  @ApiBody({ type: SetWinnerDto })
+  @ApiResponse({ status: 400, description: 'Car not found.' })
+  @ApiResponse({ status: 404, description: 'Category not found.' })
+  async setWinner(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SetWinnerDto,
+  ): Promise<VoteCategory> {
+    return this.votingService.setWinnerOverride(id, dto.carId, dto.note);
+  }
+
+  @Delete('category/:id/winner')
+  @ApiOperation({
+    summary: 'Remove the winner override and go back to the vote count',
+  })
+  @ApiResponse({ status: 404, description: 'Category not found.' })
+  async clearWinner(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<VoteCategory> {
+    return this.votingService.clearWinnerOverride(id);
+  }
+
+  @Put('category/:id/published')
+  @ApiOperation({
+    summary: 'Publish or unpublish a category winner on the public results',
+  })
+  @ApiBody({ type: SetPublishedDto })
+  @ApiResponse({ status: 400, description: 'Tied or no votes, so no winner.' })
+  @ApiResponse({ status: 404, description: 'Category not found.' })
+  async setPublished(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SetPublishedDto,
+  ): Promise<VoteCategory> {
+    return this.votingService.setPublished(id, dto.published);
   }
 
   @Delete('category/:id')

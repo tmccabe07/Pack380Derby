@@ -71,6 +71,8 @@ describe('RaceService', () => {
   let service: RaceService;
   let generator: {
     createNextStageRace: jest.Mock;
+    createPreliminaryRace: jest.Mock;
+    createPreliminaryRounds: jest.Mock;
     createDeadheatRace: jest.Mock;
     createFinalRunoffRace: jest.Mock;
   };
@@ -79,6 +81,10 @@ describe('RaceService', () => {
   async function setup(lanes: FakeLane[], advancing: number) {
     generator = {
       createNextStageRace: jest.fn().mockResolvedValue({ id: 100 }),
+      createPreliminaryRace: jest.fn().mockResolvedValue({ id: 200 }),
+      createPreliminaryRounds: jest
+        .fn()
+        .mockResolvedValue([{ id: 300 }, { id: 301 }, { id: 302 }]),
       createDeadheatRace: jest.fn().mockResolvedValue({ id: 101 }),
       createFinalRunoffRace: jest.fn().mockResolvedValue({ id: 102 }),
     };
@@ -105,6 +111,43 @@ describe('RaceService', () => {
 
     service = module.get<RaceService>(RaceService);
   }
+
+  describe('preliminary lane mode (#98)', () => {
+    it('keeps one random race unless rotation is asked for', async () => {
+      await setup([], 0);
+      const race = await service.createRaceAndHeats({
+        raceType: RaceStage.PRELIMINARY,
+        racerType: 'cub',
+      });
+      expect(race).toEqual({ id: 200 });
+      expect(generator.createPreliminaryRounds).not.toHaveBeenCalled();
+    });
+
+    it('builds 3 rotation rounds by default and returns the first', async () => {
+      await setup([], 0);
+      const race = await service.createRaceAndHeats({
+        raceType: RaceStage.PRELIMINARY,
+        racerType: 'cub',
+        laneMode: 'rotation',
+      });
+      expect(generator.createPreliminaryRounds).toHaveBeenCalledWith('cub', 3);
+      expect(race).toEqual({ id: 300 });
+    });
+
+    it('uses the requested number of rounds', async () => {
+      await setup([], 0);
+      await service.createRaceAndHeats({
+        raceType: RaceStage.PRELIMINARY,
+        racerType: 'sibling',
+        laneMode: 'rotation',
+        rounds: 6,
+      });
+      expect(generator.createPreliminaryRounds).toHaveBeenCalledWith(
+        'sibling',
+        6,
+      );
+    });
+  });
 
   const createSemifinal = () =>
     service.createRaceAndHeats({

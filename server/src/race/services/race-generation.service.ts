@@ -1,37 +1,20 @@
-import { Injectable } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CompetitionService } from '../../competition/competition.service';
 import { RaceStage, RacerType } from '../../common/types/race.types';
-import { Race, Car } from '@prisma/client';
+import { Race, Car, Prisma } from '@prisma/client';
+import {
+  scheduleLaneRotation,
+  ScheduledRound,
+} from '../scheduling/lane-rotation';
 import { RaceProgressionService } from './race-progression.service';
+import { buildBalancedHeats } from '../scheduling/balanced-heats';
 
-/**
- * Splits cars into the fewest heats that fit them, with cars spread as evenly
- * as possible (heat sizes differ by at most one). A heat with fewer cars than
- * lanes simply leaves some lanes empty; there are no placeholder cars (#86).
- *
- * Advancement is based on the total lane count while heats use only the usable
- * lanes (see decision 0002), so a round can have a few more cars than fit in
- * whole heats. For example, 6 finalists on 5 usable lanes become 3 + 3 rather
- * than 5 + 1, so no car races alone.
- *
- * Exported for unit testing.
- */
-export function buildBalancedHeats<T>(cars: T[], lanesPerHeat: number): T[][] {
-  const numHeats = Math.ceil(cars.length / lanesPerHeat);
-  const baseSize = Math.floor(cars.length / numHeats);
-  const largerHeats = cars.length % numHeats;
-  const heats: T[][] = [];
-  let carIndex = 0;
-
-  for (let h = 0; h < numHeats; h++) {
-    const size = baseSize + (h < largerHeats ? 1 : 0);
-    heats.push(cars.slice(carIndex, carIndex + size));
-    carIndex += size;
-  }
-
-  return heats;
-}
+export { buildBalancedHeats };
 
 @Injectable()
 export class RaceGenerationService {
@@ -50,9 +33,9 @@ export class RaceGenerationService {
     return shuffled;
   }
 
-  async createPreliminaryRace(racerType: RacerType): Promise<Race> {
-    // Get all eligible cars for the given racer type
-    const cars = await this.prisma.car.findMany({
+  /** Every car eligible for the division's preliminary rounds. */
+  private findPreliminaryCars(racerType: RacerType) {
+    return this.prisma.car.findMany({
       where: {
         racer: {
           racerType:
@@ -68,8 +51,133 @@ export class RaceGenerationService {
         id: 'asc',
       },
     });
+  }
 
+  async createPreliminaryRace(racerType: RacerType): Promise<Race> {
+    const cars = await this.findPreliminaryCars(racerType);
     return this.createRace(RaceStage.PRELIMINARY, cars, racerType);
+  }
+
+  /**
+   * Creates every preliminary round at once with lane rotation (#98): each car
+   * runs a different lane in every round while rounds <= lanes. All rounds are
+   * written in one transaction, so the print sheet covers the whole stage and a
+   * failure leaves no half-built stage. Returns the rounds in order.
+   */
+  async createPreliminaryRounds(
+    racerType: RacerType,
+    rounds: number,
+  ): Promise<Race[]> {
+    const cars = await this.findPreliminaryCars(racerType);
+    const schedule = scheduleLaneRotation({
+      cars: cars.map((c) => c.id),
+      lanes: this.competitionService.getUsableLanes(),
+      rounds,
+    });
+    return this.prisma.$transaction(async (tx) => {
+      const races: Race[] = [];
+      for (const round of schedule) {
+        races.push(
+          await this.writeRound(tx, RaceStage.PRELIMINARY, round, racerType),
+        );
+      }
+      return races;
+    });
+  }
+
+  /**
+   * Rebuilds the preliminary rounds that haven't been scored (#98), for a late
+   * entry. Scored rounds stay as they are and count as history, so no car is
+   * given a lane it has already run. Refused once a later stage exists, since
+   * its field was picked from the old rounds.
+   */
+  async regeneratePreliminaryRounds(racerType: RacerType): Promise<Race[]> {
+    const existing = await this.prisma.race.findMany({
+      where: { raceType: RaceStage.PRELIMINARY, racerType },
+      include: { lane: true },
+      orderBy: { id: 'asc' },
+    });
+    const unscored = existing.filter((r) =>
+      r.lane.every((hl) => hl.result === null),
+    );
+    if (unscored.length === 0) {
+      throw new BadRequestException(
+        'There are no unscored preliminary rounds to regenerate.',
+      );
+    }
+    const later = await this.prisma.race.findFirst({
+      where: { racerType, raceType: { not: RaceStage.PRELIMINARY } },
+    });
+    if (later) {
+      throw new ConflictException(
+        `Can't regenerate preliminary rounds because race ${later.id} (${later.raceName}) was created after them. Delete it first.`,
+      );
+    }
+
+    const scored = existing.filter((r) => !unscored.includes(r));
+    const history: ScheduledRound<number>[] = scored.map((race) => {
+      const heatIds = [...new Set(race.lane.map((hl) => hl.heatId))].sort(
+        (a, b) => a - b,
+      );
+      return heatIds.map((heatId) =>
+        race.lane
+          .filter((hl) => hl.heatId === heatId)
+          .map((hl) => ({ car: hl.carId, lane: hl.lane })),
+      );
+    });
+
+    const cars = await this.findPreliminaryCars(racerType);
+    const schedule = scheduleLaneRotation({
+      cars: cars.map((c) => c.id),
+      lanes: this.competitionService.getUsableLanes(),
+      rounds: unscored.length,
+      history,
+    });
+    const oldIds = unscored.map((r) => r.id);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.heatLane.deleteMany({ where: { raceId: { in: oldIds } } });
+      await tx.race.deleteMany({ where: { id: { in: oldIds } } });
+      const races: Race[] = [];
+      for (const round of schedule) {
+        races.push(
+          await this.writeRound(tx, RaceStage.PRELIMINARY, round, racerType),
+        );
+      }
+      return races;
+    });
+  }
+
+  /** Writes one race whose heats and lanes are already decided. */
+  private async writeRound(
+    tx: Prisma.TransactionClient,
+    stage: RaceStage,
+    round: ScheduledRound<number>,
+    racerType: RacerType,
+  ): Promise<Race> {
+    const lanesPerHeat = this.competitionService.getUsableLaneCount();
+    const config = this.progression.getConfiguration(stage, lanesPerHeat);
+    const race = await tx.race.create({
+      data: {
+        raceName: config.stageName,
+        numLanes: lanesPerHeat,
+        raceType: stage,
+        racerType,
+      },
+    });
+    await tx.heatLane.createMany({
+      data: round.flatMap((heat, heatId) =>
+        heat.map(({ car, lane }) => ({
+          result: null,
+          lane,
+          carId: car,
+          heatId,
+          raceId: race.id,
+          raceType: stage,
+          racerType,
+        })),
+      ),
+    });
+    return race;
   }
 
   /**

@@ -13,8 +13,8 @@ export default function CreateRacePage() {
   async function handleCreateRace(race: NewRace) {
     try {
       // Lanes come from the competition config on the server, so only the
-      // race type and racer type are sent (#161).
-      const created = await createRace({ raceType: race.raceType, racerType: race.racerType });
+      // race type, racer type and (preliminary) lane mode are sent (#161, #98).
+      const created = await createRace(race);
       router.push(`/races/${created.id}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

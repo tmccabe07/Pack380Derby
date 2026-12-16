@@ -32,6 +32,9 @@ import {
   SubmittedResult,
 } from './scoring/heat-results';
 
+/** Preliminary runs per car, decided for the January 30 derby (#98). */
+const DEFAULT_PRELIMINARY_ROUNDS = 3;
+
 @Injectable()
 export class RaceService {
   private readonly logger = new Logger(RaceService.name);
@@ -55,6 +58,15 @@ export class RaceService {
     // Create the PRELIMINARY race - this is the starting point
     if (targetStage === RaceStage.PRELIMINARY) {
       this.logger.debug('createRaceAndHeats: creating preliminary race');
+      if (createRaceDto.laneMode === 'rotation') {
+        // All rounds at once (#98). The first round is returned so the caller
+        // can open the stage; the rest follow it in the race list.
+        const rounds = await this.generator.createPreliminaryRounds(
+          racerType as RacerType,
+          createRaceDto.rounds ?? DEFAULT_PRELIMINARY_ROUNDS,
+        );
+        return rounds[0];
+      }
       return this.generator.createPreliminaryRace(racerType as RacerType);
     }
 
@@ -674,6 +686,11 @@ export class RaceService {
       this.prisma.race.delete({ where: { id } }),
     ]);
     return deleted;
+  }
+
+  /** Rebuilds the unscored preliminary rounds, for a late entry (#98). */
+  regeneratePreliminaryRounds(racerType: RacerType): Promise<Race[]> {
+    return this.generator.regeneratePreliminaryRounds(racerType);
   }
 
   async clearRaceTable(): Promise<string> {

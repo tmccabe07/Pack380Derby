@@ -147,7 +147,13 @@ export class RacerController {
       throw new BadRequestException('No file uploaded');
     }
 
-    if (file.mimetype !== 'text/csv') {
+    // Windows browsers often label .csv uploads application/vnd.ms-excel, so accept
+    // that type or a .csv file name as well as text/csv.
+    const looksLikeCsv =
+      file.mimetype === 'text/csv' ||
+      file.mimetype === 'application/vnd.ms-excel' ||
+      file.originalname?.toLowerCase().endsWith('.csv');
+    if (!looksLikeCsv) {
       throw new BadRequestException('File must be a CSV');
     }
 

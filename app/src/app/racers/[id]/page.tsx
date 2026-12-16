@@ -101,13 +101,33 @@ export default function RacerViewPage({ params }: { params: Promise<{ id: string
           </div>
         </section>
         <section className="space-y-6">
-          <h2 className="text-xl font-semibold tracking-tight text-gray-800">Cars</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-semibold tracking-tight text-gray-800">Cars</h2>
+            {isAdmin && cars.length === 0 && (
+              <Link
+                href={`/racers/${racer.id}/add-car`}
+                className="inline-flex items-center rounded-md bg-green-600 text-white px-4 py-2 text-sm font-medium shadow hover:bg-green-700"
+              >
+                Add car
+              </Link>
+            )}
+          </div>
           {cars.length === 0 ? (
             <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-6 text-gray-500 text-sm">No cars registered for this racer.</div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {cars.map(car => (
-                <CarCard key={car.id} car={car} />
+                <div key={car.id} className="space-y-2">
+                  <CarCard car={car} />
+                  {isAdmin && (
+                    <Link
+                      href={`/cars/${car.id}/edit`}
+                      className="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                    >
+                      Edit car
+                    </Link>
+                  )}
+                </div>
               ))}
             </div>
           )}

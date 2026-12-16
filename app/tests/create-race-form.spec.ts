@@ -4,7 +4,8 @@ import { test, expect } from '@playwright/test';
 // preliminary, #98), and the usable lanes are shown read-only.
 // The API is mocked.
 
-const APP = 'http://localhost:3001';
+// Pages load from the suite's baseURL (see playwright.config.ts).
+const APP = '';
 
 for (const racerType of ['cub', 'sibling', 'adult']) {
   test(`create preliminary race posts lane rotation with 3 rounds (${racerType})`, async ({ page }) => {

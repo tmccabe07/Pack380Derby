@@ -46,6 +46,7 @@ test('renaming a category that has votes edits it in place', async ({ page }) =>
   await mockApi(page, requests);
   await page.goto(`${APP}/competition`);
 
+  await expect(page.getByTestId('category-help')).toContainText('To delete a category, clear its name');
   await page.getByPlaceholder('Category Name').first().fill('Coolest Car!');
   await page.getByRole('button', { name: 'Update' }).first().click();
 

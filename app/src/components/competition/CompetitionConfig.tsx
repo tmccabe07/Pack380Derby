@@ -147,6 +147,10 @@ export default function CompetitionConfig() {
         </div>
         <form key={categoryFormKey} onSubmit={handleVotingCategoriesUpdate} className="space-y-2">
           <label className="block font-bold mb-2">Edit Voting Categories</label>
+          <p data-testid="category-help" className="mb-2 text-sm text-gray-600">
+            Edit a name or description and click Update to save it; votes are kept. To delete a category, clear its
+            name and click Update. You&apos;ll be asked to confirm, and told how many votes will be deleted with it.
+          </p>
           {votingCategories.map((cat, idx) => (
             <div key={idx} className="flex space-x-2 mb-2">
               <input

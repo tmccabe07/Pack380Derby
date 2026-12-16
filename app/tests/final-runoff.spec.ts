@@ -150,30 +150,26 @@ test('printed run-off heat sheet shows the places each heat decides', async ({ p
   await expect(page.getByRole('heading', { name: 'Heat 2 — Run-off for places 5–6' })).toBeVisible();
 });
 
-test('saving a run-off heat keeps its places and the next heat can be saved', async ({ page }) => {
-  // Before the fix, saving refreshed the run-off notice, which re-rendered the
-  // page and reset the table to the results from page load: the saved places
-  // disappeared and saving again failed with "Please fix errors before saving".
+test('race page heats are read-only with an Edit heat link for organizers', async ({ page }) => {
+  // Scoring happens on the single-heat page (#172).
   await mockApi(page, 'organizer');
   await page.goto(`${APP}/races/9`);
 
-  const places = page.getByRole('spinbutton');
-  await expect(places).toHaveCount(4);
+  await expect(page.getByRole('spinbutton')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Save Heat' })).toHaveCount(0);
+  const links = page.getByRole('link', { name: 'Edit heat' });
+  await expect(links).toHaveCount(2);
+  await expect(links.nth(0)).toHaveAttribute('href', '/races/9/heats/0');
+  await expect(links.nth(1)).toHaveAttribute('href', '/races/9/heats/1');
+});
 
-  await places.nth(0).fill('2');
-  await places.nth(1).fill('1');
-  await page.getByRole('button', { name: 'Save Heat' }).first().click();
-  // A saved heat shows its places as text until Edit is pressed (#88).
-  await expect(page.getByTestId('heat-saved')).toHaveCount(1);
-  await expect(places).toHaveCount(2);
-  const firstHeat = page.locator('tbody tr').filter({ hasText: 'Car 3' });
-  await expect(firstHeat).toContainText('2');
+test('participants do not see Edit heat on the race page', async ({ page }) => {
+  await mockApi(page);
+  await page.goto(`${APP}/races/9`);
 
-  await places.nth(0).fill('1');
-  await places.nth(1).fill('2');
-  await page.getByRole('button', { name: 'Save Heat' }).click();
-  await expect(page.getByTestId('heat-message')).toHaveCount(0);
-  await expect(page.getByTestId('heat-saved')).toHaveCount(2);
+  await expect(page.getByTestId('heat-label')).toHaveCount(2);
+  await expect(page.getByRole('link', { name: 'Edit heat' })).toHaveCount(0);
+  await expect(page.getByRole('spinbutton')).toHaveCount(0);
 });
 
 test('dashboard shows the final run-off by heat with the places each decides', async ({ page }) => {

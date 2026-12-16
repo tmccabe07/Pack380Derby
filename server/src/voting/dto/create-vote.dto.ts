@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsNumber, IsOptional } from 'class-validator';
+import { IsNotEmpty, IsNumber } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateVoteDto {
@@ -7,9 +7,12 @@ export class CreateVoteDto {
   @IsNotEmpty()
   carId: number;
 
-  @ApiProperty({ description: 'The ID of the voter', example: 1 })
+  @ApiProperty({
+    description: 'The ID of the voter (any racer: Cub, sibling or adult)',
+    example: 1,
+  })
   @IsNumber()
-  @IsOptional()
+  @IsNotEmpty()
   voterId: number;
 
   @ApiProperty({ description: 'The vote', example: 1 })

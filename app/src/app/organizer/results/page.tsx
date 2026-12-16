@@ -32,6 +32,7 @@ export default function OrganizerResultsPage() {
               only after you publish it here. A round can&apos;t be published while heats are
               unscored or a final run-off is needed.
             </p>
+            <p className="mb-8"><Link href="/organizer/announcer" className="text-blue-600 hover:underline">🖨️ Print Announcer Sheet</Link></p>
             {DIVISIONS.map(d => (
               <section key={d} className="mb-10" data-testid={`organizer-results-${d}`}>
                 <h2 className="text-2xl font-bold mb-4 capitalize">{d}</h2>

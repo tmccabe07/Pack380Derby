@@ -1,4 +1,8 @@
-import { Controller, Get, Query, Param } from '@nestjs/common';
+import { Controller, Get, Query, Param, Req } from '@nestjs/common';
+import { PublicationService } from '../publication/publication.service';
+import { bestOfTheRestHidden } from '../publication/publication.logic';
+import { Role } from '../common/auth/access';
+import type { RequestWithRole } from '../common/auth/access';
 import { ResultsService } from './results.service';
 import {
   ApiOperation,
@@ -15,7 +19,10 @@ import { RankResultsResponseDto } from './dto/rank-results-response.dto';
 @ApiBearerAuth('bearer')
 @Controller('results')
 export class ResultsController {
-  constructor(private readonly resultsService: ResultsService) {}
+  constructor(
+    private readonly resultsService: ResultsService,
+    private readonly publication: PublicationService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -61,9 +68,15 @@ export class ResultsController {
   })
   async getResults(
     @Query('include') include: string,
-    @Query('exclude') exclude?: string,
+    @Query('exclude') exclude: string | undefined,
+    @Req() request: RequestWithRole,
   ): Promise<UnifiedResultsResponseDto[]> {
-    return this.resultsService.getUnifiedResults(include, exclude);
+    // Participants don't see totals for semifinals and finals until published (#97).
+    const hidden =
+      request.role === Role.Organizer
+        ? []
+        : await this.publication.getHiddenRounds();
+    return this.resultsService.getUnifiedResults(include, exclude, hidden);
   }
 
   @Get('best-of-the-rest/:rank')
@@ -96,7 +109,14 @@ export class ResultsController {
   })
   async getBestOfTheRest(
     @Param('rank') rank: string,
+    @Req() request: RequestWithRole,
   ): Promise<RankResultsResponseDto[]> {
+    if (
+      request.role !== Role.Organizer &&
+      bestOfTheRestHidden(await this.publication.getPublished())
+    ) {
+      return [];
+    }
     return this.resultsService.getBestOfTheRest(rank);
   }
 }

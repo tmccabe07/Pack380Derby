@@ -3,6 +3,10 @@ import { ResultsService } from './results.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RaceStage } from '../common/types/race.types';
 
+/** The where clause of the first query. */
+const whereOf = (mock: jest.Mock): Record<string, unknown> =>
+  (mock.mock.calls[0] as [{ where: Record<string, unknown> }])[0].where;
+
 describe('ResultsService', () => {
   let service: ResultsService;
   let findMany: jest.Mock;
@@ -89,6 +93,30 @@ describe('ResultsService', () => {
 
       expect(results[0].place).toBeUndefined();
       expect(findMany).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('unpublished rounds (#97)', () => {
+    it('leaves hidden rounds out of the query', async () => {
+      findMany.mockResolvedValue([]);
+      await service.getUnifiedResults('cub', undefined, [
+        {
+          racerType: 'cub',
+          raceTypes: [RaceStage.FINAL, RaceStage.FINAL_DEADHEAT],
+        },
+      ]);
+      expect(whereOf(findMany).NOT).toEqual([
+        {
+          racerType: 'cub',
+          raceType: { in: [RaceStage.FINAL, RaceStage.FINAL_DEADHEAT] },
+        },
+      ]);
+    });
+
+    it('adds no exclusion when everything is visible', async () => {
+      findMany.mockResolvedValue([]);
+      await service.getUnifiedResults('cub');
+      expect(whereOf(findMany).NOT).toBeUndefined();
     });
   });
 });

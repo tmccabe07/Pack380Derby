@@ -88,5 +88,8 @@ model CompetitionConfig {
   // when the scorer uses "Save and next heat". Null until the first move.
   currentRaceId       Int?
   currentHeatId       Int?
+  // Semifinal and final results the organizer has published, as "<racerType>:<stage>"
+  // (e.g. "cub:30"). Hidden from participants until listed here (#97).
+  publishedResults    String[] @default([])
   updatedAt           DateTime @updatedAt
 }

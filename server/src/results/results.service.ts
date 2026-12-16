@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { RankResultsResponseDto } from './dto/rank-results-response.dto';
 import { UnifiedResultsResponseDto } from './dto/unified-results-response.dto';
+import { HiddenRound } from '../publication/publication.logic';
 import { RaceStage } from '../common/types/race.types';
 import { pickBestOfTheRest } from '../race/scoring/best-of-the-rest';
 import {
@@ -25,11 +26,13 @@ export class ResultsService {
    *
    * @param include - Comma-separated filter values (e.g., "cub", "10", "lion,20")
    * @param exclude - Comma-separated raceType values to exclude (e.g., "30")
+   * @param hidden - Rounds not yet published; their heats are left out of every total (#97)
    * @returns Array of weighted total results
    */
   async getUnifiedResults(
     include: string,
     exclude?: string,
+    hidden: HiddenRound[] = [],
   ): Promise<UnifiedResultsResponseDto[]> {
     if (!include || include.trim() === '') {
       throw new BadRequestException('include parameter is required');
@@ -122,6 +125,14 @@ export class ResultsService {
           rank: filters.rank,
         },
       };
+    }
+
+    // Leave out rounds the organizer hasn't published, so no total reveals them.
+    if (hidden.length > 0) {
+      whereClause.NOT = hidden.map((h) => ({
+        racerType: h.racerType,
+        raceType: { in: h.raceTypes },
+      }));
     }
 
     // Query heat lanes with the constructed filters

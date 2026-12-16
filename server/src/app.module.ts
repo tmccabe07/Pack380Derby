@@ -9,6 +9,7 @@ import { CarModule } from './car/car.module';
 import { HeatLaneModule } from './heat-lane/heat-lane.module';
 import { RaceModule } from './race/race.module';
 import { ResultsModule } from './results/results.module';
+import { PublicationModule } from './publication/publication.module';
 import { VotingModule } from './voting/voting.module';
 import { CompetitionModule } from './competition/competition.module';
 import { AdminModule } from './admin/admin.module';
@@ -30,6 +31,7 @@ import { configuration } from '../configuration';
     RaceModule,
     ResultsModule,
     VotingModule,
+    PublicationModule,
     CompetitionModule,
     AdminModule,
   ],

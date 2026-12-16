@@ -5,6 +5,9 @@ import CarCell from "./CarCell";
 import RacerCell from "./RacerCell";
 import { RankType, RacerType } from "@/lib/api/racers";
 import FinalRunoffNotice from "@/components/races/FinalRunoffNotice";
+import PublishRoundControl from "./PublishRoundControl";
+import { isPublishableStage } from "@/lib/api/publication";
+import { useAdmin } from "@/hooks/useAdmin";
 interface LeaderboardEntry {
   carId: number;
   carName?: string;
@@ -18,12 +21,22 @@ interface LeaderboardProps {
   raceType: RaceType;
   rank?: RankType;
   racerType?: RacerType;
+  // Organizer screen only: show the Publish button for a semifinal or final (#97).
+  showPublishControl?: boolean;
 }
 
-export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerType }) => {
+export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerType, showPublishControl = false }) => {
   const [entries, setEntries] = React.useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  // Bumped after publishing or unpublishing so the table reloads.
+  const [reloadKey, setReloadKey] = React.useState(0);
+  const { isAdmin } = useAdmin();
+  // Semifinal and final totals stay hidden from families until published (#97).
+  const gated = isPublishableStage(raceType);
+  const publishControl = showPublishControl && isAdmin && gated && racerType ? (
+    <PublishRoundControl racerType={racerType} stage={raceType} onChange={() => setReloadKey(k => k + 1)} />
+  ) : null;
 
   React.useEffect(() => {
     setLoading(true);
@@ -46,7 +59,7 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerT
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, [raceType, rank, racerType]);
+  }, [raceType, rank, racerType, reloadKey]);
 
   if (loading) return <div>Loading leaderboard...</div>;
   if (error) return <div className="text-red-600">{error}</div>;
@@ -57,7 +70,12 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerT
       </h2>
       {/* Final ties need a run-off before places are settled (#87). */}
       {raceType === RaceType.Final && racerType && <FinalRunoffNotice racerType={racerType} />}
-      <div>No results available.</div>
+      {publishControl}
+      <div>
+        {gated && !isAdmin
+          ? "No results to show yet. Semifinal and final results appear here once the organizer publishes them."
+          : "No results available."}
+      </div>
     </div>
   );
 
@@ -68,6 +86,7 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerT
       </h2>
       {/* Final ties need a run-off before places are settled (#87). */}
       {raceType === RaceType.Final && racerType && <FinalRunoffNotice racerType={racerType} />}
+      {publishControl}
       <table className="min-w-full text-sm">
         <thead>
           <tr className="bg-gray-100">

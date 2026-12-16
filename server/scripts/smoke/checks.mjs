@@ -266,6 +266,93 @@ export async function runChecks(base, tokens, { sql, script }) {
     (await call('DELETE', '/api/voting/99999')).status,
     404,
   );
+  // --- People's Choice (#189): tie, override, publish, public winners.
+  {
+    const cars = (await call('GET', '/api/car')).json;
+    const racers = (await call('GET', '/api/racer')).json;
+    const cat = (
+      await call('POST', '/api/voting/category', { name: 'Smoke People Choice' })
+    ).json;
+    const [carA, carB] = cars;
+    // One vote each from two voters: a tie for first.
+    for (const [voter, car] of [
+      [racers[0], carA],
+      [racers[1], carB],
+    ]) {
+      await call('POST', '/api/voting', {
+        voterId: voter.id,
+        carId: car.id,
+        categoryId: cat.id,
+        score: 1,
+      });
+    }
+    const resultFor = async () =>
+      (await call('GET', '/api/voting/results')).json.find(
+        (r) => r.categoryId === cat.id,
+      );
+    const tied = await resultFor();
+    check(
+      "people's choice: a tie has no winner",
+      [tied.tie, tied.winnerCarId],
+      [true, null],
+    );
+    check(
+      "people's choice: a tie cannot be published",
+      (await call('PUT', `/api/voting/category/${cat.id}/published`, { published: true })).status,
+      400,
+    );
+    check(
+      "people's choice: participants cannot see the results or change anything",
+      [
+        (await call('GET', '/api/voting/results', undefined, participant)).status,
+        (
+          await call('PUT', `/api/voting/category/${cat.id}/winner`, { carId: carA.id }, participant)
+        ).status,
+        (
+          await call('PUT', `/api/voting/category/${cat.id}/published`, { published: true }, participant)
+        ).status,
+      ],
+      [403, 403, 403],
+    );
+    await call('PUT', `/api/voting/category/${cat.id}/winner`, {
+      carId: carB.id,
+      note: 'Tie broken by the committee',
+    });
+    check(
+      "people's choice: the override is the winner",
+      (await resultFor()).winnerCarId,
+      carB.id,
+    );
+    check(
+      "people's choice: nothing is public before publishing",
+      (await call('GET', '/api/voting/winners', undefined, participant)).json.some(
+        (w) => w.categoryId === cat.id,
+      ),
+      false,
+    );
+    check(
+      "people's choice: participants do not see the override in the category list",
+      (await call('GET', '/api/voting/category', undefined, participant)).json.find(
+        (c) => c.id === cat.id,
+      ),
+      { id: cat.id, name: 'Smoke People Choice', description: null },
+    );
+    check(
+      "people's choice: publishing works once there is a winner",
+      (await call('PUT', `/api/voting/category/${cat.id}/published`, { published: true })).status,
+      200,
+    );
+    const published = (
+      await call('GET', '/api/voting/winners', undefined, participant)
+    ).json.find((w) => w.categoryId === cat.id);
+    check(
+      "people's choice: participants see only the winner, no counts",
+      [published?.carId, 'totalScore' in (published ?? {})],
+      [carB.id, false],
+    );
+    await call('DELETE', `/api/voting/category/${cat.id}`);
+  }
+
   check(
     'not found: non-numeric heat-lane id returns 400',
     (await call('GET', '/api/heat-lane/abc')).status,

@@ -50,6 +50,8 @@ describe('route access', () => {
     expect(participantVotingReads).toEqual([
       'GET /voting/category',
       'GET /voting/voter/:voterId',
+      // Published People's Choice winners only, no counts (#189).
+      'GET /voting/winners',
     ]);
   });
 });

@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import Layout from "@/components/Layout";
+import { useAdmin } from "@/hooks/useAdmin";
 import { getVotingCategories } from "@/lib/api/competition";
 // Import VotingCategory type
 import { VotingCategory } from "@/types/VotingCategory";
@@ -23,6 +25,7 @@ function getSessionRacer() {
 }
 
 export default function VotingPage() {
+  const { isAdmin } = useAdmin();
   // The voter is whoever is chosen in the picker below. Held in state so the
   // page reloads that person's votes when someone else takes over the device.
   const [sessionRacer, setSessionRacer] = useState(getSessionRacer);
@@ -112,10 +115,17 @@ export default function VotingPage() {
   if (error) return <Layout><div className="text-center text-red-500">{error}</div></Layout>;
   const allVoted = categories.length > 0 && categories.every(cat => selected[cat.id]);
   const voteLabel = hasVoted ? "Change Vote" : "Submit Vote";
+  // Organizers get a way to the tally and People's Choice publishing (#189).
+  const organizerLink = isAdmin && (
+    <div className="mb-4 text-right">
+      <Link href="/voting/results" className="text-blue-600 hover:underline">📊 Voting Results (organizer)</Link>
+    </div>
+  );
   const voterPicker = <RacerLoginSelect onChange={racer => setSessionRacer(racer)} />;
   if (!sessionRacer?.id) {
     return (
       <Layout>
+        {organizerLink}
         {voterPicker}
         <div className="text-center text-red-600 text-xl font-bold">Choose your name above before voting.</div>
       </Layout>
@@ -124,6 +134,7 @@ export default function VotingPage() {
   if (submitted) {
     return (
       <Layout>
+        {organizerLink}
         {voterPicker}
         <div className="text-center text-green-600 text-xl font-bold">Thank you for voting, {sessionRacer.name}! To vote as someone else, choose Change Racer above.</div>
       </Layout>
@@ -132,6 +143,7 @@ export default function VotingPage() {
 
   return (
     <Layout>
+      {organizerLink}
       {voterPicker}
       <h1 className="text-3xl font-bold mb-2">Vote for...</h1>
       <p className="mb-6 text-gray-600">

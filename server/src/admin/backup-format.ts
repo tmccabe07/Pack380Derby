@@ -85,6 +85,8 @@ export function findBackupProblems(backup: Backup): string[] {
     ['vote', 'carId', 'car', false],
     ['vote', 'categoryId', 'voteCategory', false],
     ['vote', 'voterId', 'racer', true],
+    // Winner override (#189). Backups from before it existed have no field.
+    ['voteCategory', 'winnerCarId', 'car', true],
   ];
   for (const [table, field, target, nullable] of references) {
     for (const row of backup.tables[table] ?? []) {

@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { RacerController } from './racer.controller';
 import { RacerService } from './racer.service';
+import { BadRequestException } from '@nestjs/common';
 import { UpdateRacerDto } from './dto/update-racer.dto';
 
 describe('RacerController', () => {
@@ -17,6 +18,7 @@ describe('RacerController', () => {
     findOne: jest.fn(),
     update: jest.fn(),
     remove: jest.fn(),
+    importRacersFromCSV: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -77,6 +79,44 @@ describe('RacerController', () => {
     it('throws NotFoundException when the racer does not exist', async () => {
       racerService.remove.mockResolvedValue(null);
       await expect(controller.remove(999)).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('importRacers', () => {
+    const file = (mimetype: string, originalname = 'roster.csv') =>
+      ({
+        mimetype,
+        originalname,
+        buffer: Buffer.from('x'),
+      }) as Express.Multer.File;
+
+    it('accepts text/csv', async () => {
+      racerService.importRacersFromCSV.mockResolvedValue({
+        success: 1,
+        failed: 0,
+        errors: [],
+      });
+      await expect(controller.importRacers(file('text/csv'))).resolves.toEqual({
+        success: 1,
+        failed: 0,
+        errors: [],
+      });
+    });
+
+    it('accepts a .csv labelled application/vnd.ms-excel (Windows browsers)', async () => {
+      racerService.importRacersFromCSV.mockResolvedValue({
+        success: 1,
+        failed: 0,
+        errors: [],
+      });
+      await controller.importRacers(file('application/vnd.ms-excel'));
+      expect(racerService.importRacersFromCSV).toHaveBeenCalled();
+    });
+
+    it('rejects other files', async () => {
+      await expect(
+        controller.importRacers(file('image/png', 'car.png')),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

@@ -169,6 +169,18 @@ export default function CompetitionConfig() {
       </div>
       <div className="rounded-xl border border-gray-200 bg-white/70 backdrop-blur p-6 shadow-sm">
         <h2 className="text-xl font-bold mb-4">Lane Configuration</h2>
+        <div data-testid="lane-help" className="mb-4 space-y-2 text-sm text-gray-600">
+          <p>
+            <strong>Total lanes</strong> sets how many cars move on: total × semifinal multiplier to the semifinal,
+            total × final multiplier to the final. For example, 6 lanes with multipliers 2 and 1 sends 12 cars to the
+            semifinal and 6 to the final. If a group has 12 or fewer cars, only 6 move on to the semifinal.
+          </p>
+          <p>
+            <strong>Usable lanes</strong> sets which lanes heats use. Turning a lane off doesn&apos;t change how many
+            cars move on. If they don&apos;t fit in one heat, cars are split evenly across heats, so 6 finalists on 5
+            usable lanes race as two heats of 3.
+          </p>
+        </div>
         {config ? (
           <>
             <div className="mb-4">Total Lanes: <span className="font-mono">{config.numLanes}</span></div>
@@ -187,6 +199,11 @@ export default function CompetitionConfig() {
       </div>
       <div className="rounded-xl border border-gray-200 bg-white/70 backdrop-blur p-6 shadow-sm">
         <h2 className="text-xl font-bold mb-4">Race Multipliers</h2>
+        <p data-testid="multiplier-help" className="mb-4 text-sm text-gray-600">
+          The semifinal multiplier times total lanes is how many cars move on to the semifinal; the final multiplier
+          does the same for the final. If a group has that many cars or fewer, only one heat&apos;s worth (total lanes)
+          moves on. The count is of all registered cars in the group, not just cars that finished the previous round.
+        </p>
         {multipliers ? (
           <>
             <div className="mb-4">Semifinal Multiplier: <span className="font-mono">{multipliers.semifinalMultiplier}</span></div>

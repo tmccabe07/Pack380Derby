@@ -1,5 +1,8 @@
 import { test, expect, Page } from '@playwright/test';
 
+// The app's own alerts; Next.js adds a route announcer with the same role.
+const appAlert = (page: Page) => page.locator('[role="alert"]:not(#__next-route-announcer__)');
+
 // Voting Categories (#128): renaming a category edits it in place so its votes
 // are kept, and clearing a name asks before deleting (naming the vote count).
 // The API is mocked so no database is needed; the mock records requests.
@@ -51,7 +54,7 @@ test('renaming a category that has votes edits it in place', async ({ page }) =>
   await page.getByPlaceholder('Category Name').first().fill('Coolest Car!');
   await page.getByRole('button', { name: 'Update' }).first().click();
 
-  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(appAlert(page)).toHaveCount(0);
   await expect(page.getByText('Coolest Car!')).toBeVisible();
   expect(requests).toEqual(['PATCH 1']); // no DELETE, so the votes survive
 });

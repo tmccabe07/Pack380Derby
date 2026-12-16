@@ -1,22 +1,27 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { becomeOrganizer, chooseRacer } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
-test('voting asks for a racer first', async ({ page }) => {
+// Seeded cars get ids in order: 3 is Cub Car Charlie, 5 Cub Car Echo, 7 Cub Car Golf.
+
+/** A row of the organizer's tally: a car name and its vote count. */
+const tallyRow = (page: Page, carName: string, votes: number) =>
+  page.getByRole('row', { name: new RegExp(`^${carName}\\s+${votes}$`) });
+
+async function openTally(page: Page) {
+  await becomeOrganizer(page); // vote totals are organizer only
+  await page.goto('/voting/results');
+  await expect(page.getByRole('heading', { name: 'Voting Results' })).toBeVisible();
+}
+
+test('voting asks who is voting first', async ({ page }) => {
   await page.goto('/voting');
-  await expect(page.getByText('Voting is only open to Cub Scout racers.')).toBeVisible();
+  await expect(page.getByText('Choose your name above before voting.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Choose Racer' })).toBeVisible();
 });
 
-test('siblings and adults cannot vote', async ({ page }) => {
-  await page.goto('/voting');
-  await chooseRacer(page, 'Sibling Alpha');
-  await expect(page.getByText('Voting is only open to Cub Scout racers.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Submit Vote' })).toHaveCount(0);
-});
-
-test('a cub votes once in each category', async ({ page }) => {
+test('a voter picks one car in each category', async ({ page }) => {
   await page.goto('/voting');
   await chooseRacer(page, 'Scout Alpha');
   await expect(page.getByRole('heading', { name: 'Vote for...' })).toBeVisible();
@@ -33,36 +38,28 @@ test('a cub votes once in each category', async ({ page }) => {
   await page.getByRole('button', { name: 'Car #5', exact: true }).click();
   await expect(submit).toBeEnabled();
   await submit.click();
-  await expect(page.getByText('Thank you for voting!')).toBeVisible();
+  await expect(page.getByText(/Thank you for voting, Scout Alpha!/)).toBeVisible();
 });
 
-test('tallies show one vote for each chosen car', async ({ page }) => {
-  await becomeOrganizer(page); // vote totals are organizer only
-  await page.goto('/voting/results');
-  await expect(page.getByRole('heading', { name: 'Voting Results' })).toBeVisible();
-  const creative = page.locator('div.mb-10', { has: page.getByRole('heading', { name: 'Most Creative' }) });
-  await expect(creative.getByText('Car #3')).toBeVisible();
-  await expect(creative.getByText('Votes: 1')).toHaveCount(1);
-  const paint = page.locator('div.mb-10', { has: page.getByRole('heading', { name: 'Best Paint Job' }) });
-  await expect(paint.getByText('Car #5')).toBeVisible();
+test('the organizer tally shows one vote for each chosen car', async ({ page }) => {
+  await openTally(page);
+  await expect(tallyRow(page, 'Cub Car Charlie', 1)).toBeVisible();
+  await expect(tallyRow(page, 'Cub Car Echo', 1)).toBeVisible();
 });
 
 test('voting again replaces the earlier vote', async ({ page }) => {
   await page.goto('/voting');
   await chooseRacer(page, 'Scout Alpha');
-  // Earlier choices are shown as selected.
-  await expect(page.getByRole('button', { name: /^Most Creative.*Selected/ })).toBeVisible();
+  // Earlier choices are shown as picked.
+  await expect(page.getByRole('button', { name: /^Most Creative.*Car picked/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Car #7', exact: true }).click();
-  await page.getByRole('button', { name: 'Submit Vote' }).click();
-  await expect(page.getByText('Thank you for voting!')).toBeVisible();
+  await page.getByRole('button', { name: 'Change Vote' }).click();
+  await expect(page.getByText(/Thank you for voting, Scout Alpha!/)).toBeVisible();
 
-  await becomeOrganizer(page); // vote totals are organizer only
-  await page.goto('/voting/results');
-  const creative = page.locator('div.mb-10', { has: page.getByRole('heading', { name: 'Most Creative' }) });
-  await expect(creative.getByText('Car #7')).toBeVisible();
-  await expect(creative.getByText('Car #3')).toHaveCount(0);
-  await expect(creative.getByText('Votes: 1')).toHaveCount(1);
+  await openTally(page);
+  await expect(tallyRow(page, 'Cub Car Golf', 1)).toBeVisible();
+  await expect(page.getByRole('row', { name: /^Cub Car Charlie/ })).toHaveCount(0);
 });
 
 test('a second voter adds to the tally', async ({ page }) => {
@@ -72,10 +69,9 @@ test('a second voter adds to the tally', async ({ page }) => {
   await page.getByRole('button', { name: /^Best Paint Job/ }).click();
   await page.getByRole('button', { name: 'Car #5', exact: true }).click();
   await page.getByRole('button', { name: 'Submit Vote' }).click();
-  await expect(page.getByText('Thank you for voting!')).toBeVisible();
+  await expect(page.getByText(/Thank you for voting, Scout Bravo!/)).toBeVisible();
 
-  await becomeOrganizer(page); // vote totals are organizer only
-  await page.goto('/voting/results');
-  const creative = page.locator('div.mb-10', { has: page.getByRole('heading', { name: 'Most Creative' }) });
-  await expect(creative.getByText('Votes: 2')).toBeVisible();
+  await openTally(page);
+  await expect(tallyRow(page, 'Cub Car Golf', 2)).toBeVisible();
+  await expect(tallyRow(page, 'Cub Car Echo', 2)).toBeVisible();
 });

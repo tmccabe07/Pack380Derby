@@ -1,5 +1,8 @@
 import { test, expect, Page } from '@playwright/test';
 
+// The app's own alerts; Next.js adds a route announcer with the same role.
+const appAlert = (page: Page) => page.locator('[role="alert"]:not(#__next-route-announcer__)');
+
 // Voting Categories (#127): a failed save shows its message next to the form,
 // keeps the rest of the page and the typed values, and clears after a
 // successful save. The API is mocked so no database is needed.
@@ -39,7 +42,7 @@ test('a failed save shows the error by the form and keeps typed values', async (
   await page.getByPlaceholder('New Category Name').fill('Funniest');
   await page.getByRole('button', { name: 'Update' }).first().click();
 
-  await expect(page.getByRole('alert')).toHaveText('Category name is too long.');
+  await expect(appAlert(page)).toHaveText('Category name is too long.');
   // The rest of the page and the typed value are still there.
   await expect(page.getByRole('heading', { name: 'Lane Configuration' })).toBeVisible();
   await expect(page.getByPlaceholder('New Category Name')).toHaveValue('Funniest');
@@ -47,6 +50,6 @@ test('a failed save shows the error by the form and keeps typed values', async (
   // Retrying successfully clears the error.
   state.failCreate = false;
   await page.getByRole('button', { name: 'Update' }).first().click();
-  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(appAlert(page)).toHaveCount(0);
   await expect(page.getByText('Funniest')).toBeVisible();
 });

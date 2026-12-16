@@ -153,7 +153,7 @@ test.describe('1920x1080 projector', () => {
 
     await expectFitsScreen(page);
     // Readable from the back of a hall: car numbers at least 60px tall.
-    const numberSize = await tiles.nth(0).getByText('#1', { exact: true }).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    const numberSize = await tiles.nth(0).getByText('#1', { exact: true }).last().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(numberSize).toBeGreaterThanOrEqual(60);
     // Reference image for a person to check; a pixel comparison will be added once Playwright runs in CI.
     await testInfo.attach('now-racing-1080p', { body: await page.screenshot(), contentType: 'image/png' });

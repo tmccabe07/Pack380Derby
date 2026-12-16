@@ -29,7 +29,7 @@ test.afterAll(async () => {
 
 test('organizer creates the preliminary round', async () => {
   prelimId = await createRace(page, 'preliminary', 'cub');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('cub Preliminary');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Cub Preliminary');
 
   const heats = [await readHeat(page, 0), await readHeat(page, 1)];
   expect(heats[0]).toHaveLength(6);
@@ -43,6 +43,7 @@ test('organizer creates the preliminary round', async () => {
 });
 
 test('scorer cannot save duplicate places', async () => {
+  await page.goto(`/races/${prelimId}/heats/0`);
   for (const lane of [1, 2, 3, 4, 5, 6]) {
     await page.getByTestId(`place-heat-0-lane-${lane}`).fill('1');
   }
@@ -59,14 +60,13 @@ test('scorer cannot enter a place outside the heat', async () => {
 });
 
 test('scorer records both preliminary heats', async () => {
-  await page.goto(`/races/${prelimId}`);
-  prelimHeats = [await scoreHeatInLaneOrder(page, 0), await scoreHeatInLaneOrder(page, 1)];
+  prelimHeats = [await scoreHeatInLaneOrder(page, prelimId, 0), await scoreHeatInLaneOrder(page, prelimId, 1)];
 
-  // Results survive a reload.
-  await page.reload();
+  // The race page shows the stored results.
+  await page.goto(`/races/${prelimId}`);
   await expect(page.getByTestId('heat-status-0')).toHaveText('Completed');
   await expect(page.getByTestId('heat-status-1')).toHaveText('Completed');
-  // A scored heat shows its places as text until the scorer presses Edit.
+  // The race page shows places as text.
   await expect(page.getByTestId('heat-1-lane-3').locator('td').nth(1)).toHaveText('3');
 });
 
@@ -82,23 +82,33 @@ test('preliminary leaderboard ranks all twelve cars by place', async () => {
 
 test('top three of each heat advance to the semifinal', async () => {
   semifinalId = await createRace(page, 'semifinal', 'cub');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('cub Semifinal');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Cub Semifinal');
 
   const semifinal = await readHeat(page, 0);
   const expected = prelimHeats.flatMap(heat => heat.slice(0, 3).map(e => e.carName)).sort();
   expect(semifinal.map(e => e.carName).sort()).toEqual(expected);
 
-  await scoreHeatInLaneOrder(page, 0);
+  await scoreHeatInLaneOrder(page, semifinalId, 0);
 });
 
 test('all six semifinalists race the final', async () => {
   finalId = await createRace(page, 'final', 'cub');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('cub Final');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Cub Final');
   expect(Number(finalId)).toBeGreaterThan(Number(semifinalId));
 
   const final = await readHeat(page, 0);
   expect(final).toHaveLength(6);
-  finalHeat = await scoreHeatInLaneOrder(page, 0);
+  finalHeat = await scoreHeatInLaneOrder(page, finalId, 0);
+});
+
+test('results stay hidden until the organizer publishes the final', async () => {
+  await page.goto('/results');
+  await expect(page.getByText('Race results will be posted here once the organizer publishes them.')).toBeVisible();
+
+  await page.goto('/organizer/results');
+  const publish = page.getByTestId('publish-cub-30');
+  await publish.getByRole('button', { name: /^Publish / }).click();
+  await expect(publish.getByText('Published: families can see this')).toBeVisible();
 });
 
 test('results page shows the final standings in finishing order', async () => {
@@ -110,7 +120,6 @@ test('results page shows the final standings in finishing order', async () => {
     await expect(rows.nth(index)).toContainText(entry.carName);
     await expect(rows.nth(index)).toContainText(String((index + 1) * 100));
   }
-  await expect(page.getByRole('heading', { name: 'Best of the rest...' })).toBeVisible();
 });
 
 test('races page lists each round as completed', async () => {

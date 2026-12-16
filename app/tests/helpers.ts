@@ -25,6 +25,11 @@ export async function createRace(
   await page.goto('/races/create');
   await page.getByTestId('race-type-select').selectOption(RACE_TYPE[raceType]);
   await page.getByTestId('racer-type-select').selectOption(racerType);
+  // The preliminary defaults to lane rotation over several rounds; this suite
+  // runs one shuffled round. Later stages have no lane-assignment choice.
+  if (raceType === 'preliminary') {
+    await page.locator('#lane-mode').selectOption('random');
+  }
   await page.getByRole('button', { name: 'Create Race' }).click();
   await page.waitForURL(/\/races\/\d+$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(`Race #`);
@@ -51,7 +56,9 @@ export async function readHeat(page: Page, heatId: number): Promise<LaneEntry[]>
  * second, and so on. Heats are drawn at random, so tests score by rule and
  * then assert on whichever cars landed in each lane.
  */
-export async function scoreHeatInLaneOrder(page: Page, heatId: number): Promise<LaneEntry[]> {
+export async function scoreHeatInLaneOrder(page: Page, raceId: string, heatId: number): Promise<LaneEntry[]> {
+  // Places are entered on the heat's own page; the race page is read only.
+  await page.goto(`/races/${raceId}/heats/${heatId}`);
   const entries = await readHeat(page, heatId);
   for (const [index, entry] of entries.entries()) {
     await page.getByTestId(`place-heat-${heatId}-lane-${entry.lane}`).fill(String(index + 1));

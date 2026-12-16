@@ -7,6 +7,10 @@ export interface ResultItem {
 	carId: number | string;
 	racerId?: number | string;
 	place?: number;
+	// Best of the Rest (#97): more than one car is tied for the award in this rank.
+	tied?: boolean;
+	// Organizers only: the tied car chosen as the winner.
+	winner?: boolean;
 	car?: Car | null;
 }
 

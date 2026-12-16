@@ -12,6 +12,7 @@ import {
   BadRequestException,
   ParseIntPipe,
   NotFoundException,
+  Req,
 } from '@nestjs/common';
 import {
   ApiOperation,
@@ -25,6 +26,9 @@ import {
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { RaceService } from './race.service';
+import { Role } from '../common/auth/access';
+import { RacerType } from '../common/types/race.types';
+import type { RequestWithRole } from '../common/auth/access';
 import { CreateRaceDto } from './dto/create-race.dto';
 import { UpdateRaceDto } from './dto/update-race.dto';
 import { Race } from '@prisma/client';
@@ -125,6 +129,43 @@ export class RaceController {
   @ApiBadRequestResponse({ description: 'Bad Request' })
   async createRaceAndHeats(@Body() createRaceDto: CreateRaceDto) {
     return await this.raceService.createRaceAndHeats(createRaceDto);
+  }
+
+  @Post('regenerate-preliminary')
+  @ApiOperation({
+    summary: 'Regenerate unscored preliminary rounds (late entry)',
+    description:
+      "Deletes the division's preliminary rounds that have no scored lanes and rebuilds them with lane rotation for every current car, continuing from the rounds already scored. Refused with 409 once a later stage exists.",
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        racerType: { type: 'string', enum: ['cub', 'sibling', 'adult'] },
+      },
+      required: ['racerType'],
+    },
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'The regenerated rounds',
+    type: RaceResponseDto,
+    isArray: true,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'No unscored rounds, or bad racerType',
+  })
+  @ApiResponse({ status: 409, description: 'A later stage exists' })
+  async regeneratePreliminary(@Body('racerType') racerType: string) {
+    if (!['cub', 'sibling', 'adult'].includes(racerType)) {
+      throw new BadRequestException(
+        'racerType must be one of: cub, sibling, adult',
+      );
+    }
+    return await this.raceService.regeneratePreliminaryRounds(
+      racerType as RacerType,
+    );
   }
 
   @Post('import')
@@ -282,12 +323,21 @@ export class RaceController {
   @ApiBadRequestResponse({ description: 'Unknown racer type' })
   async getFinalStatus(
     @Param('racerType') racerType: string,
+    @Req() request: RequestWithRole,
   ): Promise<FinalStatusResponseDto> {
     const normalized = racerType.toLowerCase();
     if (!['cub', 'sibling', 'adult'].includes(normalized)) {
       throw new BadRequestException(
         `Unknown racer type "${racerType}". Use cub, sibling or adult.`,
       );
+    }
+    // Ties and the places run-offs decide reveal the standings, so participants
+    // only see them once the organizer publishes the final (#97).
+    if (
+      request.role !== Role.Organizer &&
+      !(await this.raceService.isFinalPublished(normalized))
+    ) {
+      return { nextStep: 'no-final', ties: [], runoffHeats: [] };
     }
     return this.raceService.getFinalStatus(normalized);
   }

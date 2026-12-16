@@ -1,8 +1,8 @@
 import { test, expect, Page } from '@playwright/test';
 
 // Empty lanes (#86): a heat only has rows for lanes with a car. The race page
-// shows the other usable lanes as "empty" with no place input, and places run
-// from 1 to the number of cars. The API is mocked so no database is needed.
+// shows the other usable lanes as "empty", and places run from 1 to the number
+// of cars. Scoring happens on the single-heat page (#172). The API is mocked so no database is needed.
 
 // Pages load from the suite's baseURL (see playwright.config.ts).
 const APP = '';
@@ -31,6 +31,7 @@ async function mockApi(page: Page, patched: string[]) {
       return json({ numLanes: 6, usableLanes: [1, 2, 3, 4, 5, 6], usableLaneCount: 6, semifinalMultiplier: 2, finalMultiplier: 1 });
     }
     if (path.endsWith('/api/race/1/heats')) return json(lanes);
+    if (path.endsWith('/api/race/1/heat/0')) return json(lanes);
     if (path.endsWith('/api/race/1')) {
       return json({ id: 1, raceName: 'preliminary', raceType: 10, racerType: 'cub', numLanes: 6 });
     }
@@ -44,7 +45,7 @@ async function mockApi(page: Page, patched: string[]) {
   });
 }
 
-test('race page shows empty lanes without a place input', async ({ page }) => {
+test('race page shows empty lanes and is read-only', async ({ page }) => {
   await mockApi(page, []);
   await page.goto(`${APP}/races/1`);
 
@@ -54,14 +55,15 @@ test('race page shows empty lanes without a place input', async ({ page }) => {
   await expect(empty.nth(0)).toContainText('empty');
   await expect(empty.nth(1)).toContainText('5');
   await expect(empty.locator('input')).toHaveCount(0);
-  // One place input per car.
-  await expect(page.getByRole('spinbutton')).toHaveCount(4);
+  // The race page doesn't score: no place inputs or Save button (#172).
+  await expect(page.getByRole('spinbutton')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Save Heat' })).toHaveCount(0);
 });
 
 test('a heat with two empty lanes accepts places 1 to 4 only', async ({ page }) => {
   const patched: string[] = [];
   await mockApi(page, patched);
-  await page.goto(`${APP}/races/1`);
+  await page.goto(`${APP}/races/1/heats/0`);
 
   const places = page.getByRole('spinbutton');
   await expect(places).toHaveCount(4);

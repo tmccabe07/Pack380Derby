@@ -13,9 +13,15 @@ export default function CreateRacePage() {
   async function handleCreateRace(race: NewRace) {
     try {
       // Lanes come from the competition config on the server, so only the
-      // race type and racer type are sent (#161).
-      const created = await createRace({ raceType: race.raceType, racerType: race.racerType });
-      router.push(`/races/${created.id}`);
+      // race type, racer type and (preliminary) lane mode are sent (#161, #98).
+      const created = await createRace(race);
+      // Rotation creates every round at once; open the list so all are visible.
+      if (race.rounds && race.rounds > 1) {
+        alert(`Created ${race.rounds} preliminary rounds.`);
+        router.push("/races");
+      } else {
+        router.push(`/races/${created.id}`);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       alert(`Failed to create race: ${message}`);

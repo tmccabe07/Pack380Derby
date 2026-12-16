@@ -27,3 +27,6 @@ Short records of significant project decisions and why they were made.
 | [0017](0017-one-car-per-racer.md) | Each racer registers one car | Accepted |
 | [0018](0018-every-racer-can-vote.md) | Every registered racer can vote | Accepted |
 | [0019](0019-peoples-choice-results.md) | People's Choice results: organizer publishes, public sees only the winner | Accepted |
+| [0020](0020-publish-semifinal-and-final-results.md) | Semifinal and final results stay hidden until the organizer publishes them | Accepted |
+| [0021](0021-race-rounds-and-heat-labels.md) | A round is the nth race of a stage and division; heats are shown 1-based | Accepted |
+| [0022](0022-lane-rotation-scheduling.md) | Preliminary rounds use lane rotation, three rounds by default | Accepted |

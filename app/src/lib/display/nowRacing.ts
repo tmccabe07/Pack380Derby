@@ -1,5 +1,6 @@
 import type { CurrentHeat } from "@/lib/api/heats";
-import { RACE_TYPE_LABELS, RaceType, type HeatLane, type RaceResult } from "@/lib/api/races";
+import type { HeatLane, RaceResult } from "@/lib/api/races";
+import { divisionLabel, heatLabel, stageLabel } from "@/lib/utils/race-labels";
 
 /**
  * Pure helpers for the "Now racing" projector display (#90). The display
@@ -55,9 +56,7 @@ export function isScored(heat: DisplayHeat | null | undefined): boolean {
 
 /** "Cub Preliminary · Heat 3". Heat IDs are stored 0-based. */
 export function heatTitle(heat: Pick<DisplayHeat, "raceType" | "racerType" | "heatId">): string {
-  const division = heat.racerType ? heat.racerType[0].toUpperCase() + heat.racerType.slice(1) : "";
-  const stage = RACE_TYPE_LABELS[heat.raceType as RaceType] ?? `Stage ${heat.raceType}`;
-  return `${division} ${stage} · Heat ${heat.heatId + 1}`.trim();
+  return `${divisionLabel(heat.racerType)} ${stageLabel(heat.raceType)} · ${heatLabel(heat.heatId)}`.trim();
 }
 
 /** The server's current heat, in the display's shape. */

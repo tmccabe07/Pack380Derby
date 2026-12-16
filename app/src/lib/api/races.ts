@@ -46,15 +46,30 @@ export const RACE_TYPE_LABELS: Record<RaceType, string> = {
   [RaceType.FinalDeadheat]: "Final Run-off",
 };
 
+export type LaneMode = "rotation" | "random";
+
+/** laneMode and rounds apply to the preliminary stage only (#98). */
 export async function createRace(data: {
   raceType: RaceType;
   racerType: RacerType;
+  laneMode?: LaneMode;
+  rounds?: number;
 }): Promise<Race> {
     const res = await fetchPinewoodAPI(`/api/race`, {
       method: "POST",
       body: JSON.stringify(data),
     });
   if (!res.ok) throw await errorFromResponse(res, "Failed to create race");
+  return res.json();
+}
+
+/** Rebuilds a division's unscored preliminary rounds, for a late entry (#98). */
+export async function regeneratePreliminaryRounds(racerType: RacerType): Promise<Race[]> {
+  const res = await fetchPinewoodAPI(`/api/race/regenerate-preliminary`, {
+    method: "POST",
+    body: JSON.stringify({ racerType }),
+  });
+  if (!res.ok) throw await errorFromResponse(res, "Failed to regenerate rounds");
   return res.json();
 }
 
@@ -114,6 +129,16 @@ export interface HeatLane {
 export interface CarSummary { id: number; name?: string; image?: string; racerId?: number; racer?: RacerSummary; }
 export interface RacerSummary { id: number; name?: string; rank?: string; }
 
+/**
+ * Which group a lane's heat belongs to on the race list. Cub races group by den
+ * rank. Sibling and adult races group by division: those racers have no den
+ * rank, and falling back to "cub" labelled them as Cub heats.
+ */
+export function heatGroupKey(lane: { racerType?: string | null; car?: { racer?: { rank?: string | null } } }): string {
+  if (lane.racerType === "sibling" || lane.racerType === "adult") return lane.racerType;
+  return lane.car?.racer?.rank || "cub";
+}
+
 export async function fetchHeatsForRace(raceId: number): Promise<Record<RankType, Record<number, HeatLane[]>>> {
   const res = await fetchPinewoodAPI(`/api/race/${raceId}/heats`);
   if (!res.ok) throw await errorFromResponse(res, `Failed to fetch heats for race ${raceId}`);
@@ -141,7 +166,7 @@ export async function fetchHeatsForRace(raceId: number): Promise<Record<RankType
   }
 
   const hl = heatLanes.reduce<Record<RankType, Record<number, HeatLane[]>>>((acc, lane) => {
-    const rank: RankType = (lane.car?.racer?.rank as RankType) || RankType.Cub;
+    const rank = heatGroupKey(lane) as RankType;
     if (!acc[rank]) acc[rank] = {};
     if (lane.heatId !== undefined) {
       if (!acc[rank][lane.heatId]) acc[rank][lane.heatId] = [];

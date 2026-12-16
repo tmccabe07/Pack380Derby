@@ -3,7 +3,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Car, fetchCarsByRacerType, getCarImage } from "@/lib/api/cars";
 import { RacerType } from "@/lib/api/racers";
 import { fetchResultsByRacerType, RaceResult, RaceType, RACE_TYPE_LABELS } from "@/lib/api/races";
+import { divisionLabel } from "@/lib/utils/race-labels";
 import { betweenRoundsSlide, DisplayHeat, ordinal, shortName, standingsRows } from "@/lib/display/nowRacing";
+import { isPublishableStage } from "@/lib/api/publication";
 import { logger } from "@/lib/utils/log";
 
 /** How long each standings or photo slide stays up between rounds. */
@@ -24,11 +26,18 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
   const [slide, setSlide] = useState(0);
   const { raceType, racerType } = heat;
 
+  // Standings are reloaded on every slide, so publishing a round shows its
+  // standings within one slide (#97).
   useEffect(() => {
     let cancelled = false;
     fetchResultsByRacerType(raceType as RaceType, racerType as RacerType)
       .then((r) => { if (!cancelled) setResults(r); })
       .catch((err) => logger.debug("display", "Could not load standings", err));
+    return () => { cancelled = true; };
+  }, [raceType, racerType, slide]);
+
+  useEffect(() => {
+    let cancelled = false;
     fetchCarsByRacerType(racerType as RacerType)
       .then((c) => { if (!cancelled) setCars(c); })
       .catch((err) => logger.debug("display", "Could not load cars", err));
@@ -47,9 +56,20 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
   const rows = useMemo(() => standingsRows(results, carInfo), [results, carInfo]);
   const withPhotos = useMemo(() => cars.filter((c) => getCarImage(c.image)), [cars]);
 
-  const division = racerType ? racerType[0].toUpperCase() + racerType.slice(1) : "";
+  const division = divisionLabel(racerType);
   const stage = RACE_TYPE_LABELS[raceType as RaceType] ?? "";
-  const show = betweenRoundsSlide(slide, withPhotos.length);
+  // The server returns no totals for a semifinal or final that isn't published,
+  // so the projector never shows standings before the announcer reveals them.
+  const standingsHidden = rows.length === 0 && isPublishableStage(raceType as RaceType);
+  const show = standingsHidden ? (withPhotos.length ? slide % withPhotos.length : "waiting") : betweenRoundsSlide(slide, withPhotos.length);
+
+  if (show === "waiting") {
+    return (
+      <div className="h-full flex items-center justify-center text-[6vh] font-bold text-zinc-400" data-testid="results-pending">
+        {division} {stage} results coming soon
+      </div>
+    );
+  }
 
   if (show === "standings") {
     return (
@@ -71,6 +91,7 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
   }
 
   const car = withPhotos[show];
+  const caption = standingsHidden ? <div className="mt-[1vh] text-[3vh] text-zinc-400" data-testid="results-pending">{division} {stage} results coming soon</div> : null;
   return (
     <div className="h-full flex flex-col items-center justify-center" data-testid="photo-slide">
       {/* Car photos are base64 data URIs, which next/image can't optimise. */}
@@ -78,6 +99,7 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
       <img src={getCarImage(car.image)} alt={car.name} className="max-h-[70%] max-w-[80vw] object-contain rounded-[1vw]" />
       <div className="mt-[2vh] text-[6vh] font-black">#{car.id} {car.name}</div>
       <div className="text-[4vh] text-zinc-300">{shortName(car.racer?.name)}</div>
+      {caption}
     </div>
   );
 }

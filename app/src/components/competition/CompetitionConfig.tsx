@@ -8,6 +8,8 @@ import {
   type CompetitionConfig as CompetitionConfigData,
   getVotingCategories,
   updateVotingCategories,
+  deleteVotingCategory,
+  getVotingCategoryVoteCounts,
   parseLaneList,
   LANE_LIST_FORMAT_MESSAGE,
 } from "@/lib/api/competition";
@@ -52,14 +54,33 @@ export default function CompetitionConfig() {
     const form = e.currentTarget;
     const names = Array.from(form.querySelectorAll('[name^="category-name-"]')) as HTMLInputElement[];
     const descriptions = Array.from(form.querySelectorAll('[name^="category-description-"]')) as HTMLInputElement[];
-    const categories = names.map((input, idx) => ({
-      id: votingCategories[idx]?.id ?? Date.now() + idx, // Use existing id or generate a temporary one
+    // Rows are paired with existing categories by position; the last row is the
+    // "new category" row. Rows keep their server id so a rename is an edit.
+    const rows = names.map((input, idx) => ({
+      existing: votingCategories[idx] as VotingCategory | undefined,
       name: input.value.trim(),
-      description: descriptions[idx]?.value.trim() || ""
-    })).filter(cat => cat.name);
+      description: descriptions[idx]?.value.trim() || "",
+    }));
+    const saves = rows
+      .filter(r => r.name)
+      .map(r => ({ id: r.existing?.id, name: r.name, description: r.description }));
+    // Clearing the name of an existing category asks to delete it. Never a silent side effect.
+    const clearedRows = rows.filter(r => r.existing && !r.name);
     try {
+      const toDelete: VotingCategory[] = [];
+      if (clearedRows.length > 0) {
+        const counts = await getVotingCategoryVoteCounts();
+        for (const { existing } of clearedRows) {
+          if (!existing) continue;
+          const votes = counts[existing.id] ?? 0;
+          const warning = votes > 0 ? ` This will also delete ${votes} vote${votes === 1 ? "" : "s"}.` : "";
+          if (confirm(`Delete category "${existing.name}"?${warning} This cannot be undone.`)) toDelete.push(existing);
+        }
+      }
+      await updateVotingCategories(saves);
+      for (const cat of toDelete) await deleteVotingCategory(cat.id, cat.name);
       // Show what the server saved (real ids), not the local list.
-      setVotingCategories(await updateVotingCategories(categories));
+      setVotingCategories(await getVotingCategories());
       setCategoryError(null);
       setCategoryFormKey((k) => k + 1);
     } catch (err) {
@@ -126,6 +147,10 @@ export default function CompetitionConfig() {
         </div>
         <form key={categoryFormKey} onSubmit={handleVotingCategoriesUpdate} className="space-y-2">
           <label className="block font-bold mb-2">Edit Voting Categories</label>
+          <p data-testid="category-help" className="mb-2 text-sm text-gray-600">
+            Edit a name or description and click Update to save it; votes are kept. To delete a category, clear its
+            name and click Update. You&apos;ll be asked to confirm, and told how many votes will be deleted with it.
+          </p>
           {votingCategories.map((cat, idx) => (
             <div key={idx} className="flex space-x-2 mb-2">
               <input

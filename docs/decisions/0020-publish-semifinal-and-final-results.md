@@ -6,7 +6,7 @@
 
 ## Context
 
-Last year the announcer worked out awards by hand and announced wrong names, while families could already read live standings. Issue #97 also asked for a configurable one-award-per-scout rule, a presentation mode and an announcer sheet.
+Last year the announcer worked out awards by hand and announced wrong names, while families could already read live standings. Issue #97 also asked for a configurable one-award-per-scout rule, a presentation mode and an announcer sheet. The one-award rule and presentation mode are dropped (see Not doing); the announcer sheet is built.
 
 ## Decision
 
@@ -19,6 +19,7 @@ Last year the announcer worked out awards by hand and announced wrong names, whi
 - **Ties in Best of the Rest are shown as ties and settled by the organizer.** Cars tied on stage and total are all returned and labelled Tied, not numbered 1, 2. There is no run-off for it: the organizer settles the tie however the pack decides (for example an extra heat) and chooses the winning car per rank on `/organizer/results` (`PUT /api/publication/best-of-the-rest/winner/:rank`, saved in `CompetitionConfig.bestOfTheRestWinners`). Publishing is refused while a rank is tied with no winner chosen. Families see only the chosen car. A choice is ignored if its car stops being tied, which blocks publishing again.
 - **The state lives in `CompetitionConfig.publishedResults`** as keys like `cub:30`, so backup and restore carry it without a new table.
 - **The projector display (`/display/now-racing`) is the presentation mode.** Between rounds it shows only car photos and "results coming soon" until the round is published, then shows the standings on the next slide. No separate presentation mode.
+- **A printable announcer sheet** at `/organizer/announcer` (organizer only, linked from Publish Results and Voting Results) lists each division's final, Best of the Rest per rank and People's Choice per category as Car (Racer). It reads the same endpoints as the two screens below, so its names match what families see. It also shows rounds not yet published, labelled provisional, so the announcer can prepare, and flags unsettled ties instead of naming a winner.
 - **Two screens.** `/results` shows everyone, organizers included, only what is published: each division's final, Best of the Rest and People's Choice winners. `/organizer/results` ("Publish Results" in the organizer sidebar) shows each division's semifinal and final, and Best of the Rest, with their results, a provisional or published label and the Publish button. People's Choice stays on Voting Results. The Publish buttons appear only on that screen; the dashboard leaderboards are read-only.
 
 ## Not doing
@@ -30,4 +31,4 @@ Last year the announcer worked out awards by hand and announced wrong names, whi
 
 - Participants' aggregate totals (for example `include=lion`) cover only public rounds until semifinals and finals are published.
 - Rescoring a published round changes what families see right away; unpublish first if that matters.
-- The announcer sheet and awards page are follow-up work in #97.
+- With no one-award-per-scout rule there is no precedence between speed and design awards, so a scout can win more than one award. `/organizer/results` is the awards screen; a separate awards page isn't needed.

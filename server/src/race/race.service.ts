@@ -262,6 +262,17 @@ export class RaceService {
     return this.generator.createFinalRunoffRace(ties, racerType);
   }
 
+  /** Whether the organizer has published this division's final (#97). */
+  async isFinalPublished(racerType: string): Promise<boolean> {
+    const row = await this.prisma.competitionConfig.findUnique({
+      where: { id: 1 },
+      select: { publishedResults: true },
+    });
+    return (row?.publishedResults ?? []).includes(
+      `${racerType}:${RaceStage.FINAL}`,
+    );
+  }
+
   /**
    * Where a division's final stands, so the app can tell an organizer when a
    * run-off is needed and which places each run-off heat decides (#87).
@@ -331,7 +342,7 @@ export class RaceService {
   }
 
   /** Heats in a stage with a lane that has no result yet. */
-  private async findUnscoredHeats(
+  async findUnscoredHeats(
     stage: RaceStage,
     racerType: string,
   ): Promise<HeatRef[]> {

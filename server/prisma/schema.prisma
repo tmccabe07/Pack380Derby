@@ -88,5 +88,11 @@ model CompetitionConfig {
   // when the scorer uses "Save and next heat". Null until the first move.
   currentRaceId       Int?
   currentHeatId       Int?
+  // Semifinal and final results the organizer has published, as "<racerType>:<stage>"
+  // (e.g. "cub:30"). Hidden from participants until listed here (#97).
+  publishedResults    String[] @default([])
+  // The car the organizer chose when a Best of the Rest rank is tied, by rank
+  // (e.g. {"wolf": 17}). Ignored if that car is no longer one of the tied cars (#97).
+  bestOfTheRestWinners Json     @default("{}")
   updatedAt           DateTime @updatedAt
 }

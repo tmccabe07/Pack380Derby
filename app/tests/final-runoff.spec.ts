@@ -56,7 +56,11 @@ const runoffLanes = [
   car: { id: carId, name: `Car ${carId}`, racerId: carId, racer: { name: `Racer ${carId}` } },
 }));
 
-async function mockApi(page: Page, role: 'participant' | 'organizer' = 'participant') {
+async function mockApi(
+  page: Page,
+  role: 'participant' | 'organizer' = 'participant',
+  finalPublished = true,
+) {
   if (role === 'organizer') {
     await page.addInitScript(() => window.sessionStorage.setItem('organizer_password', 'test'));
   }
@@ -64,6 +68,10 @@ async function mockApi(page: Page, role: 'participant' | 'organizer' = 'particip
     const url = new URL(route.request().url());
     const json = (body: unknown) => route.fulfill({ json: body });
     if (url.pathname.endsWith('/api/auth/me')) return json({ role });
+    // The results page shows only published finals (#97).
+    if (url.pathname.endsWith('/api/publication')) {
+      return json([{ racerType: 'cub', stage: 30, published: finalPublished }]);
+    }
     if (url.pathname.endsWith('/api/race/final-status/cub')) return json(finalStatus);
     if (url.pathname.endsWith('/api/competition/config')) {
       return json({ numLanes: 6, usableLanes: [1, 2, 3, 4, 5, 6], usableLaneCount: 6, semifinalMultiplier: 2, finalMultiplier: 1 });
@@ -98,13 +106,21 @@ test('final leaderboard shows run-off order and shared places', async ({ page })
 });
 
 test('final leaderboard tells organizers a run-off is needed', async ({ page }) => {
-  await mockApi(page, 'organizer');
-  await page.goto(`${APP}/results`);
+  await mockApi(page, 'organizer', false);
+  await page.goto(`${APP}/organizer/results`);
 
   const notice = page.getByTestId('final-runoff-notice').first();
   await expect(notice).toContainText('The cub final has ties. A run-off is needed.');
   await expect(notice).toContainText('Tied for places 5–6: Car 6 (Racer 6), Car 5 (Racer 5)');
   await expect(notice.getByRole('button', { name: 'Create run-off' })).toBeVisible();
+});
+
+test('the results page leaves out a final that is not published', async ({ page }) => {
+  await mockApi(page, 'participant', false);
+  await page.goto(`${APP}/results`);
+
+  await expect(page.getByText('Race results will be posted here once the organizer publishes them.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Leaderboard: Final / cub' })).toHaveCount(0);
 });
 
 test('participants see the run-off notice without the button', async ({ page }) => {

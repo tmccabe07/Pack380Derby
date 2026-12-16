@@ -1,4 +1,11 @@
-import { Controller, Get, Query, Param } from '@nestjs/common';
+import { Controller, Get, Query, Param, Req } from '@nestjs/common';
+import { PublicationService } from '../publication/publication.service';
+import {
+  applyPick,
+  bestOfTheRestHidden,
+} from '../publication/publication.logic';
+import { Role } from '../common/auth/access';
+import type { RequestWithRole } from '../common/auth/access';
 import { ResultsService } from './results.service';
 import {
   ApiOperation,
@@ -15,7 +22,10 @@ import { RankResultsResponseDto } from './dto/rank-results-response.dto';
 @ApiBearerAuth('bearer')
 @Controller('results')
 export class ResultsController {
-  constructor(private readonly resultsService: ResultsService) {}
+  constructor(
+    private readonly resultsService: ResultsService,
+    private readonly publication: PublicationService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -61,9 +71,15 @@ export class ResultsController {
   })
   async getResults(
     @Query('include') include: string,
-    @Query('exclude') exclude?: string,
+    @Query('exclude') exclude: string | undefined,
+    @Req() request: RequestWithRole,
   ): Promise<UnifiedResultsResponseDto[]> {
-    return this.resultsService.getUnifiedResults(include, exclude);
+    // Participants don't see totals for semifinals and finals until published (#97).
+    const hidden =
+      request.role === Role.Organizer
+        ? []
+        : await this.publication.getHiddenRounds();
+    return this.resultsService.getUnifiedResults(include, exclude, hidden);
   }
 
   @Get('best-of-the-rest/:rank')
@@ -96,7 +112,19 @@ export class ResultsController {
   })
   async getBestOfTheRest(
     @Param('rank') rank: string,
+    @Req() request: RequestWithRole,
   ): Promise<RankResultsResponseDto[]> {
-    return this.resultsService.getBestOfTheRest(rank);
+    const organizer = request.role === Role.Organizer;
+    if (
+      !organizer &&
+      bestOfTheRestHidden(await this.publication.getPublished())
+    ) {
+      return [];
+    }
+    // A tie shows every tied car to organizers, with the chosen winner
+    // flagged. Everyone else sees just the chosen winner (#97).
+    const results = await this.resultsService.getBestOfTheRest(rank);
+    const picks = await this.publication.getBestOfTheRestPicks();
+    return applyPick(results, picks[rank.toLowerCase()], organizer);
   }
 }

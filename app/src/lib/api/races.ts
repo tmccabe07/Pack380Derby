@@ -114,6 +114,16 @@ export interface HeatLane {
 export interface CarSummary { id: number; name?: string; image?: string; racerId?: number; racer?: RacerSummary; }
 export interface RacerSummary { id: number; name?: string; rank?: string; }
 
+/**
+ * Which group a lane's heat belongs to on the race list. Cub races group by den
+ * rank. Sibling and adult races group by division: those racers have no den
+ * rank, and falling back to "cub" labelled them as Cub heats.
+ */
+export function heatGroupKey(lane: { racerType?: string | null; car?: { racer?: { rank?: string | null } } }): string {
+  if (lane.racerType === "sibling" || lane.racerType === "adult") return lane.racerType;
+  return lane.car?.racer?.rank || "cub";
+}
+
 export async function fetchHeatsForRace(raceId: number): Promise<Record<RankType, Record<number, HeatLane[]>>> {
   const res = await fetchPinewoodAPI(`/api/race/${raceId}/heats`);
   if (!res.ok) throw await errorFromResponse(res, `Failed to fetch heats for race ${raceId}`);
@@ -141,7 +151,7 @@ export async function fetchHeatsForRace(raceId: number): Promise<Record<RankType
   }
 
   const hl = heatLanes.reduce<Record<RankType, Record<number, HeatLane[]>>>((acc, lane) => {
-    const rank: RankType = (lane.car?.racer?.rank as RankType) || RankType.Cub;
+    const rank = heatGroupKey(lane) as RankType;
     if (!acc[rank]) acc[rank] = {};
     if (lane.heatId !== undefined) {
       if (!acc[rank][lane.heatId]) acc[rank][lane.heatId] = [];

@@ -2,6 +2,7 @@
 import React from "react";
 import { RacerType } from "@/lib/api/racers";
 import { RACE_TYPE_LABELS } from "@/lib/api/races";
+import { divisionLabel } from "@/lib/utils/race-labels";
 import { fetchPublication, PublishableStage, setRoundPublished } from "@/lib/api/publication";
 
 interface PublishRoundControlProps {
@@ -49,7 +50,7 @@ export default function PublishRoundControl({ racerType, stage, onChange }: Publ
     }
   }
 
-  const label = `${racerType} ${RACE_TYPE_LABELS[stage] ?? "round"}`;
+  const label = `${divisionLabel(racerType)} ${RACE_TYPE_LABELS[stage] ?? "round"}`;
   return (
     <div className="mb-3 text-sm" data-testid={`publish-${racerType}-${stage}`}>
       <div className="flex items-center gap-3">

@@ -2,12 +2,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { state } from "@/lib/utils/state";
+import { isLoggedInCar, useLoggedInCarId } from "@/hooks/useLoggedInCarId";
 import { fetchCurrentHeat, fetchNextHeat, formatPlace, HeatEntry, HeatRef, isHeatScored, placeErrors, saveHeatResults, setCurrentHeat, withEmptyLanes } from "@/lib/api/heats";
 import { logger } from "@/lib/utils/log";
 import { fetchLaterRaces, Race, RACE_TYPE_LABELS } from "@/lib/api/races";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useUsableLanes } from "@/hooks/useUsableLanes";
+import { heatLabel } from "@/lib/utils/race-labels";
 
 // Allow passing a superset (HeatLane) that has numeric carId; we'll normalize to string for display consistency.
 type CompatibleHeatEntry = HeatEntry & { carId: string | number; };
@@ -59,6 +60,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
   const [status, setStatus] = useState<Record<string, SaveStatus>>({});
   const [messages, setMessages] = useState<Record<string, string>>({});
   const [localGroups, setLocalGroups] = useState(groups);
+  const loggedInCarId = useLoggedInCarId();
   // Races already created from this race's results; editing warns about them.
   const [laterRaces, setLaterRaces] = useState<Race[]>([]);
 
@@ -237,8 +239,6 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
   // Only the first field of the first heat still being entered gets the cursor.
   const firstEditableHeat = saveAndNext ? localGroups.find(g => !isHeatScored(g.entries)) : undefined;
 
-  // Get logged-in carId from session
-  const loggedInCarId = state.getItem("logged_in_carId");
   return (
     <div className={`overflow-x-auto ${compact ? '' : 'mb-8'}`}>
       <table className="min-w-full text-sm">
@@ -289,7 +289,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
               const heatCell = slotIdx === 0 && (
                 <td className="py-2 px-2 align-top" rowSpan={rowCount}>
                   <div className="flex flex-col gap-1">
-                    <span>Heat {Number(group.heatId) + 1}</span>
+                    <span>{heatLabel(group.heatId)}</span>
                     {heatLabels?.[heatKey] && (
                       <span className="text-xs font-semibold text-amber-700" data-testid="heat-label">{heatLabels[heatKey]}</span>
                     )}
@@ -404,11 +404,11 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                 );
               }
               const { entry, idx } = slot.entry;
-              const isLoggedInCar = loggedInCarId && String(entry.carId) === String(loggedInCarId);
+              const mine = isLoggedInCar(entry.carId, loggedInCarId);
               const fieldError = errors[idx];
               const errorId = `error-${group.heatId}-${idx}`;
               return (
-                <tr key={`${group.heatId}-${idx}`} className={`border-t${isLoggedInCar ? ' bg-yellow-100 font-bold' : ''}`}>
+                <tr key={`${group.heatId}-${idx}`} className={`border-t${mine ? ' bg-yellow-100 font-bold' : ''}`}>
                 {heatCell}
                 <td className="py-2 px-2">{entry.lane}</td>
                 <td className="py-2 px-2">

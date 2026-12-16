@@ -1,5 +1,5 @@
 import React from "react";
-import { state } from "@/lib/utils/state";
+import { isLoggedInCar, useLoggedInCarId } from "@/hooks/useLoggedInCarId";
 import { RaceType, fetchResults } from "@/lib/api/races";
 import CarCell from "./CarCell";
 import RacerCell from "./RacerCell";
@@ -31,6 +31,7 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerT
   const [error, setError] = React.useState<string | null>(null);
   // Bumped after publishing or unpublishing so the table reloads.
   const [reloadKey, setReloadKey] = React.useState(0);
+  const loggedInCarId = useLoggedInCarId();
   const { isAdmin } = useAdmin();
   // Semifinal and final totals stay hidden from families until published (#97).
   const gated = isPublishableStage(raceType);
@@ -98,10 +99,9 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerT
         </thead>
         <tbody>
             {entries.map((entry, idx) => {
-            const loggedInCarId = state.getItem("logged_in_carId");
-            const isLoggedInCar = loggedInCarId && String(entry.carId) === String(loggedInCarId);
+            const mine = isLoggedInCar(entry.carId, loggedInCarId);
             return (
-              <tr key={entry.carId} className={`border-t${isLoggedInCar ? ' bg-yellow-100 font-bold' : ''}`}>
+              <tr key={entry.carId} className={`border-t${mine ? ' bg-yellow-100 font-bold' : ''}`}>
                 <td className="py-2 px-2">{entry.place ?? idx + 1}</td>
                 <CarCell carId={entry.carId} carName={entry.carName} />
                 <RacerCell carId={entry.carId} />

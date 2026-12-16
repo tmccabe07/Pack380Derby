@@ -85,9 +85,10 @@ export async function updateVotingCategories(categories: Array<Pick<VotingCatego
   for (const cat of categoryList) {
     if (!categories.some(c => c.name === cat.name)) {
       if (cat.id !== undefined) {
-        await fetchPinewoodAPI(`/api/voting/category/${cat.id}`, {
+        const res = await fetchPinewoodAPI(`/api/voting/category/${cat.id}`, {
           method: "DELETE",
         });
+        if (!res.ok) throw await errorFromResponse(res, `Failed to delete voting category "${cat.name}"`);
       }
     }
   }
@@ -97,22 +98,24 @@ export async function updateVotingCategories(categories: Array<Pick<VotingCatego
     const existingCat = categoryList.find(c => c.name === cat.name);
     if (!existingCat) {
       // Create new category
-      await fetchPinewoodAPI(`/api/voting/category`, {
+      const res = await fetchPinewoodAPI(`/api/voting/category`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: cat.name, description: cat.description }),
       });
+      if (!res.ok) throw await errorFromResponse(res, `Failed to create voting category "${cat.name}"`);
     } else if (existingCat.description !== cat.description) {
       // Update description if changed
-      await fetchPinewoodAPI(`/api/voting/category/${existingCat.id}`, {
+      const res = await fetchPinewoodAPI(`/api/voting/category/${existingCat.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ description: cat.description }),
       });
+      if (!res.ok) throw await errorFromResponse(res, `Failed to update voting category "${cat.name}"`);
     }
   }
 
-  // Return updated categories
+  // Return what the server has now, not the local list
   return getVotingCategories();
 }
 

@@ -25,3 +25,4 @@ Short records of significant project decisions and why they were made.
 | [0015](0015-now-racing-display.md) | "Now racing" projector display | Accepted |
 | [0016](0016-backup-and-restore-in-the-app.md) | Back up and restore from the app, into an empty database | Accepted |
 | [0017](0017-one-car-per-racer.md) | Each racer registers one car | Accepted |
+| [0018](0018-every-racer-can-vote.md) | Every registered racer can vote | Accepted |

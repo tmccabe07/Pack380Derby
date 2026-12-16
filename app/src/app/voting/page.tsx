@@ -10,7 +10,7 @@ import { submitVote, getVotes } from "@/lib/api/voting";
 import type { VoteSubmission } from "@/types/VoteSubmission";
 import CarCard from "@/components/cars/CarCard";
 import { state } from "@/lib/utils/state";
-import { RacerType } from "@/lib/api/racers";
+import RacerLoginSelect from "@/components/racers/RacerLoginSelect";
 
 function getSessionRacer() {
   const stored = state.getItem("logged_in_racer");
@@ -23,8 +23,9 @@ function getSessionRacer() {
 }
 
 export default function VotingPage() {
-  const sessionRacer = getSessionRacer();
-  const isCub = sessionRacer?.racerType === RacerType.CUB;
+  // The voter is whoever is chosen in the picker below. Held in state so the
+  // page reloads that person's votes when someone else takes over the device.
+  const [sessionRacer, setSessionRacer] = useState(getSessionRacer);
   const [categories, setCategories] = useState<VotingCategory[]>([]);
   const [cars, setCars] = useState<Car[]>([]);
   const [selected, setSelected] = useState<{ [cat: string]: string | number }>({});
@@ -32,9 +33,15 @@ export default function VotingPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  // True when this racer already has votes on the server. Submitting then
+  // replaces them (the API keeps one vote per voter per category).
+  const [hasVoted, setHasVoted] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    setSubmitted(false);
+    setSelected({});
+    setHasVoted(false);
     async function load() {
       try {
         const [catRes, carRes] = await Promise.all([
@@ -58,6 +65,7 @@ export default function VotingPage() {
               }
             });
             setSelected(selectedVotes);
+            setHasVoted(votes.length > 0);
           }
         }
       } catch {
@@ -77,8 +85,13 @@ export default function VotingPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     try {
-      // Use session racer's ID if available, otherwise fallback to voterId in state
-      const voterId = sessionRacer?.id ? Number(sessionRacer.id) : Number(state.getItem("voterId") ?? 1);
+      // Any registered racer (Cub, sibling or adult) may vote. The voter is the
+      // racer chosen in the picker above; never guess one.
+      if (!sessionRacer?.id) {
+        setError("Choose your name before voting.");
+        return;
+      }
+      const voterId = Number(sessionRacer.id);
       for (const category of categories) {
         const vote: VoteSubmission = {
           carId: Number(selected[category.id]),
@@ -97,14 +110,33 @@ export default function VotingPage() {
 
   if (loading) return <Layout><div className="text-center text-gray-500">Loading...</div></Layout>;
   if (error) return <Layout><div className="text-center text-red-500">{error}</div></Layout>;
-  if (!isCub) {
-    return <Layout><div className="text-center text-red-600 text-xl font-bold">Voting is only open to Cub Scout racers.</div></Layout>;
+  const allVoted = categories.length > 0 && categories.every(cat => selected[cat.id]);
+  const voteLabel = hasVoted ? "Change Vote" : "Submit Vote";
+  const voterPicker = <RacerLoginSelect onChange={racer => setSessionRacer(racer)} />;
+  if (!sessionRacer?.id) {
+    return (
+      <Layout>
+        {voterPicker}
+        <div className="text-center text-red-600 text-xl font-bold">Choose your name above before voting.</div>
+      </Layout>
+    );
   }
-  if (submitted) return <Layout><div className="text-center text-green-600 text-xl font-bold">Thank you for voting!</div></Layout>;
+  if (submitted) {
+    return (
+      <Layout>
+        {voterPicker}
+        <div className="text-center text-green-600 text-xl font-bold">Thank you for voting, {sessionRacer.name}! To vote as someone else, choose Change Racer above.</div>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
-      <h1 className="text-3xl font-bold mb-6">Vote for...</h1>
+      {voterPicker}
+      <h1 className="text-3xl font-bold mb-2">Vote for...</h1>
+      <p className="mb-6 text-gray-600">
+        To vote, click a category below, then click the car you want to vote for in that category. Do this for every category, then click {voteLabel}.{hasVoted && " You have already voted, so your earlier picks are shown. Change any of them and click Change Vote to replace them."}
+      </p>
       {/* Category Tabs */}
       <div className="flex gap-4 mb-8">
         {categories.map(category => (
@@ -116,13 +148,16 @@ export default function VotingPage() {
           >
             {category.name}
             {selected[category.id] && (
-              <span className="ml-2 px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-bold">Selected</span>
+              <span className="ml-2 px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-bold">✓ Car picked</span>
             )}
           </button>
         ))}
       </div>
 
       {/* Show selected car for each category */}
+      {categories.some(cat => selected[cat.id]) && (
+        <h2 className="text-lg font-semibold mb-2">Your picks so far <span className="text-sm font-normal text-gray-600">(not final until you click {voteLabel})</span></h2>
+      )}
       <div className="mb-8 flex flex-wrap gap-4">
         {categories.map(category => (
           selected[category.id] ? (
@@ -139,14 +174,19 @@ export default function VotingPage() {
         <form onSubmit={handleSubmit} className="space-y-8">
           <button
             type="submit"
-            className={`bg-blue-600 text-white px-6 py-3 rounded hover:bg-blue-700 text-lg font-bold ${Object.keys(selected).length === categories.length && categories.every(cat => selected[cat.id]) ? "" : "opacity-50 cursor-not-allowed"}`}
-            disabled={Object.keys(selected).length !== categories.length || !categories.every(cat => selected[cat.id])}
+            className={`bg-blue-600 text-white px-6 py-3 rounded hover:bg-blue-700 text-lg font-bold ${allVoted ? "" : "opacity-50 cursor-not-allowed"}`}
+            disabled={!allVoted}
           >
-            Submit Vote
+            {voteLabel}
           </button>
+          {!allVoted && (
+            <p className="text-sm text-gray-600">
+              {voteLabel} is available after you pick a car in every category ({categories.filter(cat => selected[cat.id]).length} of {categories.length} done).
+            </p>
+          )}
           <hr />          
           <div className="mb-8">
-            <h2 className="text-xl font-semibold mb-2">{categories.find(cat => cat.id === activeCategory)?.name}</h2>
+            <h2 className="text-xl font-semibold mb-2">Choose a car for {categories.find(cat => cat.id === activeCategory)?.name}</h2>
             {categories.find(cat => cat.id === activeCategory)?.description && (
               <div className="mb-4 text-gray-600 text-sm">
                 {categories.find(cat => cat.id === activeCategory)?.description}

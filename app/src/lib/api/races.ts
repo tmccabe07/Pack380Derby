@@ -47,10 +47,8 @@ export const RACE_TYPE_LABELS: Record<RaceType, string> = {
 };
 
 export async function createRace(data: {
-  numLanes: number;
   raceType: RaceType;
   racerType: RacerType;
-  groupByRank: boolean;
 }): Promise<Race> {
     const res = await fetchPinewoodAPI(`/api/race`, {
       method: "POST",

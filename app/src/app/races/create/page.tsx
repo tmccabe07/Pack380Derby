@@ -1,7 +1,8 @@
 "use client";
 import Layout from "@/components/Layout";
 import RaceForm from "@/components/races/RaceForm";
-import { createRace, Race } from "@/lib/api/races";
+import { createRace } from "@/lib/api/races";
+import type { NewRace } from "@/components/races/RaceForm";
 import { useRouter } from "next/navigation";
 import { useAdmin } from "@/hooks/useAdmin";
 
@@ -9,18 +10,11 @@ export default function CreateRacePage() {
   const router = useRouter();
   const { isAdmin } = useAdmin();
 
-  async function handleCreateRace(race: Omit<Race, "id">) {
+  async function handleCreateRace(race: NewRace) {
     try {
-      if (!race.racerType) {
-        alert("Racer type is required.");
-        return;
-      }
-      const created = await createRace({
-        numLanes: race.numLanes,
-        raceType: race.raceType,
-        racerType: race.racerType,
-        groupByRank: race.groupByRank,
-      });
+      // Lanes come from the competition config on the server, so only the
+      // race type and racer type are sent (#161).
+      const created = await createRace({ raceType: race.raceType, racerType: race.racerType });
       router.push(`/races/${created.id}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

@@ -37,9 +37,7 @@ export default function FinalRunoffNotice({ racerType, refreshKey }: FinalRunoff
     setError(null);
     try {
       // Asking for the final again creates the run-off (decision 0012).
-      // numLanes and groupByRank are required by createRace's type but the
-      // server ignores them and uses the competition's lane settings.
-      const race = await createRace({ numLanes: 6, raceType: RaceType.Final, racerType, groupByRank: false });
+      const race = await createRace({ raceType: RaceType.Final, racerType });
       router.push(`/races/${race.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

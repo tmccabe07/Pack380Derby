@@ -23,6 +23,9 @@ export default function CompetitionConfig() {
   // Save errors are shown next to their form (not in place of the page) so the
   // volunteer keeps what they typed and can correct it.
   const [laneError, setLaneError] = useState<string | null>(null);
+  // Bumped after a successful save to remount the form with the server's values.
+  const [categoryFormKey, setCategoryFormKey] = useState(0);
+  const [categoryError, setCategoryError] = useState<string | null>(null);
   const [multiplierError, setMultiplierError] = useState<string | null>(null);
   const { isAdmin } = useAdmin();
 
@@ -55,10 +58,20 @@ export default function CompetitionConfig() {
       description: descriptions[idx]?.value.trim() || ""
     })).filter(cat => cat.name);
     try {
-      await updateVotingCategories(categories);
-      setVotingCategories(categories);
-    } catch {
-      setError("Failed to update voting categories");
+      // Show what the server saved (real ids), not the local list.
+      setVotingCategories(await updateVotingCategories(categories));
+      setCategoryError(null);
+      setCategoryFormKey((k) => k + 1);
+    } catch (err) {
+      setCategoryError(err instanceof Error ? err.message : "Failed to update voting categories");
+      // Saves are sequential, so a failure part-way can leave some changes
+      // saved. Refresh the list so it matches the server; the form keeps the
+      // typed values. If the refresh fails too, keep the original error.
+      try {
+        setVotingCategories(await getVotingCategories());
+      } catch {
+        // ignore
+      }
     }
   }
 
@@ -111,7 +124,7 @@ export default function CompetitionConfig() {
             ))}
           </ul>
         </div>
-        <form onSubmit={handleVotingCategoriesUpdate} className="space-y-2">
+        <form key={categoryFormKey} onSubmit={handleVotingCategoriesUpdate} className="space-y-2">
           <label className="block font-bold mb-2">Edit Voting Categories</label>
           {votingCategories.map((cat, idx) => (
             <div key={idx} className="flex space-x-2 mb-2">
@@ -151,6 +164,7 @@ export default function CompetitionConfig() {
             />
           </div>
           <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700" disabled={!isAdmin}>Update</button>
+          {categoryError && <p role="alert" className="text-red-600">{categoryError}</p>}
         </form>
       </div>
       <div className="rounded-xl border border-gray-200 bg-white/70 backdrop-blur p-6 shadow-sm">

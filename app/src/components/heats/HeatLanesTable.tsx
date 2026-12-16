@@ -29,6 +29,9 @@ interface HeatLanesTableProps {
   // Scoring one heat at a time (#88): offer "Save and next heat", make Enter
   // do that, and put the cursor in the first place field.
   saveAndNext?: boolean;
+  // Show places as text with an "Edit heat" link to the single-heat page, where
+  // all scoring happens (#172). Used on the race page.
+  readOnly?: boolean;
 }
 
 type SaveStatus = "idle" | "saving" | "saved" | "failed";
@@ -41,6 +44,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
   heatLabels,
   onHeatSaved,
   saveAndNext,
+  readOnly,
 }) => {
   const router = useRouter();
   const { isAdmin } = useAdmin();
@@ -107,13 +111,13 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
   }
 
   useEffect(() => {
-    if (!isAdmin || raceId === undefined || raceId === "") return;
+    if (readOnly || !isAdmin || raceId === undefined || raceId === "") return;
     let cancelled = false;
     fetchLaterRaces(raceId)
       .then(races => { if (!cancelled) setLaterRaces(races); })
       .catch(() => { /* the warning is a helper; leave it off */ });
     return () => { cancelled = true; };
-  }, [isAdmin, raceId]);
+  }, [readOnly, isAdmin, raceId]);
 
   if (!localGroups || localGroups.length === 0) {
     return <div className="text-gray-600 text-sm">{emptyMessage}</div>;
@@ -255,7 +259,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
             const heatKey = String(group.heatId);
             const scored = isHeatScored(group.entries);
             // A scored heat shows its saved places until the scorer presses Edit (#88).
-            const entering = isAdmin && (!scored || !!editing[heatKey]);
+            const entering = !readOnly && isAdmin && (!scored || !!editing[heatKey]);
             const errors = entering ? visibleErrors(group) : [];
             const values = currentValues(group);
             const heatStatus = status[heatKey] ?? "idle";
@@ -291,8 +295,9 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                     )}
                     {raceId && (
                       <div className="flex flex-col gap-1">
-                        <Link href={`/races/${raceId}/heats/${group.heatId}`} className="text-blue-600 hover:underline text-xs">View Heat</Link>
-                        <Link href={`/races/${raceId}`} className="text-blue-600 hover:underline text-xs">View Race</Link>
+                        {/* On the race page the heat page is the one place to score, so organizers get the Edit heat button instead of View Heat (#172). */}
+                        {!(readOnly && isAdmin) && <Link href={`/races/${raceId}/heats/${group.heatId}`} className="text-blue-600 hover:underline text-xs">View Heat</Link>}
+                        {!readOnly && <Link href={`/races/${raceId}`} className="text-blue-600 hover:underline text-xs">View Race</Link>}
                       </div>
                     )}
                   </div>
@@ -305,7 +310,16 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                 <td className="py-2 px-2 align-top" rowSpan={rowCount} data-testid="heat-actions">
                   <div className="flex flex-col gap-2 items-start">
                     {nowRacing}
-                    {entering ? (
+                    {readOnly ? (
+                      raceId && (
+                        <Link
+                          href={`/races/${raceId}/heats/${group.heatId}`}
+                          className="bg-gray-200 text-gray-800 min-h-12 px-4 py-2 rounded hover:bg-gray-300 text-base inline-flex items-center"
+                        >
+                          Edit heat
+                        </Link>
+                      )
+                    ) : entering ? (
                       <>
                         {scored && laterRacesWarning}
                         {showNext && (

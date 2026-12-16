@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("../api", () => ({ fetchPinewoodAPI: vi.fn() }));
 
 import { fetchPinewoodAPI } from "../api";
-import { getCompetitionConfig, parseLaneList, updateConfiguration, updateMultipliers } from "../competition";
+import { getCompetitionConfig, parseLaneList, updateConfiguration, updateMultipliers, updateVotingCategories } from "../competition";
 
 const mockFetch = vi.mocked(fetchPinewoodAPI);
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
@@ -107,5 +107,75 @@ describe("parseLaneList", () => {
 
   it.each(["1,abc,3", "0,1", "1.5", "-1", "1 2"])("rejects %j instead of dropping entries", (text) => {
     expect(parseLaneList(text)).toBeNull();
+  });
+});
+
+describe("updateVotingCategories", () => {
+  const existing = [
+    { id: 1, name: "Best Paint", description: "old" },
+    { id: 2, name: "Funniest", description: "" },
+  ];
+  const fail = (status: number, message?: string) =>
+    new Response(JSON.stringify(message ? { message } : {}), { status });
+  const methods = () => mockFetch.mock.calls.map((c) => (c[1] as RequestInit | undefined)?.method ?? "GET");
+
+  beforeEach(() => {
+    mockFetch.mockReset();
+  });
+
+  it("deletes, creates and updates, then returns the server's list", async () => {
+    const reloaded = [
+      { id: 1, name: "Best Paint", description: "new" },
+      { id: 3, name: "Fastest Look", description: "" },
+    ];
+    mockFetch
+      .mockResolvedValueOnce(ok(existing)) // existing
+      .mockResolvedValueOnce(ok({})) // DELETE Funniest
+      .mockResolvedValueOnce(ok({})) // PATCH Best Paint
+      .mockResolvedValueOnce(ok({})) // POST Fastest Look
+      .mockResolvedValueOnce(ok(reloaded)); // reload
+    const result = await updateVotingCategories([
+      { name: "Best Paint", description: "new" },
+      { name: "Fastest Look", description: "" },
+    ]);
+    expect(result).toEqual(reloaded);
+    expect(methods()).toEqual(["GET", "DELETE", "PATCH", "POST", "GET"]);
+  });
+
+  it("throws the server's message when a delete fails", async () => {
+    mockFetch.mockResolvedValueOnce(ok(existing)).mockResolvedValueOnce(fail(409, "Category has votes."));
+    await expect(updateVotingCategories([{ name: "Best Paint", description: "old" }])).rejects.toThrow(
+      "Category has votes.",
+    );
+  });
+
+  it("throws the server's message when a create fails", async () => {
+    mockFetch.mockResolvedValueOnce(ok(existing)).mockResolvedValueOnce(fail(400, "Name is too long."));
+    await expect(updateVotingCategories([...existing, { name: "New", description: "" }])).rejects.toThrow(
+      "Name is too long.",
+    );
+  });
+
+  it("throws the server's message when an update fails", async () => {
+    mockFetch.mockResolvedValueOnce(ok(existing)).mockResolvedValueOnce(fail(400, "Description is too long."));
+    await expect(
+      updateVotingCategories([
+        { name: "Best Paint", description: "x" },
+        { name: "Funniest", description: "" },
+      ]),
+    ).rejects.toThrow("Description is too long.");
+  });
+
+  it("falls back to a message naming the category when the server sends none", async () => {
+    mockFetch.mockResolvedValueOnce(ok(existing)).mockResolvedValueOnce(fail(500));
+    await expect(updateVotingCategories([...existing, { name: "New", description: "" }])).rejects.toThrow(
+      'Failed to create voting category "New"',
+    );
+  });
+
+  it("does not reload after a failed write", async () => {
+    mockFetch.mockResolvedValueOnce(ok(existing)).mockResolvedValueOnce(fail(400, "Nope."));
+    await expect(updateVotingCategories([...existing, { name: "New", description: "" }])).rejects.toThrow();
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 });

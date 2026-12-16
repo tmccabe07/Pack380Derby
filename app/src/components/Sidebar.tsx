@@ -45,6 +45,8 @@ export default function Sidebar() {
               <hr className="my-4" />
               <Link href="/competition" className="hover:underline">⚙️ Competition</Link>
               <Link href="/cars/registration" className="hover:underline">📝 Registration</Link>
+              <Link href="/backup" className="hover:underline">💾 Backup</Link>
+              <Link href="/voting/results" className="hover:underline">📊 Voting Results</Link>
             </>
           )}
         </nav>

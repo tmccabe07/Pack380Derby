@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateVoteDto } from './dto/create-vote.dto';
 import { CreateVoteCategoryDto } from './dto/create-vote-category.dto';
@@ -17,8 +21,11 @@ export class VotingService {
     });
   }
 
-  async getCategories(): Promise<VoteCategory[]> {
+  // Readable by participants, so only the public fields: the override winner
+  // and published flag must not leak before the organizer publishes (#189).
+  async getCategories(): Promise<PublicVoteCategory[]> {
     return await this.prisma.voteCategory.findMany({
+      select: { id: true, name: true, description: true },
       orderBy: [
         {
           id: 'asc',
@@ -198,4 +205,159 @@ export class VotingService {
 
     return carsWithScores;
   }
+
+  /**
+   * Organizer view: per category the totals, whether the top is tied, the
+   * winner the votes picked, any override, and what is published.
+   */
+  async getResultsForOrganizer(): Promise<CategoryResult[]> {
+    const categories = await this.prisma.voteCategory.findMany({
+      orderBy: { id: 'asc' },
+    });
+    const results: CategoryResult[] = [];
+    for (const category of categories) {
+      const scores = await this.getSumScoresByCategory(category.id);
+      const { tie, computedWinnerCarId } = pickWinner(scores);
+      results.push({
+        categoryId: category.id,
+        name: category.name,
+        description: category.description,
+        scores,
+        tie,
+        computedWinnerCarId,
+        overrideCarId: category.winnerCarId,
+        overrideNote: category.winnerNote,
+        // The override wins over the count. A tie with no override has no winner.
+        winnerCarId: category.winnerCarId ?? computedWinnerCarId,
+        published: category.published,
+      });
+    }
+    return results;
+  }
+
+  /** Winners of published categories only: car and racer, no vote counts. */
+  async getPublishedWinners(): Promise<PublishedWinner[]> {
+    const published = await this.getResultsForOrganizer();
+    const winners: PublishedWinner[] = [];
+    for (const result of published) {
+      if (!result.published || result.winnerCarId === null) continue;
+      const car = await this.prisma.car.findUnique({
+        where: { id: result.winnerCarId },
+        include: { racer: true },
+      });
+      if (!car) continue;
+      winners.push({
+        categoryId: result.categoryId,
+        categoryName: result.name,
+        carId: car.id,
+        carName: car.name,
+        carImage: car.image,
+        racerName: car.racer.name,
+      });
+    }
+    return winners;
+  }
+
+  async setWinnerOverride(
+    categoryId: number,
+    carId: number,
+    note?: string,
+  ): Promise<VoteCategory> {
+    await this.requireCategory(categoryId);
+    const car = await this.prisma.car.findUnique({ where: { id: carId } });
+    if (!car) throw new BadRequestException(`Car with ID ${carId} not found`);
+    return await this.prisma.voteCategory.update({
+      where: { id: categoryId },
+      data: { winnerCarId: carId, winnerNote: note?.trim() || null },
+    });
+  }
+
+  async clearWinnerOverride(categoryId: number): Promise<VoteCategory> {
+    await this.requireCategory(categoryId);
+    return await this.prisma.voteCategory.update({
+      where: { id: categoryId },
+      data: { winnerCarId: null, winnerNote: null },
+    });
+  }
+
+  /**
+   * Publishing needs a decided winner, so a tie has to be resolved with an
+   * override first. Unpublishing is always allowed.
+   */
+  async setPublished(
+    categoryId: number,
+    published: boolean,
+  ): Promise<VoteCategory> {
+    const category = await this.requireCategory(categoryId);
+    if (published && category.winnerCarId === null) {
+      const { tie, computedWinnerCarId } = pickWinner(
+        await this.getSumScoresByCategory(categoryId),
+      );
+      if (tie) {
+        throw new BadRequestException(
+          'Votes are tied. Choose a winner before publishing.',
+        );
+      }
+      if (computedWinnerCarId === null) {
+        throw new BadRequestException(
+          'There are no votes in this category yet.',
+        );
+      }
+    }
+    return await this.prisma.voteCategory.update({
+      where: { id: categoryId },
+      data: { published },
+    });
+  }
+
+  private async requireCategory(id: number): Promise<VoteCategory> {
+    const category = await this.prisma.voteCategory.findUnique({
+      where: { id },
+    });
+    if (!category) {
+      throw new NotFoundException(`Vote category with ID ${id} not found`);
+    }
+    return category;
+  }
+}
+
+/** What participants may see of a category. */
+export type PublicVoteCategory = Pick<
+  VoteCategory,
+  'id' | 'name' | 'description'
+>;
+
+export interface CategoryResult {
+  categoryId: number;
+  name: string;
+  description: string | null;
+  scores: { carId: number; carName?: string; totalScore: number | null }[];
+  tie: boolean;
+  computedWinnerCarId: number | null;
+  overrideCarId: number | null;
+  overrideNote: string | null;
+  winnerCarId: number | null;
+  published: boolean;
+}
+
+export interface PublishedWinner {
+  categoryId: number;
+  categoryName: string;
+  carId: number;
+  carName: string;
+  carImage: string | null;
+  racerName: string;
+}
+
+/** Scores arrive sorted high to low. A tie is two or more cars sharing the top score. */
+export function pickWinner(
+  scores: { carId: number; totalScore: number | null }[],
+): {
+  tie: boolean;
+  computedWinnerCarId: number | null;
+} {
+  if (scores.length === 0) return { tie: false, computedWinnerCarId: null };
+  const top = scores[0].totalScore ?? 0;
+  const tied = scores.filter((s) => (s.totalScore ?? 0) === top).length > 1;
+  return { tie: tied, computedWinnerCarId: tied ? null : scores[0].carId };
 }

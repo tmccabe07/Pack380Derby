@@ -266,6 +266,93 @@ export async function runChecks(base, tokens, { sql, script }) {
     (await call('DELETE', '/api/voting/99999')).status,
     404,
   );
+  // --- People's Choice (#189): tie, override, publish, public winners.
+  {
+    const cars = (await call('GET', '/api/car')).json;
+    const racers = (await call('GET', '/api/racer')).json;
+    const cat = (
+      await call('POST', '/api/voting/category', { name: 'Smoke People Choice' })
+    ).json;
+    const [carA, carB] = cars;
+    // One vote each from two voters: a tie for first.
+    for (const [voter, car] of [
+      [racers[0], carA],
+      [racers[1], carB],
+    ]) {
+      await call('POST', '/api/voting', {
+        voterId: voter.id,
+        carId: car.id,
+        categoryId: cat.id,
+        score: 1,
+      });
+    }
+    const resultFor = async () =>
+      (await call('GET', '/api/voting/results')).json.find(
+        (r) => r.categoryId === cat.id,
+      );
+    const tied = await resultFor();
+    check(
+      "people's choice: a tie has no winner",
+      [tied.tie, tied.winnerCarId],
+      [true, null],
+    );
+    check(
+      "people's choice: a tie cannot be published",
+      (await call('PUT', `/api/voting/category/${cat.id}/published`, { published: true })).status,
+      400,
+    );
+    check(
+      "people's choice: participants cannot see the results or change anything",
+      [
+        (await call('GET', '/api/voting/results', undefined, participant)).status,
+        (
+          await call('PUT', `/api/voting/category/${cat.id}/winner`, { carId: carA.id }, participant)
+        ).status,
+        (
+          await call('PUT', `/api/voting/category/${cat.id}/published`, { published: true }, participant)
+        ).status,
+      ],
+      [403, 403, 403],
+    );
+    await call('PUT', `/api/voting/category/${cat.id}/winner`, {
+      carId: carB.id,
+      note: 'Tie broken by the committee',
+    });
+    check(
+      "people's choice: the override is the winner",
+      (await resultFor()).winnerCarId,
+      carB.id,
+    );
+    check(
+      "people's choice: nothing is public before publishing",
+      (await call('GET', '/api/voting/winners', undefined, participant)).json.some(
+        (w) => w.categoryId === cat.id,
+      ),
+      false,
+    );
+    check(
+      "people's choice: participants do not see the override in the category list",
+      (await call('GET', '/api/voting/category', undefined, participant)).json.find(
+        (c) => c.id === cat.id,
+      ),
+      { id: cat.id, name: 'Smoke People Choice', description: null },
+    );
+    check(
+      "people's choice: publishing works once there is a winner",
+      (await call('PUT', `/api/voting/category/${cat.id}/published`, { published: true })).status,
+      200,
+    );
+    const published = (
+      await call('GET', '/api/voting/winners', undefined, participant)
+    ).json.find((w) => w.categoryId === cat.id);
+    check(
+      "people's choice: participants see only the winner, no counts",
+      [published?.carId, 'totalScore' in (published ?? {})],
+      [carB.id, false],
+    );
+    await call('DELETE', `/api/voting/category/${cat.id}`);
+  }
+
   check(
     'not found: non-numeric heat-lane id returns 400',
     (await call('GET', '/api/heat-lane/abc')).status,
@@ -396,6 +483,49 @@ export async function runChecks(base, tokens, { sql, script }) {
       'heat save: next heat is the following prelim heat',
       next && next.raceId === raceId && next.heatId !== heatId,
       true,
+    );
+    // Current-heat pointer for displays (#88).
+    check(
+      'current heat: participant can read it',
+      (
+        await call(
+          'GET',
+          '/api/competition/current-heat',
+          undefined,
+          participant,
+        )
+      ).status,
+      200,
+    );
+    check(
+      'current heat: participant cannot move it',
+      (
+        await call(
+          'PUT',
+          '/api/competition/current-heat',
+          { raceId, heatId },
+          participant,
+        )
+      ).status,
+      403,
+    );
+    check(
+      'current heat: refused for a heat that does not exist',
+      (
+        await call('PUT', '/api/competition/current-heat', {
+          raceId,
+          heatId: 99,
+        })
+      ).status,
+      404,
+    );
+    await call('PUT', '/api/competition/current-heat', next);
+    const current = (await call('GET', '/api/competition/current-heat')).json
+      ?.current;
+    check(
+      'current heat: points at the heat it was moved to, with its cars',
+      [current?.raceId, current?.heatId, current?.lanes?.length > 0],
+      [next?.raceId, next?.heatId, true],
     );
     check(
       'heat save: no later races built from the prelim yet',
@@ -699,6 +829,76 @@ export async function runChecks(base, tokens, { sql, script }) {
     ).status,
     201,
   );
+
+  // --- Backup and restore (#94). The database holds the restored fixtures plus
+  // the racer, car and race created above. Back it up, empty it, restore, and
+  // check the same data comes back.
+  const snapshot = async () => ({
+    racers: (await call('GET', '/api/racer')).json,
+    cars: (await call('GET', '/api/car')).json,
+    races: (await call('GET', '/api/race')).json,
+    results: (await call('GET', '/api/results?include=cub')).json,
+    config: (await call('GET', '/api/competition/config')).json,
+  });
+  check(
+    'backup: a participant cannot download it',
+    (await call('GET', '/api/admin/backup', undefined, participant)).status,
+    403,
+  );
+  check(
+    'backup: a participant cannot export CSV',
+    (await call('GET', '/api/admin/export/racers.csv', undefined, participant)).status,
+    403,
+  );
+  for (const name of ['racers', 'cars', 'results']) {
+    const res = await fetch(base + `/api/admin/export/${name}.csv`, { headers: auth });
+    const text = await res.text();
+    check(`export: ${name}.csv is a CSV with rows`, [res.status, res.headers.get('content-type')?.startsWith('text/csv'), text.split('\r\n').length > 2], [200, true, true]);
+  }
+  const beforeBackup = await snapshot();
+  const backupRes = await call('GET', '/api/admin/backup');
+  check('backup: organizer downloads a backup', [backupRes.status, backupRes.json?.version, Object.keys(backupRes.json?.tables ?? {}).length], [200, 1, 7]);
+
+  const upload = (confirm, backup) => {
+    const fd = new FormData();
+    fd.append('file', new Blob([JSON.stringify(backup)], { type: 'application/json' }), 'backup.json');
+    if (confirm !== undefined) fd.append('confirm', confirm);
+    return fd;
+  };
+  check(
+    'restore: refused while the database has data',
+    (await call('POST', '/api/admin/restore', upload('RESTORE', backupRes.json))).status,
+    409,
+  );
+  check('restore: clear the database', await script('clear-db.ts'), true);
+  check(
+    'restore: refused without the typed confirmation',
+    (await call('POST', '/api/admin/restore', upload('nope', backupRes.json))).status,
+    400,
+  );
+  check(
+    'restore: refused when a row points at a missing racer',
+    (
+      await call('POST', '/api/admin/restore', upload('RESTORE', {
+        ...backupRes.json,
+        tables: { ...backupRes.json.tables, car: backupRes.json.tables.car.map((c) => ({ ...c, racerId: 99999 })) },
+      }))
+    ).status,
+    400,
+  );
+  check(
+    'restore: a participant cannot restore',
+    (await call('POST', '/api/admin/restore', upload('RESTORE', backupRes.json), participant)).status,
+    403,
+  );
+  check(
+    'restore: loads the backup into the empty database',
+    (await call('POST', '/api/admin/restore', upload('RESTORE', backupRes.json))).status,
+    201,
+  );
+  check('restore: the same data and results are back', await snapshot(), beforeBackup);
+  const again = await call('POST', '/api/racer', { name: 'After Restore', den: '1', rank: 'lion', racerType: 'cub' });
+  check('restore: new racers get fresh ids afterwards', again.status, 201);
 
   return results;
 }

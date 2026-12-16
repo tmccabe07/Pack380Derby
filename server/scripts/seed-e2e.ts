@@ -37,7 +37,7 @@ async function main() {
   const prisma = new PrismaClient();
   try {
     await prisma.$executeRawUnsafe(
-      'TRUNCATE TABLE "Vote", "VoteCategory", "HeatLane", "Race", "Car", "Racer" RESTART IDENTITY CASCADE',
+      'TRUNCATE TABLE "Vote", "VoteCategory", "HeatLane", "Race", "Car", "Racer", "CompetitionConfig" RESTART IDENTITY CASCADE',
     );
 
     // Twelve cub cars: exactly two full heats on a six-lane track, two per rank.

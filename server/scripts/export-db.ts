@@ -21,6 +21,7 @@ async function main() {
     { name: 'voteCategory', data: await prisma.voteCategory.findMany() },
     { name: 'heatlane', data: await prisma.heatLane.findMany() },
     { name: 'race', data: await prisma.race.findMany() },
+    { name: 'competitionConfig', data: await prisma.competitionConfig.findMany() },
     // All models in schema.prisma are now included
   ];
 

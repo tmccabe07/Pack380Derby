@@ -170,6 +170,43 @@ export async function fetchNextHeat(raceId: string | number, heatId: string | nu
   return body.next;
 }
 
+/** One car in the current heat, as the server describes it for displays. */
+export interface CurrentHeatLane {
+  lane: number;
+  carId: number;
+  carName: string;
+  racerName: string;
+  result: number | null;
+}
+
+/** The heat on the track now (#88). */
+export interface CurrentHeat extends HeatRef {
+  raceName: string;
+  raceType: number;
+  racerType: string;
+  lanes: CurrentHeatLane[];
+}
+
+/** The heat on the track now, or null if none has been set. Anyone signed in can read it. */
+export async function fetchCurrentHeat(): Promise<CurrentHeat | null> {
+  const res = await fetchPinewoodAPI(`/api/competition/current-heat`);
+  if (!res.ok) throw await errorFromResponse(res, "Could not get the current heat");
+  const body: { current: CurrentHeat | null } = await res.json();
+  return body.current;
+}
+
+/** Points displays at a heat. Organizer only. */
+export async function setCurrentHeat(heat: HeatRef): Promise<CurrentHeat> {
+  const res = await fetchPinewoodAPI(`/api/competition/current-heat`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ raceId: heat.raceId, heatId: heat.heatId }),
+  });
+  if (!res.ok) throw await errorFromResponse(res, "Could not move the current heat");
+  const body: { current: CurrentHeat } = await res.json();
+  return body.current;
+}
+
 /**
  * True when every car in the heat has a place, i.e. the heat has been scored.
  * Unscored lanes come back from the server as null (#85).

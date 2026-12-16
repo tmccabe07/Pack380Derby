@@ -1,6 +1,7 @@
 "use client";
-import RacerForm from "@/components/racers/RacerForm";
-import { fetchRacerById, updateRacer, Racer } from "@/lib/api/racers";
+import RacerEditFields from "@/components/racers/RacerEditFields";
+import { RacerEdit, racerEditProblem, racerUpdateBody, toRacerEdit } from "@/lib/utils/racer-edit";
+import { fetchRacerById, updateRacer } from "@/lib/api/racers";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, use } from "react";
 import Layout from "@/components/Layout";
@@ -10,7 +11,9 @@ export default function EditRacerPage({ params }: { params: Promise<{ id: string
   const { id } = use(params);
   const router = useRouter();
   const { isAdmin } = useAdmin();
-  const [racer, setRacer] = useState<Racer | null>(null);
+  const [edit, setEdit] = useState<RacerEdit | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,7 +25,7 @@ export default function EditRacerPage({ params }: { params: Promise<{ id: string
       setError(null);
       try {
         const r = await fetchRacerById(id);
-        if (!ignore) setRacer(r);
+        if (!ignore) setEdit(toRacerEdit(r));
       } catch {
         if (!ignore) setError("Failed to load racer");
       } finally {
@@ -33,14 +36,23 @@ export default function EditRacerPage({ params }: { params: Promise<{ id: string
     return () => { ignore = true; };
   }, [id]);
 
-  async function handleUpdateRacer(updatedRacer: Racer) {
-    if (!id) return;
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!id || !edit) return;
+    const problem = racerEditProblem(edit);
+    if (problem) {
+      setSaveError(problem);
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
     try {
-      await updateRacer(id, updatedRacer);
-      router.push("/racers");
-    } catch (error) {
-      console.error(error);
-      alert("Failed to update racer");
+      await updateRacer(id, racerUpdateBody(edit));
+      router.push(`/racers/${id}`);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Failed to update racer");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -63,8 +75,14 @@ export default function EditRacerPage({ params }: { params: Promise<{ id: string
           {error && (
             <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded p-3">{error}</div>
           )}
-          {!loading && !error && racer && (
-            <RacerForm racer={racer} onSubmit={handleUpdateRacer} />
+          {!loading && !error && edit && (
+            <form onSubmit={handleSave} className="space-y-4">
+              <RacerEditFields edit={edit} onChange={setEdit} />
+              {saveError && <div role="alert" className="text-sm text-red-600">{saveError}</div>}
+              <button type="submit" disabled={saving} className="bg-green-600 disabled:opacity-50 text-white px-6 py-2 rounded hover:bg-green-700">
+                {saving ? "Saving..." : "Save Racer"}
+              </button>
+            </form>
           )}
         </div>
       </div>

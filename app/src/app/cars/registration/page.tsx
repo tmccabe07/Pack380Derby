@@ -3,6 +3,7 @@ import Layout from "@/components/Layout";
 import RegistrationForm from "@/components/registration/RegistrationForm";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useState } from "react";
+import Link from "next/link";
 import DashboardCard from "@/components/DashboardCard";
 import { useDashboardData } from "@/hooks/useDashboardData";
 
@@ -26,12 +27,17 @@ export default function CompetitionPage() {
         </>
       )}
       {isAdmin && (
-        <button
-          className="bg-green-600 text-white px-6 py-3 rounded hover:bg-green-700 mb-4"
-          onClick={() => setShowRegistration(true)}
-        >
-          Register Racer & Car
-        </button>
+        <div className="flex flex-wrap items-center gap-3 mb-4">
+          <button
+            className="bg-green-600 text-white px-6 py-3 rounded hover:bg-green-700"
+            onClick={() => setShowRegistration(true)}
+          >
+            Register Racer & Car
+          </button>
+          <Link href="/racers/import" className="bg-blue-600 text-white px-6 py-3 rounded hover:bg-blue-700">
+            Import Roster
+          </Link>
+        </div>
       )}
 
       {showRegistration && (

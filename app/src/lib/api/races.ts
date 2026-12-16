@@ -47,10 +47,8 @@ export const RACE_TYPE_LABELS: Record<RaceType, string> = {
 };
 
 export async function createRace(data: {
-  numLanes: number;
   raceType: RaceType;
   racerType: RacerType;
-  groupByRank: boolean;
 }): Promise<Race> {
     const res = await fetchPinewoodAPI(`/api/race`, {
       method: "POST",
@@ -85,6 +83,15 @@ export async function fetchLaterRaces(raceId: string | number): Promise<Race[]> 
   return res.json();
 }
 
+/**
+ * Deletes a race and its heats. The server refuses (409) while a later stage,
+ * dead heat or run-off was built from it, and the error says which (#94).
+ */
+export async function deleteRace(raceId: string | number): Promise<void> {
+  const res = await fetchPinewoodAPI(`/api/race/${raceId}`, { method: "DELETE" });
+  if (!res.ok) throw await errorFromResponse(res, "Failed to delete race");
+}
+
 export async function fetchRacesByType(raceType: RaceType): Promise<Race[]> {
   const res = await fetchPinewoodAPI(`/api/race/round/${raceType}`);
   if (!res.ok) throw await errorFromResponse(res, `Failed to fetch races for raceType ${raceType}`);
@@ -98,6 +105,8 @@ export interface HeatLane {
   lane: number;
   carId: number;
   result?: number; // place or time/result
+  raceType?: number;
+  racerType?: string;
   car?: CarSummary;
   status?: "Upcoming" | "Completed";
 }
@@ -153,6 +162,13 @@ export async function fetchHeatsForRace(raceId: number): Promise<Record<RankType
 
   logger.debug("races", "Grouped heat lanes by rank and heatId with status", hl);
   return hl;
+}
+
+/** Every lane of every heat in a race, in heat then lane order. */
+export async function fetchRaceLanes(raceId: number): Promise<HeatLane[]> {
+  const res = await fetchPinewoodAPI(`/api/race/${raceId}/heats`);
+  if (!res.ok) throw await errorFromResponse(res, `Failed to fetch heats for race ${raceId}`);
+  return res.json();
 }
 
 export async function fetchHeatLanes(raceId: number, heatId: number): Promise<HeatLane[]> {

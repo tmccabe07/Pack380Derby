@@ -18,5 +18,12 @@ Short records of significant project decisions and why they were made.
 | [0008](0008-unscored-lanes-block-advancement.md) | Unscored lanes are null and block advancement | Accepted (blank filler part superseded by 0009) |
 | [0009](0009-empty-lanes-without-placeholders.md) | Represent empty lanes without placeholder cars | Accepted |
 | [0010](0010-voting-honor-system.md) | Keep the honor system for voting | Accepted |
+| [0011](0011-defer-timer-hardware.md) | Defer timer hardware integration | Accepted |
 | [0012](0012-final-runoffs.md) | Break every tie in the final with a run-off | Accepted |
 | [0013](0013-save-heat-in-one-request.md) | Save a heat's results in one request | Accepted |
+| [0014](0014-current-heat-pointer.md) | Keep a "current heat" pointer on the server | Accepted |
+| [0015](0015-now-racing-display.md) | "Now racing" projector display | Accepted |
+| [0016](0016-backup-and-restore-in-the-app.md) | Back up and restore from the app, into an empty database | Accepted |
+| [0017](0017-one-car-per-racer.md) | Each racer registers one car | Accepted |
+| [0018](0018-every-racer-can-vote.md) | Every registered racer can vote | Accepted |
+| [0019](0019-peoples-choice-results.md) | People's Choice results: organizer publishes, public sees only the winner | Accepted |

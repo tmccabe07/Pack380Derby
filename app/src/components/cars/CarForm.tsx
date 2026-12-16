@@ -9,9 +9,11 @@ interface CarFormProps {
   onChange: (car: Omit<Car, "id">) => void;
   racer: Racer;
   hideSubmit?: boolean;
+  // The edit page shows the racer's own fields, so the read-only summary is redundant.
+  hideRacerSummary?: boolean;
   onSubmit?: () => void; // parent handles submit
 }
-export default function CarForm({ car, onChange, racer, hideSubmit, onSubmit }: CarFormProps) {
+export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSummary, onSubmit }: CarFormProps) {
 
   function handleChange<K extends keyof Omit<Car, "id">>(field: K, value: Omit<Car, "id">[K]) {
     onChange({ ...car, [field]: value });
@@ -83,14 +85,10 @@ export default function CarForm({ car, onChange, racer, hideSubmit, onSubmit }: 
     onSubmit?.();
   }
 
-  return (
+  // When embedded (hideSubmit), the parent owns the <form>; nesting forms is invalid HTML and
+  // would make Enter submit only this inner form (#115).
+  const fields = (
     <>
-      <div className="mb-4 p-3 bg-gray-50 border rounded">
-        <div><span className="font-bold">Racer:</span> {racer.name}</div>
-        <div><span className="font-bold">Rank:</span> {racer.rank}</div>
-        {racer.den && <div><span className="font-bold">Den:</span> {racer.den}</div>}
-      </div>
-  <form onSubmit={handleInternalSubmit} className="space-y-4">
         <div>
           <label className="block text-sm font-bold mb-1">Car Name</label>
           <input
@@ -157,7 +155,21 @@ export default function CarForm({ car, onChange, racer, hideSubmit, onSubmit }: 
             Save Car
           </button>
         )}
-      </form>
+    </>
+  );
+
+  return (
+    <>
+      {!hideRacerSummary && <div className="mb-4 p-3 bg-gray-50 border rounded">
+        <div><span className="font-bold">Racer:</span> {racer.name}</div>
+        <div><span className="font-bold">Rank:</span> {racer.rank}</div>
+        {racer.den && <div><span className="font-bold">Den:</span> {racer.den}</div>}
+      </div>}
+      {hideSubmit ? (
+        <div className="space-y-4">{fields}</div>
+      ) : (
+        <form onSubmit={handleInternalSubmit} className="space-y-4">{fields}</form>
+      )}
     </>
   );
 }

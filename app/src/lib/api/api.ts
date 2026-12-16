@@ -9,7 +9,9 @@ export async function fetchPinewoodAPI(path: string, options: RequestInit = {}) 
   const headers = {
     ...(sessionPassword ? { Authorization: `Bearer ${sessionPassword}` } : {}),
     ...(options.headers || {}),
-    "Content-Type": "application/json",
+    // A file upload (FormData) needs the browser to set its own multipart
+    // Content-Type, including the boundary.
+    ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
   };
   const url = `${DERBY_API_URL}${path}`;
   const res = await fetch(url, { ...options, headers });

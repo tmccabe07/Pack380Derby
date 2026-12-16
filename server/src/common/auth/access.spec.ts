@@ -50,7 +50,17 @@ describe('route access', () => {
     expect(participantVotingReads).toEqual([
       'GET /voting/category',
       'GET /voting/voter/:voterId',
+      // Published People's Choice winners only, no counts (#189).
+      'GET /voting/winners',
     ]);
+  });
+});
+
+describe('admin routes', () => {
+  it('are all organizer only, reads included, since they hold the whole event', () => {
+    const admin = routes.filter((r) => r.path.startsWith('/admin'));
+    expect(admin.map(describeRoute)).toContain('GET /admin/backup');
+    expect(admin.filter((r) => r.role !== Role.Organizer)).toEqual([]);
   });
 });
 

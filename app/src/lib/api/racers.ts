@@ -96,3 +96,31 @@ export async function searchRacers(query: string): Promise<Racer[]> {
   }
   return res.json();
 }
+
+export interface RosterImportResult {
+  success: number;
+  failed: number;
+  errors: string[];
+}
+
+/** Uploads a roster CSV (header: name,den,rank,racertype) to the server. */
+export async function importRacers(file: File): Promise<RosterImportResult> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetchPinewoodAPI(`/api/racer/import`, { method: "POST", body: form });
+  if (!res.ok) {
+    throw await errorFromResponse(res, "Failed to import roster");
+  }
+  return res.json();
+}
+
+export const ROSTER_TEMPLATE_FILENAME = "pack380-roster-template.csv";
+
+/**
+ * A starter roster file: the exact header the server requires plus one example
+ * row per racer type. The examples must be deleted or replaced before import.
+ * Windows line endings so it opens cleanly in Excel; the server normalizes them.
+ */
+export const ROSTER_TEMPLATE_CSV =
+  ["name,den,rank,racertype", "Jane Doe,5,lion,cub", "John Doe,,sibling,sibling", "Pat Smith,,adult,adult"].join("\r\n") +
+  "\r\n";

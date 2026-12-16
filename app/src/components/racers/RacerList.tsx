@@ -1,13 +1,17 @@
 "use client"
 
-import { useEffect, useState, useRef, memo } from "react";
+import { useEffect, useMemo, useState, useRef, memo } from "react";
 import { fetchRacers, Racer, searchRacers } from "@/lib/api/racers";
 import RacerCard from "@/components/racers/RacerCard";
 import { RankType } from "@/lib/api/racers";
+import RacerFilterBar from "@/components/RacerFilterBar";
+import { denOptions, matchesRacerFilters, NO_FILTERS, RacerFilters } from "@/lib/utils/racer-filters";
 
 // Parent component: only input re-renders; results handled by child
 export default function RacerList() {
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<RacerFilters>(NO_FILTERS);
+  const [counts, setCounts] = useState({ shown: 0, total: 0, dens: [] as string[] });
 
   function handleSearch(e: React.ChangeEvent<HTMLInputElement>) {
     setSearch(e.target.value);
@@ -25,13 +29,22 @@ export default function RacerList() {
           className="border p-2 rounded w-64"
         />
       </div>
-      <RacerResults search={search} />
+      <RacerFilterBar filters={filters} onChange={setFilters} dens={counts.dens} shown={counts.shown} total={counts.total} />
+      <RacerResults search={search} filters={filters} onCounts={setCounts} />
     </div>
   );
 }
 
 // Child component: handles fetching & debounced searching
-const RacerResults = memo(function RacerResults({ search }: { search: string }) {
+const RacerResults = memo(function RacerResults({
+  search,
+  filters,
+  onCounts,
+}: {
+  search: string;
+  filters: RacerFilters;
+  onCounts: (c: { shown: number; total: number; dens: string[] }) => void;
+}) {
   const [racers, setRacers] = useState<Racer[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +86,13 @@ const RacerResults = memo(function RacerResults({ search }: { search: string }) 
     }, 300);
   }, [search]);
 
+  // Filters apply to whatever the name search returned, in the browser.
+  const visible = useMemo(() => racers.filter((r) => matchesRacerFilters(r, filters)), [racers, filters]);
+  const dens = useMemo(() => denOptions(racers, filters), [racers, filters]);
+  useEffect(() => {
+    onCounts({ shown: visible.length, total: racers.length, dens });
+  }, [visible.length, racers.length, dens, onCounts]);
+
   if (loading || searching) {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8">
@@ -98,11 +118,11 @@ const RacerResults = memo(function RacerResults({ search }: { search: string }) 
     return <p className="text-center text-red-500">{error}</p>;
   }
 
-  return racers.length === 0 ? (
+  return visible.length === 0 ? (
     <p className="text-center text-gray-500">No Racers found.</p>
   ) : (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8">
-      {racers.map((racer) => (
+      {visible.map((racer) => (
         <RacerCard
           key={racer.id}
           racer={{

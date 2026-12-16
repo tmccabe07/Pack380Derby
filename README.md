@@ -77,6 +77,14 @@ From `server/`, with `DATABASE_URL` set in `server/.env`:
 npx ts-node scripts/export-db.ts jan30   # writes ../data/<table>_jan30.json
 ```
 
+### Back up and restore from the app
+
+Organizers can use **Backup** in the sidebar (`/backup`) to:
+
+- **Download backup**: one JSON file with everything (racers, cars with photos, races, heats, results, votes, competition settings). It has real names, so keep it out of git, for example in `data/` or the pack's shared drive.
+- **Export CSV**: racers, cars (no photos) or results, for spreadsheets.
+- **Restore from backup**: loads a backup file into an **empty** database after you type `RESTORE`. It is refused if the database already has racers, cars or races, and it is all or nothing. To restore over existing data, first run `npx ts-node scripts/clear-db.ts`. See [decision 0016](docs/decisions/0016-backup-and-restore-in-the-app.md).
+
 ### Anonymize an export
 
 To turn an export into test data, for example to reproduce a bug from the

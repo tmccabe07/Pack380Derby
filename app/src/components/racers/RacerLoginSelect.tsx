@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Racer, searchRacers } from "@/lib/api/racers";
 import { fetchCars } from "@/lib/api/cars";
 import { state } from "@/lib/utils/state";
+import { notifyLoggedInCarChanged } from "@/hooks/useLoggedInCarId";
 
 export default function RacerLoginSelect({ onChange }: { onChange?: (racer: Racer | null) => void }) {
   const [search, setSearch] = useState("");
@@ -44,6 +45,7 @@ export default function RacerLoginSelect({ onChange }: { onChange?: (racer: Race
     } catch {
       state.removeItem("logged_in_carId");
     }
+    notifyLoggedInCarChanged();
     onChange?.(racer);
   }
 
@@ -51,6 +53,7 @@ export default function RacerLoginSelect({ onChange }: { onChange?: (racer: Race
     setSelected(null);
     state.removeItem("logged_in_racer");
     state.removeItem("logged_in_carId");
+    notifyLoggedInCarChanged();
     onChange?.(null);
   }
 

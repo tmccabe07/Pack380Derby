@@ -11,7 +11,7 @@ import {
   RunoffHeatResults,
 } from "@/lib/api/races";
 import { formatPlace } from "@/lib/api/heats";
-import { state } from "@/lib/utils/state";
+import { isLoggedInCar, useLoggedInCarId } from "@/hooks/useLoggedInCarId";
 import CarCell from "./CarCell";
 import RacerCell from "./RacerCell";
 
@@ -24,6 +24,7 @@ export const RunoffLeaderboard: React.FC<{ racerType: RacerType }> = ({ racerTyp
   const [groups, setGroups] = React.useState<RunoffHeatResults[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const loggedInCarId = useLoggedInCarId();
 
   React.useEffect(() => {
     let cancelled = false;
@@ -67,7 +68,6 @@ export const RunoffLeaderboard: React.FC<{ racerType: RacerType }> = ({ racerTyp
     </div>
   );
 
-  const loggedInCarId = state.getItem("logged_in_carId");
   return (
     <div className="border rounded-lg p-4 bg-white shadow" data-testid="runoff-leaderboard">
       <h2 className="text-xl font-bold mb-4">{title}</h2>
@@ -83,11 +83,11 @@ export const RunoffLeaderboard: React.FC<{ racerType: RacerType }> = ({ racerTyp
         <tbody>
           {groups.map(group =>
             group.lanes.map((lane, idx) => {
-              const isLoggedInCar = loggedInCarId && String(lane.carId) === String(loggedInCarId);
+              const mine = isLoggedInCar(lane.carId, loggedInCarId);
               return (
                 <tr
                   key={`${group.raceId}-${group.heatId}-${lane.carId}`}
-                  className={`${idx === 0 ? "border-t-2 border-gray-300" : "border-t"}${isLoggedInCar ? " bg-yellow-100 font-bold" : ""}`}
+                  className={`${idx === 0 ? "border-t-2 border-gray-300" : "border-t"}${mine ? " bg-yellow-100 font-bold" : ""}`}
                 >
                   {idx === 0 && (
                     <td className="py-2 px-2 align-top" rowSpan={group.lanes.length}>

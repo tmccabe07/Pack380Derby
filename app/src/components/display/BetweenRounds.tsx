@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Car, fetchCarsByRacerType, getCarImage } from "@/lib/api/cars";
 import { RacerType } from "@/lib/api/racers";
 import { fetchResultsByRacerType, RaceResult, RaceType, RACE_TYPE_LABELS } from "@/lib/api/races";
+import { divisionLabel } from "@/lib/utils/race-labels";
 import { betweenRoundsSlide, DisplayHeat, ordinal, shortName, standingsRows } from "@/lib/display/nowRacing";
 import { isPublishableStage } from "@/lib/api/publication";
 import { logger } from "@/lib/utils/log";
@@ -55,7 +56,7 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
   const rows = useMemo(() => standingsRows(results, carInfo), [results, carInfo]);
   const withPhotos = useMemo(() => cars.filter((c) => getCarImage(c.image)), [cars]);
 
-  const division = racerType ? racerType[0].toUpperCase() + racerType.slice(1) : "";
+  const division = divisionLabel(racerType);
   const stage = RACE_TYPE_LABELS[raceType as RaceType] ?? "";
   // The server returns no totals for a semifinal or final that isn't published,
   // so the projector never shows standings before the announcer reveals them.

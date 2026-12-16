@@ -5,6 +5,7 @@ import { fetchRacesByType, fetchHeatsForRace, Race, HeatLane, RACE_TYPE_LABELS} 
 import Link from "next/link";
 import { useAdmin } from "@/hooks/useAdmin";
 import { log } from "@/lib/utils/log";
+import { divisionLabel, heatLabel, raceTitle, roundNumber } from "@/lib/utils/race-labels";
 
 
 interface RaceWithHeats extends Race {
@@ -92,7 +93,7 @@ export default function RacesPage() {
                   <div key={race.id} className="border rounded-lg p-4 bg-white shadow">
                     <div className="flex justify-between items-center mb-2">
                       <div>
-                        <h3 className="font-bold">Race #{race.id} - Rank {race.rank}</h3>
+                        <h3 className="font-bold">Race #{race.id} - {raceTitle(race, roundNumber(race, races))}</h3>
                       </div>
                       <Link href={`/races/${race.id}`} className="text-blue-600 hover:underline">View Race</Link>
                     </div>
@@ -102,7 +103,7 @@ export default function RacesPage() {
                           .filter(([, heatsById]) => Object.keys(heatsById).length > 0)
                           .map(([rank, heatsById]) => (
                             <div key={rank} className="mb-6">
-                              <h4 className="text-lg font-semibold mb-2">{rank.charAt(0).toUpperCase() + rank.slice(1)} Heats</h4>
+                              <h4 className="text-lg font-semibold mb-2">{divisionLabel(rank)} Heats</h4>
                               <table className="min-w-full text-sm mb-4">
                                 <thead>
                                   <tr className="bg-gray-100">
@@ -118,7 +119,7 @@ export default function RacesPage() {
                                     return (
                                       <tr key={heatId} className="border-t">
                                         <td className="py-2 px-2 align-top">
-                                          Heat {Number(heatId) + 1}
+                                          {heatLabel(heatId)}
                                           {races.length > 0 && (
                                             <>
                                               {' '}

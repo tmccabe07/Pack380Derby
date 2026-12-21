@@ -54,9 +54,7 @@ test.describe('Register New Racer (#155)', () => {
 });
 
 test.describe('Add a car from the racer page (#155)', () => {
-  // FIXME: fails against the current app when run in the e2e suite (PR #114):
-  // after Save Car the page stays on /racers/:id/add-car instead of opening the car.
-  test.fixme('an organizer can add a car to a racer who has none', async ({ page }) => {
+  test('an organizer can add a car to a racer who has none', async ({ page }) => {
     const racerName = `Playwright Carless ${Date.now()}`;
     await loginAs(page, '/racers/create');
     await page.getByLabel('New scout name').fill(racerName);
@@ -70,7 +68,9 @@ test.describe('Add a car from the racer page (#155)', () => {
       .getByRole('link', { name: 'View' })
       .click();
     await page.getByRole('link', { name: 'Add car' }).click();
-    await page.locator('label:has-text("Car Name") + input').fill(`Car ${Date.now()}`);
+    await page.getByLabel('Car Name').fill(`Car ${Date.now()}`);
+    // The server requires a weight; the form does not mark it as required.
+    await page.getByLabel('Weight').fill('5.0');
     await page.getByRole('button', { name: 'Save Car' }).click();
     await expect(page).toHaveURL(/\/cars\/\d+/);
   });

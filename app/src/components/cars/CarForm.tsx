@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Image from "next/image";
 import { Car, getCarImage } from "@/lib/api/cars";
 import { Racer } from "@/lib/api/racers";
@@ -14,6 +14,9 @@ interface CarFormProps {
   onSubmit?: () => void; // parent handles submit
 }
 export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSummary, onSubmit }: CarFormProps) {
+  // Ids tie each label to its input, for screen readers and getByLabel in tests.
+  const nameId = useId();
+  const weightId = useId();
 
   function handleChange<K extends keyof Omit<Car, "id">>(field: K, value: Omit<Car, "id">[K]) {
     onChange({ ...car, [field]: value });
@@ -90,8 +93,9 @@ export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSum
   const fields = (
     <>
         <div>
-          <label className="block text-sm font-bold mb-1">Car Name</label>
+          <label htmlFor={nameId} className="block text-sm font-bold mb-1">Car Name</label>
           <input
+            id={nameId}
             type="text"
             data-testid="car-name-input"
             className="border p-2 w-full"
@@ -137,8 +141,9 @@ export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSum
         </div> */}
 
         <div>
-          <label className="block text-sm font-bold mb-1">Weight</label>
+          <label htmlFor={weightId} className="block text-sm font-bold mb-1">Weight</label>
           <input
+            id={weightId}
             type="text"
             data-testid="car-weight-input"
             className="border p-2 w-full"

@@ -12,9 +12,7 @@ async function login(page: Page) {
 }
 
 test.describe('Registration form', () => {
-  // FIXME: fails against the current app when run in the e2e suite (PR #114):
-  // the form has no field labelled "Car Name" for getByLabel to find.
-  test.fixme('has a single form and Enter in a car field submits the registration', async ({ page }) => {
+  test('has a single form and Enter in a car field submits the registration', async ({ page }) => {
     const consoleErrors: string[] = [];
     page.on('console', (m) => {
       if (m.type() === 'error') consoleErrors.push(m.text());
@@ -51,9 +49,7 @@ test.describe('Registration form', () => {
     expect(consoleErrors.filter((e) => /cannot be a descendant of/.test(e))).toEqual([]);
   });
 
-  // FIXME: fails against the current app when run in the e2e suite (PR #114):
-  // the form has no field labelled "Car Name" for getByLabel to find.
-  test.fixme('keeps a car name typed while the existing-car lookup is still running', async ({ page }) => {
+  test('keeps a car name typed while the existing-car lookup is still running', async ({ page }) => {
     const scout = { id: 's1', name: 'Test Scout', rank: 'lion', racerType: 'cub', den: '1' };
     await page.route('**/api/racer/search*', (route) => route.fulfill({ json: [scout] }));
     await page.route('**/api/car?racerId=*', async (route) => {
@@ -71,9 +67,7 @@ test.describe('Registration form', () => {
     await expect(page.getByLabel('Car Name')).toHaveValue('Speedy');
   });
 
-  // FIXME: fails against the current app when run in the e2e suite (PR #114):
-  // the form has no field labelled "Car Name" for getByLabel to find.
-  test.fixme('loads and labels an existing car for the selected scout', async ({ page }) => {
+  test('loads and labels an existing car for the selected scout', async ({ page }) => {
     const year = new Date().getFullYear();
     const scout = { id: 's1', name: 'Test Scout', rank: 'lion', racerType: 'cub', den: '1' };
     await page.route('**/api/racer/search*', (route) => route.fulfill({ json: [scout] }));

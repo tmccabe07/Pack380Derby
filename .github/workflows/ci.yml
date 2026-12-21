@@ -45,8 +45,12 @@ jobs:
 
   e2e:
     name: End-to-end tests
-    # Playwright 1.57 does not support the image that ubuntu-latest now points to.
     runs-on: ubuntu-24.04
+    # Playwright's own image already has the browsers and their system
+    # libraries. Installing them on the runner (playwright install --with-deps)
+    # hung until the job timed out. Keep the tag equal to the @playwright/test
+    # version in app/package-lock.json.
+    container: mcr.microsoft.com/playwright:v1.57.0-noble
     timeout-minutes: 20
     services:
       postgres:
@@ -55,15 +59,14 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: pinewood_derby_e2e
-        ports:
-          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/pinewood_derby_e2e
+      # Inside a job container the database is reached by its service name.
+      E2E_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/pinewood_derby_e2e
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -78,8 +81,6 @@ jobs:
       - run: npx prisma generate
         working-directory: server
       - run: npm ci
-        working-directory: app
-      - run: npx playwright install --with-deps chromium
         working-directory: app
       # Playwright migrates and seeds the database, then builds and starts both services.
       - run: npx playwright test

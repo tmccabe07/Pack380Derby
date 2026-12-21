@@ -69,7 +69,10 @@ test.describe('Add a car from the racer page (#155)', () => {
       .click();
     await page.getByRole('link', { name: 'Add car' }).click();
     await page.getByLabel('Car Name').fill(`Car ${Date.now()}`);
-    // The server requires a weight; the form does not mark it as required.
+    // Weight is required: without it the browser stops the save at that field.
+    await page.getByRole('button', { name: 'Save Car' }).click();
+    await expect(page.getByLabel('Weight')).toBeFocused();
+    await expect(page).toHaveURL(/\/add-car$/);
     await page.getByLabel('Weight').fill('5.0');
     await page.getByRole('button', { name: 'Save Car' }).click();
     await expect(page).toHaveURL(/\/cars\/\d+/);

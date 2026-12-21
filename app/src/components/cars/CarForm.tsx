@@ -149,7 +149,11 @@ export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSum
             className="border p-2 w-full"
             value={car.weight}
             onChange={(e) => handleChange("weight", e.target.value)}
+            // The server rejects a car without a weight, so say so up front.
+            required
+            aria-describedby={`${weightId}-hint`}
           />
+          <p id={`${weightId}-hint`} className="text-xs text-gray-600 mt-1">Required. Enter the weight from weigh-in.</p>
         </div>
 
         {!hideSubmit && (

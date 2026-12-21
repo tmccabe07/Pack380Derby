@@ -42,6 +42,7 @@ test.describe('Registration form', () => {
     await expect(page.locator('form')).toHaveCount(1);
 
     await page.getByPlaceholder('Enter racer name').fill('Test Sibling');
+    await page.getByLabel('Weight').fill('5.0');
     await page.getByLabel('Car Name').fill('Speedy');
     await page.getByLabel('Car Name').press('Enter');
 

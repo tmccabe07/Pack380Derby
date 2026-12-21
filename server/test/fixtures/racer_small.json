@@ -1,0 +1,12 @@
+[
+  { "id": 1, "name": "Racer 1", "den": "1", "rank": "bear", "racerType": "cub" },
+  { "id": 2, "name": "Racer 2", "den": "1", "rank": "wolf", "racerType": "cub" },
+  { "id": 3, "name": "Racer 3", "den": "1", "rank": "lion", "racerType": "cub" },
+  { "id": 4, "name": "Racer 4", "den": "1", "rank": "tiger", "racerType": "cub" },
+  { "id": 5, "name": "Racer 5", "den": "1", "rank": "", "racerType": "sibling" },
+  { "id": 6, "name": "Racer 6", "den": "1", "rank": "", "racerType": "sibling" },
+  { "id": 7, "name": "Racer 7", "den": "1", "rank": "", "racerType": "sibling" },
+  { "id": 8, "name": "Racer 8", "den": "1", "rank": "", "racerType": "sibling" },
+  { "id": 9, "name": "Racer 9", "den": "1", "rank": "", "racerType": "adult" },
+  { "id": 10, "name": "Racer 10", "den": "1", "rank": "", "racerType": "adult" }
+]

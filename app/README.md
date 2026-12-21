@@ -14,5 +14,4 @@ npm run start:dev
 add these to your .env file
 ```
 NEXT_PUBLIC_DERBY_API_URL=http://localhost:3000
-NEXT_PUBLIC_DERBY_API_TOKEN=
 ```

@@ -13,7 +13,10 @@ Contains 11 test racers across different dens and ranks:
 - 2 Webelos (Den 5)
 - 1 Arrow of Light (Den 5)
 
-**Format:** `name,den,rank`
+**Format:** `name,den,rank,racertype`
+
+- `racertype` is `cub`, `sibling`, or `adult`.
+- `rank` for a cub is `lion`, `tiger`, `wolf`, `bear`, `webelos`, or `aol`. For a sibling or adult, use `sibling` or `adult`, or `N/A`, or leave it blank; `N/A` and blank are stored as the racer type, the same as racers added in the app.
 
 ### cars-import.csv
 Contains 11 test cars, one for each racer (racerIds 1-11).
@@ -34,7 +37,7 @@ Contains 11 test cars, one for each racer (racerIds 1-11).
 ## Race Configuration & Results
 
 Create 3 preliminary races. 
-Each preliminary race should have 2 heats, with 1 blank car added in one of them. 
+Each preliminary race should have 2 heats, one of them with an empty lane. 
 
 To test happy path:
 Update the results such that 6 cars advance without a deadheat. 

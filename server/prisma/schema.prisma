@@ -27,6 +27,7 @@ model Car {
   image String?
   lane HeatLane[]
   votes Vote[]
+  winnerOf VoteCategory[] @relation("CategoryWinnerOverride")
 }
 
 model HeatLane {
@@ -56,6 +57,12 @@ model VoteCategory {
   name        String   @db.VarChar(255)
   description String?  @db.Text
   votes       Vote[]
+  // People's Choice (#189). Nothing is public until the organizer publishes.
+  // When winnerCarId is set the organizer has overridden the vote count.
+  published   Boolean  @default(false)
+  winnerCar   Car?     @relation("CategoryWinnerOverride", fields: [winnerCarId], references: [id], onDelete: SetNull)
+  winnerCarId Int?
+  winnerNote  String?  @db.Text
 }
 
 model Vote {
@@ -67,4 +74,25 @@ model Vote {
   voterId      Int?
   category     VoteCategory  @relation(fields: [categoryId], references: [id])
   categoryId   Int
+}
+
+// Track and race settings for the event. Single row (id = 1) so a server
+// restart mid-event keeps the configured lanes and multipliers.
+model CompetitionConfig {
+  id                  Int      @id @default(1)
+  numLanes            Int      @default(6)
+  usableLanes         Int[]    @default([1, 2, 3, 4, 5, 6])
+  semifinalMultiplier Int      @default(2)
+  finalMultiplier     Int      @default(1)
+  // The heat on the track now, for displays to follow (#88). Moved forward
+  // when the scorer uses "Save and next heat". Null until the first move.
+  currentRaceId       Int?
+  currentHeatId       Int?
+  // Semifinal and final results the organizer has published, as "<racerType>:<stage>"
+  // (e.g. "cub:30"). Hidden from participants until listed here (#97).
+  publishedResults    String[] @default([])
+  // The car the organizer chose when a Best of the Rest rank is tied, by rank
+  // (e.g. {"wolf": 17}). Ignored if that car is no longer one of the tied cars (#97).
+  bestOfTheRestWinners Json     @default("{}")
+  updatedAt           DateTime @updatedAt
 }

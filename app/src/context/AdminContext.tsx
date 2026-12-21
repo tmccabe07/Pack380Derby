@@ -1,46 +1,31 @@
 "use client";
 
 import React, { createContext, useContext, useMemo } from "react";
-import { useSearchParams } from "next/navigation";
+import type { Role } from "@/lib/api/auth";
 
 interface AdminContextValue {
+  /** True when the server says the saved password is the organizer's. */
   isAdmin: boolean;
-  /** Append admin=true when currently admin */
-  withAdmin(path: string): string;
+  role: Role;
+  /** Forgets the saved password and returns to the login screen. */
+  logout(): void;
 }
 
 const AdminContext = createContext<AdminContextValue | undefined>(undefined);
 
-export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const params = useSearchParams();
-  // Check sessionStorage first
-  let sessionAdmin: string | null = null;
-  if (typeof window !== "undefined") {
-    sessionAdmin = window.sessionStorage.getItem("isAdmin");
-  }
-  let isAdmin = sessionAdmin === "true";
-  // If URL param is present, update sessionStorage
-  if (params.get("admin") === "true") {
-    isAdmin = true;
-    if (typeof window !== "undefined") {
-      window.sessionStorage.setItem("isAdmin", "true");
-    }
-  } else if (params.get("admin") === "false") {
-    isAdmin = false;
-    if (typeof window !== "undefined") {
-      window.sessionStorage.setItem("isAdmin", "false");
-    }
-  }
-
-  const value = useMemo<AdminContextValue>(() => ({
-    isAdmin,
-    withAdmin: (path: string) => {
-      if (!isAdmin) return path;
-      // If path already has query params, append with &; else ?
-      return path.includes("?") ? `${path}&admin=true` : `${path}?admin=true`;
-    },
-  }), [isAdmin]);
-
+/**
+ * Provides the role the server reported for the logged-in password. This only
+ * decides which controls to show; the API enforces the same rules.
+ */
+export const AdminProvider: React.FC<{
+  role: Role;
+  onLogout: () => void;
+  children: React.ReactNode;
+}> = ({ role, onLogout, children }) => {
+  const value = useMemo<AdminContextValue>(
+    () => ({ isAdmin: role === "organizer", role, logout: onLogout }),
+    [role, onLogout],
+  );
   return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;
 };
 

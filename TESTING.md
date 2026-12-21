@@ -21,6 +21,10 @@ This project uses Playwright for end-to-end (E2E) testing and Vitest for unit te
      ```
    - This runs both `start:server` and `start:app` in parallel.
 
+### Logging in
+- `tests/organizer-access.spec.ts` mocks the API, so it only needs the app running on port 3001.
+- Tests that log in as organizer against the real server, such as `tests/racers-ui.spec.ts`, read the password from the `ORGANIZER_TOKEN` environment variable. Set it to the value in `server/dev.env`.
+
 ### Running Tests
 - From the project root, run:
   ```sh
@@ -53,7 +57,6 @@ This project uses Playwright for end-to-end (E2E) testing and Vitest for unit te
 - Example variables:
   ```env
   NEXT_PUBLIC_DERBY_API_URL=http://localhost:3000
-  NEXT_PUBLIC_DERBY_API_TOKEN=your_token_here
   ```
 
 ## Summary

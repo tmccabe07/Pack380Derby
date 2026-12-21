@@ -1,17 +1,17 @@
-import { 
-  Controller, 
-  Get, 
-  Post, 
-  Body, 
-  Patch, 
-  Param, 
-  Delete, 
-  ParseIntPipe, 
-  NotFoundException, 
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  ParseIntPipe,
+  NotFoundException,
   UseInterceptors,
   UploadedFile,
   BadRequestException,
-  Query
+  Query,
 } from '@nestjs/common';
 import { CarResponseDto } from './dto/car-response.dto';
 import {
@@ -22,7 +22,7 @@ import {
   ApiTags,
   ApiConsumes,
   ApiBody,
-  ApiBearerAuth
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CarService } from './car.service';
@@ -38,14 +38,19 @@ export class CarController {
 
   @Post()
   @ApiOperation({ summary: 'Create car' })
-  @ApiCreatedResponse({ description: 'Car created successfully', type: CarResponseDto })
+  @ApiCreatedResponse({
+    description: 'Car created successfully',
+    type: CarResponseDto,
+  })
   @ApiBadRequestResponse({ description: 'Bad Request' })
-  async create(@Body() createCarDto: CreateCarDto) : Promise<CarModel> {    
+  async create(@Body() createCarDto: CreateCarDto): Promise<CarModel> {
     return this.carService.create(createCarDto);
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all cars (optionally filter by racerId or include racer)' })
+  @ApiOperation({
+    summary: 'Get all cars (optionally filter by racerId or include racer)',
+  })
   @ApiResponse({
     status: 200,
     description: 'All records',
@@ -54,7 +59,7 @@ export class CarController {
   })
   async findAll(
     @Query('racerId') racerId?: string,
-    @Query('include') include?: string
+    @Query('include') include?: string,
   ): Promise<CarModel[]> {
     if (racerId) {
       return this.carService.findAllByRacerId(racerId);
@@ -66,35 +71,39 @@ export class CarController {
   @Get('byRank/:inputRank')
   @ApiOperation({ summary: 'Get all cars that match the entered rank' })
   @ApiResponse({
-      status: 200,
-      description: 'All records by rank',
-      type: CarResponseDto,
-      isArray: true
+    status: 200,
+    description: 'All records by rank',
+    type: CarResponseDto,
+    isArray: true,
   })
-  async findAllByRank(@Param('inputRank') inputRank: string) : Promise<CarModel[]> {
+  async findAllByRank(
+    @Param('inputRank') inputRank: string,
+  ): Promise<CarModel[]> {
     return this.carService.findAllByRank(inputRank);
   }
 
   @Get('byRacerType/:racerType')
   @ApiOperation({ summary: 'Get all cars that match the entered racer type' })
   @ApiResponse({
-      status: 200,
-      description: 'All records by racer type',
-      type: CarResponseDto,
-      isArray: true
+    status: 200,
+    description: 'All records by racer type',
+    type: CarResponseDto,
+    isArray: true,
   })
-  async findAllByRacerType(@Param('racerType') racerType: string) : Promise<CarModel[]> {
+  async findAllByRacerType(
+    @Param('racerType') racerType: string,
+  ): Promise<CarModel[]> {
     return this.carService.findAllByRacerType(racerType);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get the car that matches the entered id' })
   @ApiResponse({
-      status: 200,
-      description: 'The found record',
-      type: CarResponseDto,
+    status: 200,
+    description: 'The found record',
+    type: CarResponseDto,
   })
-  async findOne(@Param('id', ParseIntPipe) id: number) : Promise<CarModel> { 
+  async findOne(@Param('id', ParseIntPipe) id: number): Promise<CarModel> {
     const oneCar = await this.carService.findOne(+id);
     if (!oneCar) {
       throw new NotFoundException(`Car with ${id} does not exist.`);
@@ -104,9 +113,15 @@ export class CarController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update car' })
-  @ApiCreatedResponse({ description: 'Car updated successfully', type: CarResponseDto })
-  @ApiBadRequestResponse({ description: 'Bad Request' })     
-  async update(@Param('id', ParseIntPipe) id: number, @Body() updateCarDto: UpdateCarDto) : Promise<CarModel> {
+  @ApiCreatedResponse({
+    description: 'Car updated successfully',
+    type: CarResponseDto,
+  })
+  @ApiBadRequestResponse({ description: 'Bad Request' })
+  async update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateCarDto: UpdateCarDto,
+  ): Promise<CarModel> {
     const updateCar = await this.carService.update(+id, updateCarDto);
     if (!updateCar) {
       throw new NotFoundException(`Car with ${id} does not exist.`);
@@ -117,21 +132,21 @@ export class CarController {
   @Delete(':id')
   @ApiOperation({ summary: 'Remove car' })
   @ApiResponse({
-      status: 200,
-      description: 'The found record was deleted',
-      type: CarResponseDto,
+    status: 200,
+    description: 'The found record was deleted',
+    type: CarResponseDto,
   })
   @ApiBadRequestResponse({ description: 'Bad Request' })
-  async remove(@Param('id', ParseIntPipe) id: number) : Promise<CarModel> {
+  async remove(@Param('id', ParseIntPipe) id: number): Promise<CarModel> {
     const deleteCar = await this.carService.remove(+id);
     if (!deleteCar) {
       throw new NotFoundException(`Car with ${id} does not exist.`);
     }
-    return deleteCar;    
+    return deleteCar;
   }
 
   @Delete('deleteall/clear')
-  @ApiOperation({ summary: 'Clear car table and restart id sequence'})
+  @ApiOperation({ summary: 'Clear car table and restart id sequence' })
   async clearCarTable(): Promise<string> {
     return await this.carService.clearCarTable();
   }
@@ -146,33 +161,34 @@ export class CarController {
         file: {
           type: 'string',
           format: 'binary',
-          description: 'CSV file containing car data'
+          description: 'CSV file containing car data',
         },
       },
     },
   })
   @UseInterceptors(FileInterceptor('file'))
   async importRacers(
-    @UploadedFile() file: Express.Multer.File
+    @UploadedFile() file: Express.Multer.File,
   ): Promise<{ success: number; failed: number; errors: string[] }> {
-    
     if (!file) {
       throw new BadRequestException('No file uploaded');
     }
-  
+
     if (file.mimetype !== 'text/csv') {
       throw new BadRequestException('File must be a CSV');
     }
-      
+
     return this.carService.importCarsFromCSV(file.buffer);
   }
 
   @Get(':id/races')
-  @ApiOperation({ summary: 'Get races for a specific car (race id, heat id, lane, result)' })
+  @ApiOperation({
+    summary: 'Get races for a specific car (race id, heat id, lane, result)',
+  })
   @ApiResponse({
     status: 200,
     description: 'Races for the specified car',
-    isArray: true
+    isArray: true,
   })
   async findRacesByCarId(@Param('id', ParseIntPipe) id: number) {
     // First verify the car exists

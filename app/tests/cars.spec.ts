@@ -35,7 +35,7 @@ test.describe('Car CRUD', () => {
 test.describe('Racer CRUD', () => {
   test('should create, view, update, and delete a racer', async ({ request }) => {
     // Create
-    const createRes = await request.post('/api/racer', {
+    await request.post('/api/racer', {
       data: {
         name: 'Test Racer',
         // ...rest of test

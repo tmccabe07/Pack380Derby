@@ -1,8 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Racer, createRacer, searchRacers, RankType, RacerType } from "@/lib/api/racers";
 import { Car, createCar, fetchCars, updateCar } from "@/lib/api/cars";
 import CarForm from "@/components/cars/CarForm";
+import Link from "next/link";
+import NewScoutFields, { NewScout, emptyNewScout, findSameName } from "@/components/racers/NewScoutFields";
 
 export default function RegistrationForm({ onRegistered }: { onRegistered?: () => void }) {
   // Role / racer selection state
@@ -12,6 +14,9 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
   const [scoutResults, setScoutResults] = useState<Racer[]>([]);
   const [selectedScout, setSelectedScout] = useState<Racer | null>(null);
   const [newRacerName, setNewRacerName] = useState("");
+  // Walk-in scout who isn't in the database yet (cub role only).
+  const [addingNewScout, setAddingNewScout] = useState(false);
+  const [newScout, setNewScout] = useState<NewScout>(emptyNewScout());
 
   // Car state
   const currentYear = new Date().getFullYear();
@@ -24,12 +29,28 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
   });
   // Track existing car id if editing
   const [existingCarId, setExistingCarId] = useState<string | null>(null);
+  const [carLoading, setCarLoading] = useState(false);
+  // True when the form currently holds a car loaded from the server for the selected scout.
+  const loadedExistingRef = useRef(false);
 
   // UI state
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   // Remove local image handling; delegated to CarForm
+
+  const emptyCar = (): Omit<Car, "id"> => ({ name: "", image: "", year: currentYear, racerId: "", weight: "" });
+
+  // Changing role starts over. Search text alone must not reset the car: the volunteer
+  // may already have typed a car name (#115).
+  useEffect(() => {
+    setSelectedScout(null);
+    setAddingNewScout(false);
+    setExistingCarId(null);
+    loadedExistingRef.current = false;
+    setCar(emptyCar());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role]);
 
   // Load scout results as the user types
   useEffect(() => {
@@ -40,42 +61,51 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
         .finally(() => setSearching(false));
     } else {
       setScoutResults([]);
-      setSelectedScout(null);
-      setExistingCarId(null);
-      // reset car if leaving scout role
-      setCar({ name: "", image: "", year: currentYear, racerId: "", weight: "" });
     }
-  }, [role, search, currentYear]);
+  }, [role, search]);
 
-  // When a scout is selected, attempt to load existing car
+  // When a scout is selected, attempt to load their existing car.
+  // Only an existing car overwrites the form; if none is found, keep whatever was typed
+  // while the lookup was running.
   useEffect(() => {
-    async function loadCar() {
-      if (selectedScout) {
-        try {
-          const cars = await fetchCars(String(selectedScout.id));
-          const existing = cars.find(c => c.year === currentYear);
-          
-          if (existing) {
-            setExistingCarId(existing.id);
-            setCar({
-              name: existing.name,
-              image: existing.image,
-              year: existing.year,
-              racerId: existing.racerId,
-              weight: existing.weight,
-            });
-          } else {
-            setExistingCarId(null);
-            setCar({ name: "", image: "", year: currentYear, racerId: "", weight: "" });
-          }
-        } catch {
+    if (!selectedScout) {
+      setExistingCarId(null);
+      setCarLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setCarLoading(true);
+    fetchCars(String(selectedScout.id))
+      .then(cars => {
+        if (cancelled) return;
+        const existing = cars.find(c => c.year === currentYear);
+        if (existing) {
+          setExistingCarId(existing.id);
+          setCar({
+            name: existing.name,
+            image: existing.image,
+            year: existing.year,
+            racerId: existing.racerId,
+            weight: existing.weight,
+          });
+        } else {
+          // A different scout was chosen after one whose car was loaded: clear that car.
+          // Otherwise leave typed values alone.
+          if (loadedExistingRef.current) setCar(emptyCar());
           setExistingCarId(null);
         }
-      } else {
-        setExistingCarId(null);
-      }
-    }
-    loadCar();
+        loadedExistingRef.current = !!existing;
+      })
+      .catch(() => {
+        if (!cancelled) setExistingCarId(null);
+      })
+      .finally(() => {
+        if (!cancelled) setCarLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedScout, currentYear]);
 
   // Car changes handled via CarForm onChange
@@ -90,8 +120,19 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
       // let racerRank: RankType | undefined;
       // let racerType: RacerType | undefined;
       if (role === RacerType.CUB) {
-        if (!selectedScout) throw new Error("Please select a scout");
-        racerId = String(selectedScout.id);
+        if (addingNewScout) {
+          if (!newScout.name.trim()) throw new Error("Enter a name for the scout");
+          const created = await createRacer({
+            name: newScout.name.trim(),
+            rank: newScout.rank,
+            den: newScout.den.trim(),
+            racerType: RacerType.CUB,
+          });
+          racerId = String(created.id);
+        } else {
+          if (!selectedScout) throw new Error("Please select a scout");
+          racerId = String(selectedScout.id);
+        }
         // racerRank = selectedScout.rank || RankType.Lion;
         // racerType = RacerType.CUB;
       } else {
@@ -117,7 +158,9 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
   }
 
   const canSubmit = () => {
-    if (role === RacerType.CUB) return !!selectedScout && !!car.name;
+    if (role === RacerType.CUB) {
+      return (addingNewScout ? !!newScout.name.trim() : !!selectedScout) && !!car.name;
+    }
     return !!newRacerName.trim() && !!car.name;
   };
 
@@ -150,7 +193,21 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
               </div>
             </div>
 
-            {role === RacerType.CUB && (
+            {role === RacerType.CUB && addingNewScout && (
+              <div className="space-y-3">
+                <NewScoutFields value={newScout} onChange={setNewScout} idPrefix="reg-new-scout" />
+                {findSameName(newScout.name, scoutResults) && (
+                  <div role="alert" className="text-sm text-yellow-800 bg-yellow-50 border border-yellow-300 rounded p-2">
+                    A scout with this name already exists. Search for them instead of adding a duplicate.
+                  </div>
+                )}
+                <button type="button" className="text-blue-700 underline text-sm" onClick={() => setAddingNewScout(false)}>
+                  Back to search
+                </button>
+              </div>
+            )}
+
+            {role === RacerType.CUB && !addingNewScout && (
               <div>
                 <label className="block text-sm font-bold mb-1">Search Scout</label>
                 <input
@@ -173,6 +230,15 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
                       </li>
                     ))}
                   </ul>
+                )}
+                {!selectedScout && (
+                  <button
+                    type="button"
+                    className="mt-2 text-blue-700 underline text-sm"
+                    onClick={() => { setAddingNewScout(true); setNewScout({ ...emptyNewScout(), name: search }); }}
+                  >
+                    Scout not found? Add a new scout
+                  </button>
                 )}
                 {selectedScout && (
                   <div className="mt-3 p-3 bg-gray-50 border rounded text-sm">
@@ -197,18 +263,25 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
                 />
               </div>
             )}
+            <div className="text-sm pt-2 border-t">
+              <Link href="/racers/import" className="text-blue-700 underline">
+                Have a whole roster? Import a CSV instead
+              </Link>
+            </div>
           </div>
 
           {/* Car Section using CarForm */}
           <div className="p-4 border rounded bg-white">
             <h3 className="font-semibold text-lg mb-4">Car Information</h3>
+            {carLoading && <div className="text-sm text-gray-500 mb-2">Looking up existing car...</div>}
+            {existingCarId && !carLoading && <div className="text-sm text-blue-700 mb-2">Editing existing car</div>}
             <CarForm
               car={car}
               racer={
                 selectedScout || {
                   id: "temp",
-                  name: newRacerName || "New Racer",
-                  rank: (role === RacerType.CUB ? RankType.Lion : undefined),
+                  name: (addingNewScout ? newScout.name : newRacerName) || "New Racer",
+                  rank: (role === RacerType.CUB ? (addingNewScout ? newScout.rank : RankType.Lion) : undefined),
                   racerType: role,
                   den: "",
                 }

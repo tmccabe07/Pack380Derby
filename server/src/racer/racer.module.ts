@@ -8,6 +8,6 @@ import { MulterModule } from '@nestjs/platform-express';
   imports: [MulterModule.register()],
   controllers: [RacerController],
   providers: [RacerService, PrismaService],
-  exports: [RacerService]
+  exports: [RacerService],
 })
 export class RacerModule {}

@@ -32,105 +32,50 @@ $ npm run test:e2e
 
 # test coverage
 $ npm run test:cov
+
+# API smoke test
+$ npm run smoke
 ```
+
+### API smoke test
+
+`npm run smoke` checks the main API flows end to end with synthetic data: auth, racer and car CSV import, race progression from prelims to the final (including a tie at the cutoff), heat lanes, results filters, and not-found handling.
+
+It needs PostgreSQL running and `dev.env` set up. It creates a throwaway `derby_smoke` database on the same PostgreSQL server, applies migrations, builds the server, and starts it on port 3005 (set `SMOKE_PORT` to change it). When the checks finish, or fail, it stops the server and drops the database. It never connects to the database named in `dev.env`.
+
+The checks are in `scripts/smoke/checks.mjs`. Expected values describe current behavior; if you change behavior on purpose, update the matching check in the same PR.
 
 ## API Testing
 
 ### Competition Management
 
-#### Lane Configuration
+Lanes and race multipliers are read and changed through one endpoint (see `docs/decisions/0002-persist-competition-config.md`).
 
-##### Get complete lane configuration
-GET /api/competition/configuration
-Returns: { numLanes: 6, usableLanes: [1, 2, 3, 4, 5, 6], usableLaneCount: 6 }
+##### Get competition configuration
+GET /api/competition/config
+Returns: { numLanes: 6, usableLanes: [1, 2, 3, 4, 5, 6], usableLaneCount: 6, semifinalMultiplier: 2, finalMultiplier: 1 }
 
-##### Set complete lane configuration
-POST /api/competition/configuration
-{
-    "numLanes": 6,
-    "usableLanes": [1, 2, 3, 4, 5, 6]
-}
-
-##### Update complete lane configuration
-PUT /api/competition/configuration
+##### Update competition configuration
+Partial update: omitted fields keep their current values. Returns the full updated configuration. Usable lanes must be between 1 and numLanes; multipliers must be whole numbers of 1 or more.
+PUT /api/competition/config
 {
     "numLanes": 4,
-    "usableLanes": [1, 3, 5, 6]
+    "usableLanes": [1, 3, 4],
+    "semifinalMultiplier": 2,
+    "finalMultiplier": 1
 }
 
-#### Total Lanes Management
+##### Get the current heat
+GET /api/competition/current-heat
 
-##### Get total number of lanes
-GET /api/competition/total-lanes
-Returns: { numLanes: 6 }
+The heat on the track now, for displays to follow (see `docs/decisions/0014-current-heat-pointer.md`). Readable with either password. `current` is null until a heat has been set, or if its race was deleted.
+Returns: { "current": { "raceId": 4, "heatId": 1, "raceName": "...", "raceType": 10, "racerType": "cub", "lanes": [{ "lane": 1, "carId": 11, "carName": "...", "racerName": "...", "result": null }] } }
 
-##### Set total number of lanes
-POST /api/competition/total-lanes
-{
-    "numLanes": 6
-}
+##### Set the current heat
+PUT /api/competition/current-heat
+{ "raceId": 4, "heatId": 1 }
 
-##### Update total number of lanes
-PUT /api/competition/total-lanes
-{
-    "numLanes": 4
-}
-
-#### Usable Lanes Management
-
-##### Get usable lanes
-GET /api/competition/usable-lanes
-Returns: { usableLanes: [1, 2, 3, 4], usableLaneCount: 4 }
-
-##### Set usable lanes
-POST /api/competition/usable-lanes
-{
-    "usableLanes": [1, 2, 5, 6]
-}
-
-##### Update usable lanes
-PUT /api/competition/usable-lanes
-{
-    "usableLanes": [1, 3, 5]
-}
-
-#### Race Multipliers
-
-##### Get all multipliers
-GET /api/competition/multipliers
-Returns: { semifinalMultiplier: 2, finalMultiplier: 1 }
-
-##### Get semifinal multiplier
-GET /api/competition/semifinal-multiplier
-Returns: { semifinalMultiplier: 2 }
-
-##### Set semifinal multiplier
-POST /api/competition/semifinal-multiplier
-{
-    "multiplier": 2
-}
-
-##### Update semifinal multiplier
-PUT /api/competition/semifinal-multiplier
-{
-    "multiplier": 3
-}
-
-##### Get final multiplier
-GET /api/competition/final-multiplier
-Returns: { finalMultiplier: 1 }
-
-##### Set final multiplier
-POST /api/competition/final-multiplier
-{
-    "multiplier": 1
-}
-
-##### Update final multiplier
-PUT /api/competition/final-multiplier
-{
-    "multiplier": 1
-}
+Organizer only. The app calls this when the scorer uses "Save and next heat". Returns 404 if the heat doesn't exist. `heatId` is 0-based (the app shows heat 1).
 
 ### Racer Management
 
@@ -250,7 +195,7 @@ raceType mapping:
 20 = semifinal - creates semifinal races based on preliminary results (or prelim-deadheat if ties need resolution)
 30 = final - creates final races based on semifinal results (or semi-deadheat if ties need resolution)
 
-Note: Deadheat races (40=prelim-deadheat, 50=semi-deadheat) are automatically created when needed to resolve ties. After completing deadheat races, call the same endpoint again with the same raceType to create the intended stage.
+Note: Deadheat races (40=prelim-deadheat, 50=semi-deadheat) are automatically created when needed to resolve ties. After completing deadheat races, call the same endpoint again with the same raceType to create the intended stage. Once a division has a final, calling again with raceType 30 creates a final run-off (60) for every group of cars still tied for a place in the final; it returns 400 if there are no ties left (see decision 0012).
 
 Example workflow:
 1. POST /api/race with raceType=10 to create preliminary races
@@ -314,13 +259,29 @@ GET /api/heat-lane
 #### Get heat lane by ID
 GET /api/heat-lane/:id
 
+#### Save a heat's results
+PUT /api/race/:raceId/heat/:heatId/results
+```json
+{ "results": [{ "laneId": 17, "result": 2 }, { "laneId": 18, "result": 1 }] }
+```
+
+This is the key API to use to update scores. It saves the places for every car in the heat together: all lanes are saved, or none are. It returns 400 if a car is missing a place, two cars share a place, or a place is outside 1 to the number of cars in the heat. Organizer only.
+
+#### Next heat to score
+GET /api/race/:raceId/heat/:heatId/next
+
+Returns `{ "next": { "raceId": 4, "heatId": 1 } }`: the next unscored heat in the same stage and division, or an earlier one that was skipped. `next` is null when every other heat there is scored.
+
+#### Races created from a race's results
+GET /api/race/:id/later-races
+
+The next stage, dead heat or run-off in the same division created after this race. The app warns when editing a heat that later races were built from.
+
 #### Update heat lane result
 POST /api/heat-lane/:id/:result
 e.g. POST /api/heat-lane/1/2
 
-This will update the heat-lane row id of 1 with the result of 2 (where lower numbers are better positions)
-
-This is the key API to use to update scores. 
+This will update the heat-lane row id of 1 with the result of 2 (where lower numbers are better positions). It updates a single lane without checking the rest of the heat; the app uses the heat route above instead.
 
 #### Get heat lanes by race ID
 GET /api/heat-lane/race/:raceId
@@ -458,10 +419,10 @@ With exclusions:
 ```
 
 **Notes:**
-- Blank cars (used to fill empty lanes) are automatically excluded from results
+- Empty lanes have no heat lane row, so they never appear in results
 - Results are sorted by weightedTotal (ascending - lower is better)
 - When filtering by racerType only or rank only, raceType in the response will be null (aggregating across all race types)
-- raceType mapping: 10=preliminary, 20=semifinal, 30=final, 40=preliminarydeadheat, 50=semideadheat
+- raceType mapping: 10=preliminary, 20=semifinal, 30=final, 40=preliminarydeadheat, 50=semideadheat, 60=final run-off. With raceType 30, results come back in run-off order with a `place` for each car; cars still tied share a place
 
 #### Get best-of-the-rest by rank (excluding finalists)
 GET /api/results/best-of-the-rest/:rank

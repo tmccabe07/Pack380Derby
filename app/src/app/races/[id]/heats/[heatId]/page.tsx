@@ -1,34 +1,36 @@
-
-
 "use client";
 
-import { use } from 'react';
-import { useEffect, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import Layout from "@/components/Layout";
 import { fetchHeatByRaceHeat, Heat } from "@/lib/api/heats";
-// import { Car, fetchCars } from "@/lib/api/cars";
 import HeatLanesTable from "@/components/heats/HeatLanesTable";
 
 export default function HeatDetailsPage({ params }: { params: Promise<{ id: string; heatId: string }> }) {
   const { id, heatId } = use(params);
   const [heat, setHeat] = useState<Heat | null>(null);
-  // const [cars, setCars] = useState<Car[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (id && heatId) {
-      fetchHeatByRaceHeat(id, heatId as string).then((heat) => setHeat(heat || null));
-      // fetchCars().then(setCars);
-    }
+    if (!id || !heatId) return;
+    let cancelled = false;
+    setHeat(null);
+    setError(null);
+    fetchHeatByRaceHeat(id, heatId)
+      .then((h) => { if (!cancelled) setHeat(h); })
+      .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load heat"); });
+    return () => { cancelled = true; };
   }, [id, heatId]);
 
+  // HeatLanesTable starts over whenever it gets a new array, so build it once per heat.
+  const groups = useMemo(() => (heat ? [{ heatId: heat.id ?? "", entries: heat.entries }] : []), [heat]);
+
+  if (error) return <Layout><div className="text-red-600">{error}</div></Layout>;
   if (!heat) return <Layout>Loading...</Layout>;
 
   return (
     <Layout>
-      <HeatLanesTable
-        raceId={id}
-        groups={[{ heatId: heat.id ?? "", entries: heat.entries }]}
-      />
+      {/* Keyed by race and heat so "Save and next heat" gets a fresh table with the cursor in its first field (#88). */}
+      <HeatLanesTable key={`${id}-${heatId}`} raceId={id} groups={groups} saveAndNext />
     </Layout>
   );
 }

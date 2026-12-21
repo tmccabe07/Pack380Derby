@@ -1,4 +1,5 @@
 import { fetchPinewoodAPI } from "./api";
+import { errorFromResponse } from "./errors";
 import { RacerType, fetchRacerById } from "./racers";
 import { Racer } from "./racers";
 import { pinewoodKit } from "@/assets/images";
@@ -49,13 +50,10 @@ export async function fetchCarById(carId: string): Promise<Car | null> {
 export async function fetchCarsByRank(rank: RankType): Promise<Car[]> {
   const res = await fetchPinewoodAPI(`/api/car/byRank/${rank}`);
   if (!res.ok) {
-    throw new Error(`Failed to fetch cars for rank: ${rank}`);
+    throw await errorFromResponse(res, `Failed to fetch cars for rank: ${rank}`);
   }
   const cars: Car[] = await res.json();
-  const results = await Promise.all(cars.map(enrichCar));
-  // Filter out cars where the name is "blank"
-  const filteredResults = results.filter(car => car.name.toLowerCase() !== "blank");
-  return filteredResults;
+  return Promise.all(cars.map(enrichCar));
 }
 
 /**
@@ -66,13 +64,10 @@ export async function fetchCarsByRank(rank: RankType): Promise<Car[]> {
 export async function fetchCarsByRacerType(type: RacerType): Promise<Car[]> {
   const res = await fetchPinewoodAPI(`/api/car/byRacerType/${type}`);
   if (!res.ok) {
-    throw new Error(`Failed to fetch cars for racer type: ${type}`);
+    throw await errorFromResponse(res, `Failed to fetch cars for racer type: ${type}`);
   }
   const cars: Car[] = await res.json();
-  const results = await Promise.all(cars.map(enrichCar));
-  // Filter out cars where the name is "blank"
-  const filteredResults = results.filter(car => car.name.toLowerCase() !== "blank");
-  return filteredResults;
+  return Promise.all(cars.map(enrichCar));
 
 }
 
@@ -109,13 +104,10 @@ export async function fetchCars(racerId?: string) {
     : `/api/car`;
   const res = await fetchPinewoodAPI(url);
   if (!res.ok) {
-    throw new Error("Failed to fetch cars");
+    throw await errorFromResponse(res, "Failed to fetch cars");
   }
   const cars: Car[] = await res.json();
-  const results = await Promise.all(cars.map(enrichCar));
-  // Filter out cars where the name is "blank"
-  const filteredResults = results.filter(car => car.name.toLowerCase() !== "blank");
-  return filteredResults;
+  return Promise.all(cars.map(enrichCar));
 }
 
 /**
@@ -156,7 +148,7 @@ export async function createCar(newCar: Omit<Car, "id">): Promise<Car> {
   });
 
   if (!res.ok) {
-    throw new Error("Failed to create car");
+    throw await errorFromResponse(res, "Failed to create car");
   }
 
   const createdCar: Car = await res.json();
@@ -178,7 +170,7 @@ export async function updateCar(id: string, car: Omit<Car, "id">): Promise<Car> 
     body: JSON.stringify(car),
   });
   if (!res.ok) {
-    throw new Error("Failed to update car");
+    throw await errorFromResponse(res, "Failed to update car");
   }
   return res.json();
 }
@@ -190,7 +182,7 @@ export async function updateCar(id: string, car: Omit<Car, "id">): Promise<Car> 
  */
 export async function fetchCarRaces(carId: string | number): Promise<CarRaceEntry[]> {
   const res = await fetchPinewoodAPI(`/api/car/${carId}/races`);
-  if (!res.ok) throw new Error("Failed to fetch car races");
+  if (!res.ok) throw await errorFromResponse(res, "Failed to fetch car races");
   return res.json();
 }
 

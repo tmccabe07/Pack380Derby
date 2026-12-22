@@ -1,9 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
+import { API_PORT } from '../playwright.config';
+
+// Every test here signs in through the login screen.
+test.use({ storageState: { cookies: [], origins: [] } });
 
 // #152: organizers add, edit and delete cars from /cars; participants see no
 // such controls. The API is mocked, so only the app needs to be running
-// (http://localhost:3001).
-const APP = 'http://localhost:3001';
+// (the suite's baseURL).
+// Pages load from the suite's baseURL (see playwright.config.ts).
+const APP = '';
 const PASSWORDS: Record<string, string> = {
   'organizer-pw': 'organizer',
   'participant-pw': 'participant',
@@ -15,7 +20,7 @@ const car = { id: '7', name: 'Speedy', weight: '5.0', year: 2026, racerId: '1', 
 async function mockApi(page: Page) {
   let cars = [car];
   await page.route(
-    (url) => url.pathname.startsWith('/api/') && url.port !== '3001',
+    (url) => url.pathname.startsWith('/api/') && url.port === String(API_PORT),
     async (route) => {
       const req = route.request();
       const auth = req.headers()['authorization'] ?? '';

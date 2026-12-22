@@ -4,7 +4,8 @@ import { test, expect, Page } from '@playwright/test';
 // pointer (#88). The API is mocked, and each test moves the pointer or saves
 // places by changing the mock's state, the way the scorer's tablet would.
 
-const APP = 'http://localhost:3001';
+// Pages load from the suite's baseURL (see playwright.config.ts).
+const APP = '';
 
 interface Lane {
   lane: number;
@@ -152,7 +153,7 @@ test.describe('1920x1080 projector', () => {
 
     await expectFitsScreen(page);
     // Readable from the back of a hall: car numbers at least 60px tall.
-    const numberSize = await tiles.nth(0).getByText('#1', { exact: true }).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    const numberSize = await tiles.nth(0).getByText('#1', { exact: true }).last().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(numberSize).toBeGreaterThanOrEqual(60);
     // Reference image for a person to check; a pixel comparison will be added once Playwright runs in CI.
     await testInfo.attach('now-racing-1080p', { body: await page.screenshot(), contentType: 'image/png' });

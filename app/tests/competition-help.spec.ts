@@ -3,7 +3,8 @@ import { test, expect } from '@playwright/test';
 // Lane and multiplier help text (#151): the competition page explains how
 // total lanes, usable lanes and multipliers are used. The API is mocked.
 
-const APP = 'http://localhost:3001';
+// Pages load from the suite's baseURL (see playwright.config.ts).
+const APP = '';
 
 test('competition page explains lanes and multipliers', async ({ page }) => {
   await page.addInitScript(() => window.sessionStorage.setItem('organizer_password', 'test'));

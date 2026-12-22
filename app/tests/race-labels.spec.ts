@@ -4,7 +4,8 @@ import { test, expect } from '@playwright/test';
 // division and round, heat numbers start at 1, and the signed-in racer's row
 // is highlighted. The API is mocked so no database is needed.
 
-const APP = 'http://localhost:3001';
+// Pages load from the suite's baseURL (see playwright.config.ts).
+const APP = '';
 
 const lane = (raceId: number, heatId: number, laneNo: number, carId: number, racerType: string) => ({
   id: raceId * 100 + carId,

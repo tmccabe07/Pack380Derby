@@ -1,15 +1,14 @@
 import { test, expect, Page } from '@playwright/test';
+import { becomeOrganizer } from './helpers';
 
-// Regression tests for #115. Assumes the app is running at http://localhost:3001.
+// Regression tests for #115. Runs as an organizer of the suite's test stack.
 // API calls are stubbed so no event data is needed.
 
 async function login(page: Page) {
-  await page.goto('http://localhost:3001/cars/registration');
-  const password = page.locator('input[type=password]');
-  if (await password.isVisible().catch(() => false)) {
-    await password.fill(process.env.ORGANIZER_TOKEN ?? '');
-    await page.getByRole('button', { name: 'Login' }).click();
-  }
+  await becomeOrganizer(page);
+  await page.goto('/cars/registration');
+  // The form opens from this button.
+  await page.getByRole('button', { name: 'Register Racer & Car' }).click();
 }
 
 test.describe('Registration form', () => {
@@ -43,6 +42,7 @@ test.describe('Registration form', () => {
     await expect(page.locator('form')).toHaveCount(1);
 
     await page.getByPlaceholder('Enter racer name').fill('Test Sibling');
+    await page.getByLabel('Weight').fill('5.0');
     await page.getByLabel('Car Name').fill('Speedy');
     await page.getByLabel('Car Name').press('Enter');
 

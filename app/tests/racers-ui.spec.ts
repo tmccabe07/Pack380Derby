@@ -1,12 +1,11 @@
 import { test, expect } from '@playwright/test';
+import { becomeOrganizer } from './helpers';
 
-// These tests assume the app is running locally at http://localhost:3001
-// and log in as organizer with ORGANIZER_TOKEN from server/dev.env.
+// These tests run against the suite's real test stack as an organizer.
 
 async function loginAs(page: import('@playwright/test').Page, path: string) {
-  await page.goto(`http://localhost:3001${path}`);
-  await page.locator('input[type=password]').fill(process.env.ORGANIZER_TOKEN ?? '');
-  await page.getByRole('button', { name: 'Login' }).click();
+  await becomeOrganizer(page);
+  await page.goto(path);
   await expect(page).toHaveTitle(/Pinewood Derby/);
 }
 
@@ -29,7 +28,7 @@ test.describe('Register New Racer (#155)', () => {
     await loginAs(page, '/racers/create');
     for (const role of ['sibling', 'adult']) {
       const racerName = `Playwright ${role} ${Date.now()}`;
-      await page.goto('http://localhost:3001/racers/create');
+      await page.goto('/racers/create');
       await page.getByLabel(new RegExp(`^${role}$`, 'i')).check();
       await page.getByLabel('Name', { exact: true }).fill(racerName);
       await page.getByRole('button', { name: 'Save Racer' }).click();
@@ -45,7 +44,7 @@ test.describe('Register New Racer (#155)', () => {
     await page.getByRole('button', { name: 'Save Racer' }).click();
     await expect(page).toHaveURL(/\/racers$/);
 
-    await page.goto('http://localhost:3001/racers/create');
+    await page.goto('/racers/create');
     await page.getByLabel('Search Scout Name').fill(racerName);
     await page.getByText(racerName).first().click();
     await expect(page.getByText(`${racerName} is already registered.`)).toBeVisible();
@@ -62,9 +61,19 @@ test.describe('Add a car from the racer page (#155)', () => {
     await page.getByRole('button', { name: 'Save Racer' }).click();
     await expect(page).toHaveURL(/\/racers$/);
 
-    await page.getByText(racerName).click();
+    // The racer's card links to their page through "View".
+    await page
+      .getByText(racerName)
+      .locator('xpath=ancestor::*[.//a[normalize-space()="View"]][1]')
+      .getByRole('link', { name: 'View' })
+      .click();
     await page.getByRole('link', { name: 'Add car' }).click();
-    await page.locator('label:has-text("Car Name") + input').fill(`Car ${Date.now()}`);
+    await page.getByLabel('Car Name').fill(`Car ${Date.now()}`);
+    // Weight is required: without it the browser stops the save at that field.
+    await page.getByRole('button', { name: 'Save Car' }).click();
+    await expect(page.getByLabel('Weight')).toBeFocused();
+    await expect(page).toHaveURL(/\/add-car$/);
+    await page.getByLabel('Weight').fill('5.0');
     await page.getByRole('button', { name: 'Save Car' }).click();
     await expect(page).toHaveURL(/\/cars\/\d+/);
   });

@@ -110,7 +110,7 @@ export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSum
               required
               aria-describedby={`${numberId}-hint`}
             />
-            <p id={`${numberId}-hint`} className="text-xs text-gray-600 mt-1">The number written on the car. Each car needs its own.</p>
+            <p id={`${numberId}-hint`} className="text-xs text-gray-600 mt-1">The number written on the car. Cub, sibling and adult cars share one set of numbers, so each car needs its own.</p>
           </div>
         )}
 

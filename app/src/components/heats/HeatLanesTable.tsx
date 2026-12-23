@@ -449,7 +449,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                     formatPlace(entry.result)
                   )}
                 </td>
-                <td className="py-2 px-2">{entry.carId ? <Link href={`/cars/${entry.carId}`} className="text-blue-600 hover:underline">{entry.carId}</Link> : '—'}</td>
+                <td className="py-2 px-2">{entry.carId ? <Link href={`/cars/${entry.carId}`} className="text-blue-600 hover:underline">{entry.car?.carNumber ?? entry.carId}</Link> : '—'}</td>
                 <td className="py-2 px-2">{entry.carId ? <Link href={`/cars/${entry.carId}`} className="text-blue-600 hover:underline">{entry.car?.name}</Link> : '—'}</td>
                 <td className="py-2 px-2">{entry.car?.racer ? <Link href={`/racers/${entry.car?.racerId}`} className="text-green-600 hover:underline">{entry.car?.racer?.name}</Link> : '—'}</td>
                 {statusCell}

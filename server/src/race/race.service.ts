@@ -316,7 +316,12 @@ export class RaceService {
     );
     const cars = await this.prisma.car.findMany({
       where: { id: { in: tiedGroups.flatMap((g) => g.carIds) } },
-      select: { id: true, name: true, racer: { select: { name: true } } },
+      select: {
+        id: true,
+        carNumber: true,
+        name: true,
+        racer: { select: { name: true } },
+      },
     });
     const carById = new Map(cars.map((c) => [c.id, c]));
     const ties = tiedGroups.map(({ place, carIds }) => ({
@@ -324,6 +329,7 @@ export class RaceService {
       toPlace: place + carIds.length - 1,
       cars: carIds.map((carId) => ({
         carId,
+        carNumber: carById.get(carId)?.carNumber ?? carId,
         carName: carById.get(carId)?.name ?? `Car ${carId}`,
         racerName: carById.get(carId)?.racer?.name ?? null,
       })),
@@ -402,6 +408,7 @@ export class RaceService {
         car: {
           select: {
             id: true,
+            carNumber: true,
             name: true,
             racerId: true,
             racer: {
@@ -426,6 +433,7 @@ export class RaceService {
         car: {
           select: {
             id: true,
+            carNumber: true,
             name: true,
             racerId: true,
             racer: {

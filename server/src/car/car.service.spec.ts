@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { CarService } from './car.service';
-import { Car } from '@prisma/client';
+import { Car, Prisma } from '@prisma/client';
+import { ConflictException } from '@nestjs/common';
 import { CreateCarDto } from './dto/create-car.dto';
 import { UpdateCarDto } from './dto/update-car.dto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -10,6 +11,7 @@ describe('CarService', () => {
 
   const mockCar: Car = {
     id: 1,
+    carNumber: 1,
     name: 'Test Car',
     weight: '5.0',
     racerId: 1,
@@ -59,14 +61,90 @@ describe('CarService', () => {
         image: 'string',
       };
 
+      mockPrismaService.car.findMany.mockResolvedValue([]);
       mockPrismaService.car.create.mockResolvedValue(mockCar);
 
       const result = await service.create(createCarDto);
 
       expect(mockPrismaService.car.create).toHaveBeenCalledWith({
-        data: createCarDto,
+        data: { ...createCarDto, carNumber: 1 },
       });
       expect(result).toEqual(mockCar);
+    });
+
+    const dto: CreateCarDto = {
+      name: 'Test Car',
+      weight: '5.0',
+      racerId: 1,
+      image: 'string',
+    };
+    const numberConflict = () =>
+      new Prisma.PrismaClientKnownRequestError('Unique constraint', {
+        code: 'P2002',
+        clientVersion: 'test',
+        meta: { target: ['carNumber'] },
+      });
+
+    it.each([
+      [[], 1],
+      [[1, 2, 3], 4],
+      // A number freed by a deleted car is reused, lowest first.
+      [[1, 3, 4], 2],
+      [[2, 3], 1],
+    ])(
+      'with numbers %j taken gives the new car %i',
+      async (taken, expected) => {
+        mockPrismaService.car.findMany.mockResolvedValue(
+          taken.map((carNumber) => ({ carNumber })),
+        );
+        mockPrismaService.car.create.mockResolvedValue(mockCar);
+
+        await service.create(dto);
+
+        expect(mockPrismaService.car.create).toHaveBeenCalledWith({
+          data: { ...dto, carNumber: expected },
+        });
+      },
+    );
+
+    it('picks again when another check-in takes the number first', async () => {
+      mockPrismaService.car.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ carNumber: 1 }]);
+      mockPrismaService.car.create
+        .mockRejectedValueOnce(numberConflict())
+        .mockResolvedValueOnce(mockCar);
+
+      await service.create(dto);
+
+      expect(mockPrismaService.car.create).toHaveBeenLastCalledWith({
+        data: { ...dto, carNumber: 2 },
+      });
+    });
+
+    it('uses an organizer-chosen number and rejects one already in use', async () => {
+      mockPrismaService.car.create.mockResolvedValueOnce(mockCar);
+      await service.create({ ...dto, carNumber: 7 });
+      expect(mockPrismaService.car.create).toHaveBeenCalledWith({
+        data: { ...dto, carNumber: 7 },
+      });
+
+      mockPrismaService.car.create.mockRejectedValueOnce(numberConflict());
+      await expect(service.create({ ...dto, carNumber: 7 })).rejects.toThrow(
+        new ConflictException('Car number 7 is already in use.'),
+      );
+    });
+
+    it('does not turn other unique violations into number conflicts', async () => {
+      mockPrismaService.car.findMany.mockResolvedValue([]);
+      mockPrismaService.car.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint', {
+          code: 'P2002',
+          clientVersion: 'test',
+          meta: { target: ['racerId'] },
+        }),
+      );
+      await expect(service.create(dto)).rejects.toThrow('Unique constraint');
     });
 
     it('should handle database errors during creation', async () => {

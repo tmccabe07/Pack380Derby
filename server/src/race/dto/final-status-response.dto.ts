@@ -20,6 +20,10 @@ export class FinalTieCarDto {
   carId: number;
 
   @ApiProperty({ example: 'Blue Lightning' })
+  @ApiProperty({ example: 7 })
+  carNumber: number;
+
+  @ApiProperty({ example: 'Blue Lightning' })
   carName: string;
 
   @ApiProperty({ example: 'Sam', nullable: true })

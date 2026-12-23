@@ -1,7 +1,18 @@
-import { IsString, IsNotEmpty, IsInt, IsOptional } from 'class-validator';
+import { IsString, IsNotEmpty, IsInt, IsOptional, Min } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateCarDto {
+  @ApiProperty({
+    example: 7,
+    description:
+      'The number written on the car, unique across all divisions. Leave out to get the lowest free number. Only organizers can call this route.',
+    required: false,
+  })
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  carNumber?: number;
+
   @ApiProperty({
     example: 'Lightning McQueen',
     description: 'The name of the car',

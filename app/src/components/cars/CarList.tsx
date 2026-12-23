@@ -30,7 +30,7 @@ export default function CarList() {
   }
 
   async function handleDelete(car: Car) {
-    if (!confirm(`Delete ${car.name}? This cannot be undone.`)) return;
+    if (!confirm(`Delete ${car.name}? This cannot be undone.\n\nIf the name, photo, weight or number is wrong, cancel and use Edit instead. Deleting the car frees its number #${car.carNumber} for the next car registered.`)) return;
     setActionError(null);
     try {
       if (!(await deleteCarById(car.id))) throw new Error("not deleted");

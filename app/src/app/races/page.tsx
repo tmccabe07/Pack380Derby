@@ -149,7 +149,7 @@ export default function RacesPage() {
                                                 {/* Admin-only: wrap car name with link */}
                                                 <span className="admin">
                                                   <Link href={`/cars/${lane.carId}`} className="text-blue-600 hover:underline">
-                                                    {lane.car?.name || `Car #${lane.carId}`}
+                                                    {lane.car?.name || `Car #${lane.car?.carNumber ?? lane.carId}`}
                                                   </Link>
                                                 </span>
                                                 {idx < arr.length - 1 && (status === "Completed" ? " > " : " | ")}

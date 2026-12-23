@@ -217,6 +217,59 @@ export async function runChecks(base, tokens, { sql, script }) {
     true,
   );
 
+  // --- Car numbers (#93): a deleted car's number is reused by the next one
+  const numbered = (await call('GET', '/api/car')).json;
+  check(
+    'car number: imported cars are numbered 1..n with no gaps',
+    numbered.map((c) => c.carNumber).sort((a, b) => a - b),
+    range(1, numbered.length),
+  );
+  const victim = numbered[3];
+  await call('DELETE', `/api/car/${victim.id}`);
+  const reregistered = await call('POST', '/api/car', {
+    name: victim.name,
+    weight: victim.weight,
+    racerId: victim.racerId,
+  });
+  check(
+    'car number: delete then re-register reuses the freed number',
+    [reregistered.status, reregistered.json?.carNumber],
+    [201, victim.carNumber],
+  );
+  check(
+    'car number: the new car still gets a new id',
+    reregistered.json?.id > victim.id,
+    true,
+  );
+  const newId = reregistered.json?.id;
+  const other = numbered.find((c) => c.carNumber !== victim.carNumber);
+  check(
+    'car number: an organizer cannot give two cars one number',
+    (await call('PATCH', `/api/car/${newId}`, { carNumber: other.carNumber }))
+      .status,
+    409,
+  );
+  check(
+    'car number: an organizer can change it to a free number',
+    (await call('PATCH', `/api/car/${newId}`, { carNumber: 500 })).json
+      ?.carNumber,
+    500,
+  );
+  check(
+    'car number: a participant cannot change it',
+    (
+      await call(
+        'PATCH',
+        `/api/car/${newId}`,
+        { carNumber: victim.carNumber },
+        participant,
+      )
+    ).status,
+    403,
+  );
+  // Put it back so later checks see the numbers they expect.
+  await call('PATCH', `/api/car/${newId}`, { carNumber: victim.carNumber });
+
   const cars = (await call('GET', '/api/car')).json.filter((c) =>
     /^(Cub|Sib) Car/.test(c.name),
   );

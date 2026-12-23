@@ -50,6 +50,8 @@ function fakePrisma(lanes: FakeLane[]) {
         Promise.resolve(
           where.id.in.map((id) => ({
             id,
+            // Differs from id so a test notices if the wrong one is shown.
+            carNumber: id + 10,
             name: `Car ${id}`,
             racer: { name: `Racer ${id}` },
           })),
@@ -438,16 +440,36 @@ describe('RaceService', () => {
               fromPlace: 1,
               toPlace: 2,
               cars: [
-                { carId: 1, carName: 'Car 1', racerName: 'Racer 1' },
-                { carId: 2, carName: 'Car 2', racerName: 'Racer 2' },
+                {
+                  carId: 1,
+                  carNumber: 11,
+                  carName: 'Car 1',
+                  racerName: 'Racer 1',
+                },
+                {
+                  carId: 2,
+                  carNumber: 12,
+                  carName: 'Car 2',
+                  racerName: 'Racer 2',
+                },
               ],
             },
             {
               fromPlace: 4,
               toPlace: 5,
               cars: [
-                { carId: 4, carName: 'Car 4', racerName: 'Racer 4' },
-                { carId: 5, carName: 'Car 5', racerName: 'Racer 5' },
+                {
+                  carId: 4,
+                  carNumber: 14,
+                  carName: 'Car 4',
+                  racerName: 'Racer 4',
+                },
+                {
+                  carId: 5,
+                  carNumber: 15,
+                  carName: 'Car 5',
+                  racerName: 'Racer 5',
+                },
               ],
             },
           ],

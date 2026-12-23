@@ -35,6 +35,7 @@ export class ExportService {
     return toCsv(
       [
         'id',
+        'car_number',
         'name',
         'weight',
         'year',
@@ -46,6 +47,7 @@ export class ExportService {
       ],
       cars.map((c) => [
         c.id,
+        c.carNumber,
         c.name,
         c.weight,
         c.year,
@@ -73,6 +75,7 @@ export class ExportService {
         'heat',
         'lane',
         'car_id',
+        'car_number',
         'car_name',
         'racer_name',
         'rank',
@@ -87,6 +90,7 @@ export class ExportService {
         l.heatId + 1,
         l.lane,
         l.carId,
+        l.car.carNumber,
         l.car.name,
         l.car.racer.name,
         l.car.racer.rank,

@@ -12,6 +12,8 @@ import { divisionLabel, heatLabel, stageLabel } from "@/lib/utils/race-labels";
 export interface DisplayLane {
   lane: number;
   carId: number;
+  // The number on the car, which is what people read off the screen (#93).
+  carNumber: number;
   carName: string;
   racerName: string;
   // Place once the heat is scored, otherwise null.
@@ -84,6 +86,7 @@ export function fromHeatLanes(lanes: HeatLane[]): DisplayHeat | null {
       .map((l) => ({
         lane: l.lane,
         carId: l.carId,
+        carNumber: l.car?.carNumber ?? l.carId,
         carName: l.car?.name ?? "",
         racerName: l.car?.racer?.name ?? "",
         result: typeof l.result === "number" && l.result > 0 ? l.result : null,
@@ -138,6 +141,7 @@ export function displayMode(input: {
 export interface StandingRow {
   place: number;
   carId: number;
+  carNumber: number | null;
   carName: string;
   racerName: string;
 }
@@ -149,7 +153,7 @@ export interface StandingRow {
  */
 export function standingsRows(
   results: RaceResult[],
-  cars: Map<number, { name: string; racerName: string }>,
+  cars: Map<number, { carNumber: number; name: string; racerName: string }>,
   limit = 10,
 ): StandingRow[] {
   const sorted = results.some((r) => typeof r.place === "number")
@@ -164,6 +168,7 @@ export function standingsRows(
     return {
       place,
       carId: Number(r.carId),
+      carNumber: car?.carNumber ?? r.carNumber ?? null,
       carName: car?.name ?? r.carName ?? "",
       racerName: shortName(car?.racerName ?? r.racerName),
     };

@@ -36,13 +36,13 @@ export default function LaneTiles({ heat, usableLanes, photos }: LaneTilesProps)
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={photos.get(entry.carId)} alt={entry.carName} className="max-h-full max-w-full object-contain rounded" />
                 ) : (
-                  <div className="text-[12vh] font-black text-zinc-700">#{entry.carId}</div>
+                  <div className="text-[12vh] font-black text-zinc-700">#{entry.carNumber}</div>
                 )}
               </div>
               {entry.result ? (
                 <div className="text-[7vh] font-black text-yellow-300 leading-none" data-testid="tile-place">{ordinal(entry.result)}</div>
               ) : null}
-              <div className="text-[6vh] font-black leading-tight">#{entry.carId}</div>
+              <div className="text-[6vh] font-black leading-tight">#{entry.carNumber}</div>
               <div className="text-[3.5vh] font-bold leading-tight text-center truncate w-full">{entry.carName}</div>
               <div className="text-[3.5vh] text-zinc-300 leading-tight text-center truncate w-full">{shortName(entry.racerName)}</div>
             </>

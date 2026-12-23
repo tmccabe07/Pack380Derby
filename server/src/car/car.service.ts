@@ -1,9 +1,28 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ConflictException,
+  Logger,
+} from '@nestjs/common';
 import { CreateCarDto } from './dto/create-car.dto';
 import { UpdateCarDto } from './dto/update-car.dto';
 import { PrismaService } from '../prisma/prisma.service';
-import { Car } from '@prisma/client';
+import { Car, Prisma } from '@prisma/client';
 import { errorMessage, errorStack } from '../common/utils/error';
+
+/** True when an insert or update broke the unique index on carNumber. */
+function isCarNumberConflict(err: unknown): boolean {
+  if (
+    !(err instanceof Prisma.PrismaClientKnownRequestError) ||
+    err.code !== 'P2002'
+  ) {
+    return false;
+  }
+  const target = err.meta?.target;
+  return Array.isArray(target)
+    ? target.includes('carNumber')
+    : String(target).includes('carNumber');
+}
 
 @Injectable()
 export class CarService {
@@ -11,10 +30,53 @@ export class CarService {
 
   constructor(private prisma: PrismaService) {}
 
+  /**
+   * Creates a car. Without a carNumber it gets the lowest number nobody holds,
+   * so deleting a car and registering again reuses the freed number (#93).
+   */
   async create(data: CreateCarDto): Promise<Car> {
-    return await this.prisma.car.create({
-      data,
+    const { carNumber: requested, ...rest } = data;
+    if (requested !== undefined) {
+      try {
+        return await this.prisma.car.create({
+          data: { ...rest, carNumber: requested },
+        });
+      } catch (err) {
+        throw this.duplicateNumberError(err, requested);
+      }
+    }
+    // Two check-ins at once can pick the same number; the unique index stops
+    // the second insert, so pick again.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const carNumber = await this.lowestFreeCarNumber();
+      try {
+        return await this.prisma.car.create({ data: { ...rest, carNumber } });
+      } catch (err) {
+        if (!isCarNumberConflict(err)) throw err;
+      }
+    }
+    throw new ConflictException(
+      'Could not assign a car number; please try again.',
+    );
+  }
+
+  private async lowestFreeCarNumber(): Promise<number> {
+    const taken = await this.prisma.car.findMany({
+      select: { carNumber: true },
+      orderBy: { carNumber: 'asc' },
     });
+    let next = 1;
+    for (const { carNumber } of taken) {
+      if (carNumber > next) break;
+      if (carNumber === next) next++;
+    }
+    return next;
+  }
+
+  private duplicateNumberError(err: unknown, carNumber: number): unknown {
+    return isCarNumberConflict(err)
+      ? new ConflictException(`Car number ${carNumber} is already in use.`)
+      : err;
   }
 
   async findAll(includeRacer: boolean = false): Promise<Car[]> {
@@ -26,7 +88,7 @@ export class CarService {
       }),
       orderBy: [
         {
-          id: 'asc',
+          carNumber: 'asc',
         },
       ],
     });
@@ -44,7 +106,7 @@ export class CarService {
       },
       orderBy: [
         {
-          id: 'asc',
+          carNumber: 'asc',
         },
       ],
     });
@@ -62,7 +124,7 @@ export class CarService {
       },
       orderBy: [
         {
-          id: 'asc',
+          carNumber: 'asc',
         },
       ],
     });
@@ -96,12 +158,16 @@ export class CarService {
       return null;
     }
 
-    return await this.prisma.car.update({
-      where: {
-        id: id,
-      },
-      data: updateCarDto,
-    });
+    try {
+      return await this.prisma.car.update({
+        where: {
+          id: id,
+        },
+        data: updateCarDto,
+      });
+    } catch (err) {
+      throw this.duplicateNumberError(err, updateCarDto.carNumber ?? -1);
+    }
   }
 
   async remove(id: number): Promise<Car | null> {

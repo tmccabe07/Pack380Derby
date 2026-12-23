@@ -7,6 +7,9 @@ import { RankType } from "@/lib/api/racers";
 
 export interface Car {
   id: string;
+  // The number written on the car. Show this, not id, wherever a person sees a
+  // number; id is for URLs and API calls only (#93).
+  carNumber: number;
   image: string;
   year: number;
   racerId: string;
@@ -14,6 +17,9 @@ export interface Car {
   name: string;
   racer?: Racer;
 }
+
+/** A car as sent to the server. The number is assigned unless an organizer sets it. */
+export type CarInput = Omit<Car, "id" | "carNumber"> & { carNumber?: number };
 
 export interface CarRaceEntry {
   raceId: number;
@@ -138,7 +144,7 @@ export async function enrichCar(car: Car): Promise<Car> {
  * @param newCar - Car data (without ID)
  * @returns Created Car object
  */
-export async function createCar(newCar: Omit<Car, "id">): Promise<Car> {
+export async function createCar(newCar: CarInput): Promise<Car> {
   const res = await fetchPinewoodAPI(`/api/car`, {
     method: "POST",
     headers: {
@@ -161,7 +167,7 @@ export async function createCar(newCar: Omit<Car, "id">): Promise<Car> {
  * @param car - Car data (without ID)
  * @returns Updated Car object
  */
-export async function updateCar(id: string, car: Omit<Car, "id">): Promise<Car> {
+export async function updateCar(id: string, car: CarInput): Promise<Car> {
   const res = await fetchPinewoodAPI(`/api/car/${id}`, {
     method: "PATCH",
     headers: {

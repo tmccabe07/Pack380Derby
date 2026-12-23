@@ -8,7 +8,7 @@ export interface HeatEntry {
   lane: number;
   carId: string | number;
   result?: number;
-  car?: { id?: number | string; name?: string; racerId?: number | string; racer?: { id?: number | string; name?: string } };
+  car?: { id?: number | string; carNumber?: number; name?: string; racerId?: number | string; racer?: { id?: number | string; name?: string } };
   heatId?: string | number;
 }
 
@@ -174,6 +174,7 @@ export async function fetchNextHeat(raceId: string | number, heatId: string | nu
 export interface CurrentHeatLane {
   lane: number;
   carId: number;
+  carNumber: number;
   carName: string;
   racerName: string;
   result: number | null;

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Racer, createRacer, searchRacers, RankType, RacerType } from "@/lib/api/racers";
-import { Car, createCar, fetchCars, updateCar } from "@/lib/api/cars";
+import { CarInput, createCar, fetchCars, updateCar } from "@/lib/api/cars";
 import CarForm from "@/components/cars/CarForm";
 import Link from "next/link";
 import NewScoutFields, { NewScout, emptyNewScout, findSameName } from "@/components/racers/NewScoutFields";
@@ -20,7 +20,7 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
 
   // Car state
   const currentYear = new Date().getFullYear();
-  const [car, setCar] = useState<Omit<Car, "id">>({
+  const [car, setCar] = useState<CarInput>({
     name: "",
     image: "",
     year: currentYear,
@@ -39,7 +39,7 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
   const [done, setDone] = useState(false);
   // Remove local image handling; delegated to CarForm
 
-  const emptyCar = (): Omit<Car, "id"> => ({ name: "", image: "", year: currentYear, racerId: "", weight: "" });
+  const emptyCar = (): CarInput => ({ name: "", image: "", year: currentYear, racerId: "", weight: "" });
 
   // Changing role starts over. Search text alone must not reset the car: the volunteer
   // may already have typed a car name (#115).

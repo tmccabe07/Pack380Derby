@@ -126,7 +126,7 @@ export interface HeatLane {
   status?: "Upcoming" | "Completed";
 }
 
-export interface CarSummary { id: number; name?: string; image?: string; racerId?: number; racer?: RacerSummary; }
+export interface CarSummary { id: number; carNumber?: number; name?: string; image?: string; racerId?: number; racer?: RacerSummary; }
 export interface RacerSummary { id: number; name?: string; rank?: string; }
 
 /**
@@ -205,6 +205,7 @@ export async function fetchHeatLanes(raceId: number, heatId: number): Promise<He
 // Fetch leaderboard results by raceType and rankType
 export interface RaceResult {
   carId: number;
+  carNumber?: number;
   carName?: string;
   racerId?: number;
   racerName?: string;
@@ -249,7 +250,7 @@ export type FinalNextStep = "no-final" | "score-final" | "score-runoff" | "creat
 export interface FinalTie {
   fromPlace: number;
   toPlace: number;
-  cars: { carId: number; carName: string; racerName: string | null }[];
+  cars: { carId: number; carNumber: number; carName: string; racerName: string | null }[];
 }
 
 export interface RunoffHeatPlaces {

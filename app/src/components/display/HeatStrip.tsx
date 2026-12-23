@@ -27,7 +27,7 @@ export default function HeatStrip({ label, heat, show, emptyText, testId }: Heat
               <span className={show === "places" ? "font-black text-yellow-300" : "text-zinc-400"}>
                 {show === "places" ? ordinal(c.result ?? 0) : `L${c.lane}`}
               </span>{" "}
-              <span className="font-bold">#{c.carId}</span> {c.carName}
+              <span className="font-bold">#{c.carNumber}</span> {c.carName}
               <span className="text-zinc-400"> ({shortName(c.racerName)})</span>
             </li>
           ))}

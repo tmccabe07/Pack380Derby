@@ -25,6 +25,7 @@ function heat(results: Array<number | null>, overrides: Partial<DisplayHeat> = {
     lanes: results.map((result, i) => ({
       lane: i + 1,
       carId: 10 + i,
+      carNumber: 100 + i,
       carName: `Car ${10 + i}`,
       racerName: `Racer ${10 + i}`,
       result,
@@ -90,8 +91,8 @@ describe("heat helpers", () => {
 
   it("converts heat lanes from the API, in lane order", () => {
     const converted = fromHeatLanes([
-      { lane: 3, carId: 7, result: undefined, raceId: 4, heatId: 1, raceType: 20, racerType: "cub", car: { id: 7, name: "Zoom", racer: { id: 1, name: "Ali Khan" } } },
-      { lane: 1, carId: 5, result: 2, raceId: 4, heatId: 1, raceType: 20, racerType: "cub", car: { id: 5, name: "Rocket", racer: { id: 2, name: "Sam Lee" } } },
+      { lane: 3, carId: 7, result: undefined, raceId: 4, heatId: 1, raceType: 20, racerType: "cub", car: { id: 7, carNumber: 3, name: "Zoom", racer: { id: 1, name: "Ali Khan" } } },
+      { lane: 1, carId: 5, result: 2, raceId: 4, heatId: 1, raceType: 20, racerType: "cub", car: { id: 5, carNumber: 12, name: "Rocket", racer: { id: 2, name: "Sam Lee" } } },
     ]);
     expect(converted).toEqual({
       raceId: 4,
@@ -99,8 +100,8 @@ describe("heat helpers", () => {
       raceType: 20,
       racerType: "cub",
       lanes: [
-        { lane: 1, carId: 5, carName: "Rocket", racerName: "Sam Lee", result: 2 },
-        { lane: 3, carId: 7, carName: "Zoom", racerName: "Ali Khan", result: null },
+        { lane: 1, carId: 5, carNumber: 12, carName: "Rocket", racerName: "Sam Lee", result: 2 },
+        { lane: 3, carId: 7, carNumber: 3, carName: "Zoom", racerName: "Ali Khan", result: null },
       ],
     });
     expect(fromHeatLanes([])).toBeNull();
@@ -142,9 +143,9 @@ describe("standingsRows", () => {
     raceType: RaceType.Preliminary,
   });
   const cars = new Map([
-    [1, { name: "Rocket", racerName: "Timmy Johnson" }],
-    [2, { name: "Bolt", racerName: "Sarah Martinez" }],
-    [3, { name: "Zoom", racerName: "Ali Khan" }],
+    [1, { carNumber: 21, name: "Rocket", racerName: "Timmy Johnson" }],
+    [2, { carNumber: 22, name: "Bolt", racerName: "Sarah Martinez" }],
+    [3, { carNumber: 23, name: "Zoom", racerName: "Ali Khan" }],
   ]);
 
   it("orders by total, best first, and shares a place on a tie", () => {
@@ -154,7 +155,7 @@ describe("standingsRows", () => {
       [1, 2],
       [3, 3],
     ]);
-    expect(rows[0]).toEqual({ place: 1, carId: 1, carName: "Rocket", racerName: "Timmy J." });
+    expect(rows[0]).toEqual({ place: 1, carId: 1, carNumber: 21, carName: "Rocket", racerName: "Timmy J." });
   });
 
   it("uses the server's order and places when it sends them", () => {

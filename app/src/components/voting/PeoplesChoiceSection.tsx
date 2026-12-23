@@ -49,7 +49,7 @@ export default function PeoplesChoiceSection() {
               />
             )}
             <Link href={`/cars/${w.carId}`} className="text-lg font-bold text-blue-600 hover:underline">
-              {w.carName}
+              #{w.carNumber} {w.carName}
             </Link>
             <div className="text-gray-700">{w.racerName}</div>
           </div>

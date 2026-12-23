@@ -39,7 +39,7 @@ function laneRows(heatId: number, lanes: Lane[]) {
     raceId: 4,
     raceType: 10,
     racerType: 'cub',
-    car: { id: l.carId, name: NAMES[l.carId][0], racerId: l.carId, racer: { id: l.carId, name: NAMES[l.carId][1] } },
+    car: { id: l.carId, carNumber: l.carId, name: NAMES[l.carId][0], racerId: l.carId, racer: { id: l.carId, name: NAMES[l.carId][1] } },
   }));
 }
 
@@ -65,6 +65,7 @@ async function mockApi(page: Page, state: MockState) {
           lanes: state.heats[heatId].map((l) => ({
             lane: l.lane,
             carId: l.carId,
+            carNumber: l.carId,
             carName: NAMES[l.carId][0],
             racerName: NAMES[l.carId][1],
             result: l.result,
@@ -89,10 +90,10 @@ async function mockApi(page: Page, state: MockState) {
     const carMatch = path.match(/\/api\/car\/(\d+)$/);
     if (carMatch) {
       const id = Number(carMatch[1]);
-      return json({ id, name: NAMES[id][0], image: '', racerId: id, racer: { id, name: NAMES[id][1] } });
+      return json({ id, carNumber: id, name: NAMES[id][0], image: '', racerId: id, racer: { id, name: NAMES[id][1] } });
     }
     if (path.endsWith('/api/car/byRacerType/cub')) {
-      return json(Object.entries(NAMES).map(([id, [name, racer]]) => ({ id: Number(id), name, image: '', racerId: Number(id), racer: { id: Number(id), name: racer } })));
+      return json(Object.entries(NAMES).map(([id, [name, racer]]) => ({ id: Number(id), carNumber: Number(id), name, image: '', racerId: Number(id), racer: { id: Number(id), name: racer } })));
     }
     if (path.endsWith('/api/results')) {
       // Totals from every scored lane: lower is better.

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Layout from "@/components/Layout";
 import CarForm from "@/components/cars/CarForm";
-import { Car, createCar } from "@/lib/api/cars";
+import { CarInput, createCar } from "@/lib/api/cars";
 import { fetchRacerById, Racer } from "@/lib/api/racers";
 import { useAdmin } from "@/hooks/useAdmin";
 
@@ -14,7 +14,7 @@ export default function AddCarPage({ params }: { params: Promise<{ id: string }>
   const router = useRouter();
   const { isAdmin } = useAdmin();
   const [racer, setRacer] = useState<Racer | null>(null);
-  const [car, setCar] = useState<Omit<Car, "id">>({
+  const [car, setCar] = useState<CarInput>({
     name: "",
     image: "",
     year: new Date().getFullYear(),

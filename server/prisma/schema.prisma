@@ -19,6 +19,9 @@ model Racer {
 
 model Car {
   id Int     @id @default(autoincrement())
+  // The number written on the car. Unique across all divisions; separate from
+  // id so deleting and re-entering a car doesn't leave gaps (#93, ADR 0023).
+  carNumber Int @unique
   name      String @db.VarChar(255)
   weight String @db.VarChar(30)
   racer Racer @relation(fields: [racerId], references: [id])

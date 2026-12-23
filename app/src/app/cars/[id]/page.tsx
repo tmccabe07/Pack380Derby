@@ -50,7 +50,7 @@ export default function CarViewPage({ params }: { params: Promise<{ id: string }
 
   async function handleDelete() {
     if (!car) return;
-    if (!confirm("Are you sure you want to delete this car?")) return;
+    if (!confirm(`Delete ${car.name}? This cannot be undone.\n\nIf the name, photo, weight or number is wrong, cancel and use Edit registration instead. Deleting the car frees its number #${car.carNumber} for the next car registered.`)) return;
     const ok = await deleteCarById(car.id);
     if (ok) {
       router.push("/cars");

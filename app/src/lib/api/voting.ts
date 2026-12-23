@@ -60,7 +60,7 @@ export interface CategoryResult {
   categoryId: number;
   name: string;
   description: string | null;
-  scores: { carId: number; carName?: string; totalScore: number | null }[];
+  scores: { carId: number; carNumber?: number; carName?: string; totalScore: number | null }[];
   /** Two or more cars share the top score, so the votes name no winner. */
   tie: boolean;
   computedWinnerCarId: number | null;
@@ -76,6 +76,7 @@ export interface PublishedWinner {
   categoryId: number;
   categoryName: string;
   carId: number;
+  carNumber: number;
   carName: string;
   carImage: string | null;
   racerName: string;

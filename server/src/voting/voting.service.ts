@@ -197,6 +197,7 @@ export class VotingService {
 
         return {
           carId: voteSum.carId,
+          carNumber: car?.carNumber,
           carName: car?.name,
           totalScore: voteSum._sum.score,
         };
@@ -250,6 +251,7 @@ export class VotingService {
         categoryId: result.categoryId,
         categoryName: result.name,
         carId: car.id,
+        carNumber: car.carNumber,
         carName: car.name,
         carImage: car.image,
         racerName: car.racer.name,
@@ -331,7 +333,12 @@ export interface CategoryResult {
   categoryId: number;
   name: string;
   description: string | null;
-  scores: { carId: number; carName?: string; totalScore: number | null }[];
+  scores: {
+    carId: number;
+    carNumber?: number;
+    carName?: string;
+    totalScore: number | null;
+  }[];
   tie: boolean;
   computedWinnerCarId: number | null;
   overrideCarId: number | null;
@@ -344,6 +351,7 @@ export interface PublishedWinner {
   categoryId: number;
   categoryName: string;
   carId: number;
+  carNumber: number;
   carName: string;
   carImage: string | null;
   racerName: string;

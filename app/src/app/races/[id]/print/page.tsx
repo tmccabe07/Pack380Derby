@@ -92,7 +92,7 @@ export default function RacePrintPage({ params }: { params: Promise<{ id: string
                         <td className="py-2 px-4 border-b border-gray-200">{lane}</td>
                         {entry ? (
                           <>
-                            <td className="py-2 px-4 border-b border-gray-200">{entry.carId}</td>
+                            <td className="py-2 px-4 border-b border-gray-200">{entry.car?.carNumber ?? entry.carId}</td>
                             <td className="py-2 px-4 border-b border-gray-200">{entry.car?.name || ""}</td>
                             <td className="py-2 px-4 border-b border-gray-200">{entry.car?.racer?.name || ""}</td>
                           </>

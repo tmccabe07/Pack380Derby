@@ -3,11 +3,11 @@ import { becomeOrganizer, chooseRacer } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
-// Seeded cars get ids in order: 3 is Cub Car Charlie, 5 Cub Car Echo, 7 Cub Car Golf.
+// Seeded cars are numbered in order (#93): car #3 is Cub Car Charlie, #5 Cub Car Echo, #7 Cub Car Golf.
 
-/** A row of the organizer's tally: a car name and its vote count. */
-const tallyRow = (page: Page, carName: string, votes: number) =>
-  page.getByRole('row', { name: new RegExp(`^${carName}\\s+${votes}$`) });
+/** A row of the organizer's tally: a car number and name, and its vote count. */
+const tallyRow = (page: Page, carNumber: number, carName: string, votes: number) =>
+  page.getByRole('row', { name: new RegExp(`^#${carNumber} ${carName}\\s+${votes}$`) });
 
 async function openTally(page: Page) {
   await becomeOrganizer(page); // vote totals are organizer only
@@ -43,8 +43,8 @@ test('a voter picks one car in each category', async ({ page }) => {
 
 test('the organizer tally shows one vote for each chosen car', async ({ page }) => {
   await openTally(page);
-  await expect(tallyRow(page, 'Cub Car Charlie', 1)).toBeVisible();
-  await expect(tallyRow(page, 'Cub Car Echo', 1)).toBeVisible();
+  await expect(tallyRow(page, 3, 'Cub Car Charlie', 1)).toBeVisible();
+  await expect(tallyRow(page, 5, 'Cub Car Echo', 1)).toBeVisible();
 });
 
 test('voting again replaces the earlier vote', async ({ page }) => {
@@ -58,8 +58,8 @@ test('voting again replaces the earlier vote', async ({ page }) => {
   await expect(page.getByText(/Thank you for voting, Scout Alpha!/)).toBeVisible();
 
   await openTally(page);
-  await expect(tallyRow(page, 'Cub Car Golf', 1)).toBeVisible();
-  await expect(page.getByRole('row', { name: /^Cub Car Charlie/ })).toHaveCount(0);
+  await expect(tallyRow(page, 7, 'Cub Car Golf', 1)).toBeVisible();
+  await expect(page.getByRole('row', { name: /^#3 Cub Car Charlie/ })).toHaveCount(0);
 });
 
 test('a second voter adds to the tally', async ({ page }) => {
@@ -72,6 +72,6 @@ test('a second voter adds to the tally', async ({ page }) => {
   await expect(page.getByText(/Thank you for voting, Scout Bravo!/)).toBeVisible();
 
   await openTally(page);
-  await expect(tallyRow(page, 'Cub Car Golf', 2)).toBeVisible();
-  await expect(tallyRow(page, 'Cub Car Echo', 2)).toBeVisible();
+  await expect(tallyRow(page, 7, 'Cub Car Golf', 2)).toBeVisible();
+  await expect(tallyRow(page, 5, 'Cub Car Echo', 2)).toBeVisible();
 });

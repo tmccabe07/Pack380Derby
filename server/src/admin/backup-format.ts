@@ -43,6 +43,11 @@ export function parseBackup(raw: unknown): Backup {
     }
     tables[key] = rows;
   }
+  // Backups from before car numbers existed (#93) have none. Those cars were
+  // numbered by their id, so keep them that way.
+  tables.car = tables.car.map((car) =>
+    car.carNumber === undefined ? { ...car, carNumber: car.id } : car,
+  );
   return {
     version: BACKUP_VERSION,
     exportedAt: typeof raw.exportedAt === 'string' ? raw.exportedAt : '',
@@ -74,6 +79,18 @@ export function findBackupProblems(backup: Backup): string[] {
       } else {
         ids[key].add(id);
       }
+    }
+  }
+
+  const numbers = new Set<number>();
+  for (const row of backup.tables.car ?? []) {
+    const n = int(row, 'carNumber');
+    if (n === undefined || n < 1) {
+      problems.push(`Car ${String(row.id)} has no valid car number.`);
+    } else if (numbers.has(n)) {
+      problems.push(`Two cars share car number ${n}.`);
+    } else {
+      numbers.add(n);
     }
   }
 

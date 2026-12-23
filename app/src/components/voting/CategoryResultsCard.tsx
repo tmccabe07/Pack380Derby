@@ -26,8 +26,11 @@ export default function CategoryResultsCard({ result, cars, onChanged }: Props) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const carName = (id: number | null) =>
-    id === null ? null : (cars.find((c) => Number(c.id) === id)?.name ?? `Car #${id}`);
+  const carName = (id: number | null) => {
+    if (id === null) return null;
+    const car = cars.find((c) => Number(c.id) === id);
+    return car ? `#${car.carNumber} ${car.name}` : "Unknown car";
+  };
   const overridden = result.overrideCarId !== null;
   const winnerName = carName(result.winnerCarId);
 
@@ -77,7 +80,7 @@ export default function CategoryResultsCard({ result, cars, onChanged }: Props) 
           <tbody>
             {result.scores.map((s) => (
               <tr key={s.carId}>
-                <td className="pr-6 py-0.5">{s.carName ?? carName(s.carId)}</td>
+                <td className="pr-6 py-0.5">{s.carName ? `#${s.carNumber} ${s.carName}` : carName(s.carId)}</td>
                 <td className="py-0.5 font-semibold">{s.totalScore ?? 0}</td>
               </tr>
             ))}
@@ -97,7 +100,7 @@ export default function CategoryResultsCard({ result, cars, onChanged }: Props) 
             <option value="">Choose a car…</option>
             {cars.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                #{c.carNumber} {c.name}
                 {c.racer?.name ? ` (${c.racer.name})` : ""}
               </option>
             ))}

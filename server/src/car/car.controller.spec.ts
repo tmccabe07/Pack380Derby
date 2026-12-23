@@ -12,6 +12,7 @@ describe('CarController', () => {
 
   const mockCar: Car = {
     id: 1,
+    carNumber: 1,
     name: 'Test Car',
     weight: '5.0',
     racerId: 1,

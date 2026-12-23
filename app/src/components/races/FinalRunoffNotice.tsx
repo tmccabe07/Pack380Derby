@@ -64,7 +64,7 @@ export default function FinalRunoffNotice({ racerType, refreshKey }: FinalRunoff
         {status.ties.map(tie => (
           <li key={tie.fromPlace}>
             Tied for {placesLabel(tie.fromPlace, tie.toPlace)}:{" "}
-            {tie.cars.map(c => (c.racerName ? `${c.carName} (${c.racerName})` : c.carName)).join(", ")}
+            {tie.cars.map(c => (c.racerName ? `#${c.carNumber} ${c.carName} (${c.racerName})` : `#${c.carNumber} ${c.carName}`)).join(", ")}
           </li>
         ))}
       </ul>

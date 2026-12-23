@@ -8,6 +8,7 @@ export interface Person {
 
 export interface Car {
   id: string;
+  carNumber: number;
   image: string;
   year: number;
   racerId: number;
@@ -46,7 +47,7 @@ export async function fetchCars() {
   return cars;
 }
 
-export async function createCar(car: Omit<Car, "id">): Promise<Car> {
+export async function createCar(car: Omit<Car, "id" | "carNumber"> & { carNumber?: number }): Promise<Car> {
   const res = await fetchPinewoodAPI(`/api/car`, {
     method: "POST",
     headers: {

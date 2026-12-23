@@ -50,7 +50,7 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
   }, []);
 
   const carInfo = useMemo(
-    () => new Map(cars.map((c) => [Number(c.id), { name: c.name, racerName: c.racer?.name ?? "" }])),
+    () => new Map(cars.map((c) => [Number(c.id), { carNumber: c.carNumber, name: c.name, racerName: c.racer?.name ?? "" }])),
     [cars],
   );
   const rows = useMemo(() => standingsRows(results, carInfo), [results, carInfo]);
@@ -80,7 +80,7 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
           {rows.map((r) => (
             <li key={r.carId} className="grid grid-cols-[8vw_10vw_1fr_1fr] gap-[1vw] border-b border-zinc-800 py-[0.5vh]">
               <span className="font-black text-yellow-300">{ordinal(r.place)}</span>
-              <span className="font-bold">#{r.carId}</span>
+              <span className="font-bold">#{r.carNumber}</span>
               <span className="truncate">{r.carName}</span>
               <span className="truncate text-zinc-300">{r.racerName}</span>
             </li>
@@ -97,7 +97,7 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
       {/* Car photos are base64 data URIs, which next/image can't optimise. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={getCarImage(car.image)} alt={car.name} className="max-h-[70%] max-w-[80vw] object-contain rounded-[1vw]" />
-      <div className="mt-[2vh] text-[6vh] font-black">#{car.id} {car.name}</div>
+      <div className="mt-[2vh] text-[6vh] font-black">#{car.carNumber} {car.name}</div>
       <div className="text-[4vh] text-zinc-300">{shortName(car.racer?.name)}</div>
       {caption}
     </div>

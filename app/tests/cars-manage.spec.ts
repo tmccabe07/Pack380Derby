@@ -15,7 +15,8 @@ const PASSWORDS: Record<string, string> = {
 };
 
 const racer = { id: 1, name: 'Sam Scout', rank: 'lion', racerType: 'cub', den: '1' };
-const car = { id: '7', name: 'Speedy', weight: '5.0', year: 2026, racerId: '1', image: '', racer };
+// The number on the car (#93) differs from the id on purpose: people see 12, URLs use 7.
+const car = { id: '7', carNumber: 12, name: 'Speedy', weight: '5.0', year: 2026, racerId: '1', image: '', racer };
 
 async function mockApi(page: Page) {
   let cars = [car];
@@ -65,6 +66,20 @@ test.describe('organizer', () => {
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Delete Speedy' }).click();
     await expect(page.getByText('Speedy')).toHaveCount(0);
+  });
+
+  test('shows the car number, not the id, and the delete prompt suggests editing', async ({ page }) => {
+    await logIn(page, 'organizer-pw');
+    await expect(page.getByText('Car #12')).toBeVisible();
+    await expect(page.getByText('Car #7')).toHaveCount(0);
+    let message = '';
+    page.once('dialog', (d) => {
+      message = d.message();
+      return d.dismiss();
+    });
+    await page.getByRole('button', { name: 'Delete Speedy' }).click();
+    expect(message).toContain('use Edit instead');
+    expect(message).toContain('#12');
   });
 
   test('keeps the car when delete is cancelled', async ({ page }) => {

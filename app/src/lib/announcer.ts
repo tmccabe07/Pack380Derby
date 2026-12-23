@@ -23,7 +23,7 @@ export function finalPlaceLines(results: RaceResult[]): FinalPlaceLine[] {
   const placeOf = (r: RaceResult, idx: number) => r.place ?? idx + 1;
   return results.map((r, idx) => ({
     place: placeOf(r, idx),
-    carName: r.carName ?? String(r.carId),
+    carName: r.carName ?? String(r.carNumber ?? r.carId),
     racerName: r.racerName ?? "",
     tied: results.some((o, j) => j !== idx && placeOf(o, j) === placeOf(r, idx)),
   }));
@@ -38,7 +38,7 @@ export type AwardStatus =
 /** Best of the Rest for one rank. The organizer's chosen winner settles a tie. */
 export function bestOfTheRestStatus(items: ResultItem[]): AwardStatus {
   const named = (i: ResultItem): AnnouncedCar => ({
-    carName: i.car?.name ?? String(i.carId),
+    carName: i.car?.name ?? String(i.car?.carNumber ?? i.carId),
     racerName: i.car?.racer?.name ?? "",
   });
   if (items.length === 0) return { kind: "none" };

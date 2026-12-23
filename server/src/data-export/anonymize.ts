@@ -24,6 +24,7 @@ export const ANONYMIZE_RULES: Record<string, Record<string, FieldRule>> = {
   },
   car: {
     id: 'keep',
+    carNumber: 'keep',
     // Car names are often personal ("Timmy's Truck"), so replace them too.
     name: (row) => `Car ${String(row.id)}`,
     weight: 'keep',

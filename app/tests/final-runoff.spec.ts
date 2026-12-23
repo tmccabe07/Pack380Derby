@@ -28,8 +28,8 @@ const finalStatus = {
       fromPlace: 5,
       toPlace: 6,
       cars: [
-        { carId: 6, carName: 'Car 6', racerName: 'Racer 6' },
-        { carId: 5, carName: 'Car 5', racerName: 'Racer 5' },
+        { carId: 6, carNumber: 6, carName: 'Car 6', racerName: 'Racer 6' },
+        { carId: 5, carNumber: 5, carName: 'Car 5', racerName: 'Racer 5' },
       ],
     },
   ],
@@ -112,7 +112,7 @@ test('final leaderboard tells organizers a run-off is needed', async ({ page }) 
 
   const notice = page.getByTestId('final-runoff-notice').first();
   await expect(notice).toContainText('The cub final has ties. A run-off is needed.');
-  await expect(notice).toContainText('Tied for places 5–6: Car 6 (Racer 6), Car 5 (Racer 5)');
+  await expect(notice).toContainText('Tied for places 5–6: #6 Car 6 (Racer 6), #5 Car 5 (Racer 5)');
   await expect(notice.getByRole('button', { name: 'Create run-off' })).toBeVisible();
 });
 

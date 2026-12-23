@@ -40,6 +40,7 @@ async function main() {
       'TRUNCATE TABLE "Vote", "VoteCategory", "HeatLane", "Race", "Car", "Racer", "CompetitionConfig" RESTART IDENTITY CASCADE',
     );
 
+    let carNumber = 0;
     // Twelve cub cars: exactly two full heats on a six-lane track, two per rank.
     for (let i = 0; i < NAMES.length; i++) {
       await prisma.racer.create({
@@ -48,7 +49,7 @@ async function main() {
           den: String((i % 3) + 1),
           rank: RANKS[i % RANKS.length],
           racerType: 'cub',
-          car: { create: { name: `Cub Car ${NAMES[i]}`, weight: '5.0', year: 2027 } },
+          car: { create: { carNumber: ++carNumber, name: `Cub Car ${NAMES[i]}`, weight: '5.0', year: 2027 } },
         },
       });
     }
@@ -59,7 +60,7 @@ async function main() {
             name: `${label} ${NAMES[i]}`,
             rank: racerType,
             racerType,
-            car: { create: { name: `${label} Car ${NAMES[i]}`, weight: '5.0', year: 2027 } },
+            car: { create: { carNumber: ++carNumber, name: `${label} Car ${NAMES[i]}`, weight: '5.0', year: 2027 } },
           },
         });
       }

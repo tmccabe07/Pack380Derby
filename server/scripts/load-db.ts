@@ -64,9 +64,16 @@ async function main() {
   // @ts-ignore
   await prisma[table].deleteMany({});
 
+  // Exports from before car numbers (#93) have none; those cars were
+  // numbered by their id.
+  const toInsert =
+    table === 'car'
+      ? rows.map((r) => (r.carNumber === undefined ? { ...r, carNumber: r.id } : r))
+      : rows;
+
   // Insert data
   // @ts-ignore
-  await prisma[table].createMany({ data: rows });
+  await prisma[table].createMany({ data: toInsert });
   // Exported rows keep their ids, which doesn't move the id sequence. Point
   // it past the highest id so the next normal insert doesn't collide.
   if (model.autoincrementId) {

@@ -6,7 +6,10 @@ const valid = () => ({
   exportedAt: '2027-01-30T00:00:00.000Z',
   tables: {
     racer: [{ id: 1, name: 'A', racerType: 'cub' }],
-    car: [{ id: 1, name: 'Car', weight: '5', racerId: 1 }],
+    car: [{ id: 1, name: 'Car', weight: '5', racerId: 1 }] as Record<
+      string,
+      unknown
+    >[],
     race: [{ id: 1, raceName: 'R' }],
     voteCategory: [{ id: 1, name: 'Best' }],
     heatlane: [{ id: 1, lane: 1, carId: 1, raceId: 1, heatId: 0 }],
@@ -40,6 +43,32 @@ describe('parseBackup', () => {
     expect(() => parseBackup(raw)).toThrow(/"car" table/);
     raw.tables.car = [1, 2];
     expect(() => parseBackup(raw)).toThrow(/"car" table/);
+  });
+});
+
+describe('car numbers in backups', () => {
+  it('numbers cars from an older backup by their id', () => {
+    const backup = parseBackup(valid());
+    expect(backup.tables.car[0].carNumber).toBe(1);
+  });
+
+  it('keeps the car numbers a backup has', () => {
+    const raw = valid();
+    raw.tables.car = [
+      { id: 4, carNumber: 9, name: 'Car', weight: '5', racerId: 1 },
+    ];
+    expect(parseBackup(raw).tables.car[0].carNumber).toBe(9);
+  });
+
+  it('reports two cars sharing a number', () => {
+    const raw = valid();
+    raw.tables.car = [
+      { id: 1, carNumber: 5, name: 'A', weight: '5', racerId: 1 },
+      { id: 2, carNumber: 5, name: 'B', weight: '5', racerId: 1 },
+    ];
+    expect(findBackupProblems(parseBackup(raw))).toContain(
+      'Two cars share car number 5.',
+    );
   });
 });
 

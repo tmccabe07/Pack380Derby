@@ -7,6 +7,7 @@ const CONFIG_ID = 1;
 export interface CurrentHeatLane {
   lane: number;
   carId: number;
+  carNumber: number;
   carName: string;
   racerName: string;
   // Place once the heat is scored, otherwise null.
@@ -68,7 +69,13 @@ export class CurrentHeatService {
       where: { raceId, heatId },
       include: {
         race: { select: { raceName: true } },
-        car: { select: { name: true, racer: { select: { name: true } } } },
+        car: {
+          select: {
+            carNumber: true,
+            name: true,
+            racer: { select: { name: true } },
+          },
+        },
       },
       orderBy: [{ lane: 'asc' }],
     });
@@ -83,6 +90,7 @@ export class CurrentHeatService {
       lanes: lanes.map((l) => ({
         lane: l.lane,
         carId: l.carId,
+        carNumber: l.car.carNumber,
         carName: l.car.name,
         racerName: l.car.racer.name,
         result: l.result,

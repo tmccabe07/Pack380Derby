@@ -130,8 +130,15 @@ describe('CarService', () => {
       });
 
       mockPrismaService.car.create.mockRejectedValueOnce(numberConflict());
+      mockPrismaService.car.findMany.mockResolvedValueOnce([
+        { carNumber: 1 },
+        { carNumber: 2 },
+        { carNumber: 7 },
+      ]);
       await expect(service.create({ ...dto, carNumber: 7 })).rejects.toThrow(
-        new ConflictException('Car number 7 is already in use.'),
+        new ConflictException(
+          'Car number 7 is already in use. The lowest free number is 3.',
+        ),
       );
     });
 
@@ -162,6 +169,27 @@ describe('CarService', () => {
 
       await expect(service.create(createCarDto)).rejects.toThrow(
         'Database error',
+      );
+    });
+  });
+
+  describe('update', () => {
+    it('names the lowest free number when the new one is taken', async () => {
+      mockPrismaService.car.findUnique.mockResolvedValue(mockCar);
+      mockPrismaService.car.update.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint', {
+          code: 'P2002',
+          clientVersion: 'test',
+          meta: { target: ['carNumber'] },
+        }),
+      );
+      mockPrismaService.car.findMany.mockResolvedValueOnce([
+        { carNumber: 1 },
+        { carNumber: 3 },
+      ]);
+
+      await expect(service.update(1, { carNumber: 3 })).rejects.toThrow(
+        'Car number 3 is already in use. The lowest free number is 2.',
       );
     });
   });

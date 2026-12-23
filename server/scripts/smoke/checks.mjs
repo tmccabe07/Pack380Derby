@@ -250,6 +250,14 @@ export async function runChecks(base, tokens, { sql, script }) {
     409,
   );
   check(
+    'car number: the conflict message names the lowest free number',
+    /lowest free number is \d+\./.test(
+      (await call('PATCH', `/api/car/${newId}`, { carNumber: other.carNumber }))
+        .json?.message,
+    ),
+    true,
+  );
+  check(
     'car number: an organizer can change it to a free number',
     (await call('PATCH', `/api/car/${newId}`, { carNumber: 500 })).json
       ?.carNumber,

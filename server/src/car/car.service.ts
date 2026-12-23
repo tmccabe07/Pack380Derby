@@ -42,7 +42,7 @@ export class CarService {
           data: { ...rest, carNumber: requested },
         });
       } catch (err) {
-        throw this.duplicateNumberError(err, requested);
+        throw await this.duplicateNumberError(err, requested);
       }
     }
     // Two check-ins at once can pick the same number; the unique index stops
@@ -73,10 +73,19 @@ export class CarService {
     return next;
   }
 
-  private duplicateNumberError(err: unknown, carNumber: number): unknown {
-    return isCarNumberConflict(err)
-      ? new ConflictException(`Car number ${carNumber} is already in use.`)
-      : err;
+  /**
+   * Turns a unique-index violation on carNumber into a 409 that also names the
+   * lowest free number, so an organizer doesn't have to guess one (#93).
+   */
+  private async duplicateNumberError(
+    err: unknown,
+    carNumber: number,
+  ): Promise<unknown> {
+    if (!isCarNumberConflict(err)) return err;
+    const free = await this.lowestFreeCarNumber();
+    return new ConflictException(
+      `Car number ${carNumber} is already in use. The lowest free number is ${free}.`,
+    );
   }
 
   async findAll(includeRacer: boolean = false): Promise<Car[]> {
@@ -166,7 +175,7 @@ export class CarService {
         data: updateCarDto,
       });
     } catch (err) {
-      throw this.duplicateNumberError(err, updateCarDto.carNumber ?? -1);
+      throw await this.duplicateNumberError(err, updateCarDto.carNumber ?? -1);
     }
   }
 

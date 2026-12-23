@@ -77,27 +77,17 @@ export async function fetchCarsByRacerType(type: RacerType): Promise<Car[]> {
 
 }
 
+
 /**
- * Fetch all cars for cub ranks (Tiger, Lion, Bear, Wolf, Webelos, AOL).
- * @returns Array of Car objects for all cub ranks
+ * Fetch the cars of every division (cub, sibling and adult), in car number order.
+ * Goes through the by-division route because it returns each car with its racer
+ * already attached, so there is no request per car.
  */
-export async function fetchCarsForCubs(): Promise<Car[]> {
-  const cubRanks: RacerType[] = [
-    RacerType.CUB
-    // RankType.Tiger,
-    // RankType.Lion,
-    // RankType.Bear,
-    // RankType.Wolf,
-    // RankType.Webelos,
-    // RankType.AOL
-  ];
-  const results = await Promise.all(cubRanks.map(rank => fetchCarsByRacerType(rank)));
-  const cars = results.flat();
-  
-  return cars;
+export async function fetchCarsForAllDivisions(): Promise<Car[]> {
+  const divisions = [RacerType.CUB, RacerType.SIBLING, RacerType.ADULT];
+  const cars = (await Promise.all(divisions.map(fetchCarsByRacerType))).flat();
+  return cars.sort((a, b) => a.carNumber - b.carNumber);
 }
-
-
 
 /**
  * Fetch all cars, optionally filtered by racerId. Attaches racer and normalizes image.

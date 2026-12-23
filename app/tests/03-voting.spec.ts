@@ -26,8 +26,10 @@ test('a voter picks one car in each category', async ({ page }) => {
   await chooseRacer(page, 'Scout Alpha');
   await expect(page.getByRole('heading', { name: 'Vote for...' })).toBeVisible();
 
-  // Only cub cars are candidates: 12 seeded cub cars, no sibling or adult cars.
-  await expect(page.getByRole('button', { name: /^Car #\d+$/ })).toHaveCount(12);
+  // Every division's cars are candidates (#199): 12 cub, 3 sibling and 3 adult seeded cars.
+  await expect(page.getByRole('button', { name: /^Car #\d+$/ })).toHaveCount(18);
+  await expect(page.getByRole('button', { name: 'Car #13', exact: true })).toBeVisible(); // a sibling car
+  await expect(page.getByRole('button', { name: 'Car #16', exact: true })).toBeVisible(); // an adult car
 
   const submit = page.getByRole('button', { name: 'Submit Vote' });
   await expect(submit).toBeDisabled();

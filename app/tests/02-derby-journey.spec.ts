@@ -139,12 +139,22 @@ test('print sheet is available for a race', async () => {
 
 test('a racer who picks themselves sees their car and heats on the dashboard', async () => {
   const winner = finalHeat[0].carName; // e.g. "Cub Car Delta" belongs to "Scout Delta"
-  const scout = winner.replace('Cub Car', 'Scout');
+  const runnerUp = finalHeat[1].carName;
+  const details = page.getByTestId('racer-details');
+  const pick = async (carName: string) => {
+    const scout = carName.replace('Cub Car', 'Scout');
+    await page.getByPlaceholder('Type 2+ characters...').fill(scout);
+    await page.getByRole('listitem').filter({ hasText: scout }).first().click();
+  };
   await page.goto('/');
-  await page.getByPlaceholder('Type 2+ characters...').fill(scout);
-  await page.getByRole('listitem').filter({ hasText: scout }).first().click();
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Racer Details' })).toBeVisible();
-  await expect(page.getByText(winner).first()).toBeVisible();
+  await pick(winner);
+  await expect(details.getByText(winner).first()).toBeVisible();
+
+  // Switching racers updates the details without a reload.
+  await page.getByRole('button', { name: 'Change Racer' }).click();
+  await expect(details).toHaveCount(0);
+  await pick(runnerUp);
+  await expect(details.getByText(runnerUp).first()).toBeVisible();
+  await expect(details.getByText(winner)).toHaveCount(0);
   await page.getByRole('button', { name: 'Change Racer' }).click();
 });

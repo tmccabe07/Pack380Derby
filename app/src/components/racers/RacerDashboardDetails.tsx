@@ -1,29 +1,24 @@
 "use client";
 import { useEffect, useState } from "react";
-import { state } from "@/lib/utils/state";
+import { useLoggedInRacer } from "@/hooks/useLoggedInCarId";
 import { Car } from "@/lib/api/cars";
 import { Racer } from "@/lib/api/racers";
 import CarCard from "@/components/cars/CarCard";
 import CarHeatResults from "@/components/cars/CarHeatResults";
 
 export default function RacerDashboardDetails() {
-  const [racer, setRacer] = useState<Racer | null>(null);
+  const racer = useLoggedInRacer();
+  // The key starts each racer fresh, so nothing from the previous one lingers.
+  return racer ? <RacerDetails key={racer.id} racer={racer} /> : null;
+}
+
+function RacerDetails({ racer }: { racer: Racer }) {
   const [car, setCar] = useState<Car | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const stored = state.getItem("logged_in_racer");
-    if (stored) {
-      try {
-        setRacer(JSON.parse(stored));
-      } catch {}
-    }
-  }, []);
-
-  useEffect(() => {
     async function loadCar() {
-      if (!racer?.id) return;
       setLoading(true);
       setError(null);
       try {
@@ -41,12 +36,10 @@ export default function RacerDashboardDetails() {
       }
     }
     loadCar();
-  }, [racer]);
-
-  if (!racer) return null;
+  }, [racer.id]);
 
   return (
-    <div className="mb-8">
+    <div className="mb-8" data-testid="racer-details">
       <h2 className="text-xl font-bold mb-2">Racer Details</h2>
       <div className="mb-4 p-4 border rounded bg-white">
         <div><span className="font-bold">Name:</span> {racer.name}</div>

@@ -148,6 +148,17 @@ describe("standingsRows", () => {
     [3, { carNumber: 23, name: "Zoom", racerName: "Ali Khan" }],
   ]);
 
+  it("leaves off cars with heats still to run", () => {
+    const rows = standingsRows(
+      [
+        { ...result(1, 800), heatsRun: 4, heatsScheduled: 4 },
+        { ...result(2, 100), heatsRun: 1, heatsScheduled: 4 },
+      ],
+      cars,
+    );
+    expect(rows.map((r) => [r.place, r.carId])).toEqual([[1, 1]]);
+  });
+
   it("orders by total, best first, and shares a place on a tie", () => {
     const rows = standingsRows([result(3, 900), result(1, 500), result(2, 500)], cars);
     expect(rows.map((r) => [r.place, r.carId])).toEqual([

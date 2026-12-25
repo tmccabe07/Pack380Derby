@@ -12,6 +12,7 @@ interface RacerCellProps {
 import { useEffect, useState } from "react";
 import { fetchRacerById } from "@/lib/api/racers";
 import { fetchCarById } from "@/lib/api/cars";
+import { isCub } from "@/lib/utils/race-labels";
 
 const RacerCell: React.FC<RacerCellProps> = ({ racerId, racerName, racerRank, racerDen, carId }) => {
   const [name, setName] = useState<string | undefined>(racerName);
@@ -32,7 +33,7 @@ const RacerCell: React.FC<RacerCellProps> = ({ racerId, racerName, racerRank, ra
         })
         .then(r => {
           setName(r?.name || `Racer #${String(r?.id ?? racerId ?? carId)}`);
-          setDen(r?.den);
+          setDen(isCub(r) ? r?.den : undefined);
           setRank(r?.rank);
         })
         .catch(() => setName("Unknown Racer"));
@@ -40,7 +41,7 @@ const RacerCell: React.FC<RacerCellProps> = ({ racerId, racerName, racerRank, ra
       fetchRacerById(String(racerId))
         .then(r => {
           setName(r?.name || `Racer #${racerId}`);
-          setDen(r?.den);
+          setDen(isCub(r) ? r?.den : undefined);
           setRank(r?.rank);
         })
         .catch(() => {

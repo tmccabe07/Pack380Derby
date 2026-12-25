@@ -1,4 +1,5 @@
 "use client";
+import { useRefreshKey } from "@/hooks/useRefreshKey";
 import Layout from "@/components/Layout";
 import { useEffect, useState } from "react";
 import { fetchRacesByType, fetchHeatsForRace, Race, HeatLane, RACE_TYPE_LABELS} from "@/lib/api/races";
@@ -20,6 +21,7 @@ export default function RacesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { isAdmin } = useAdmin();
+  const refreshKey = useRefreshKey();
 
   
 
@@ -36,28 +38,32 @@ export default function RacesPage() {
               try {
                 const heatsByRank = await fetchHeatsForRace(Number(r.id));
                 withHeats.push({ ...r, heatsByRank });
-              } catch {
+              } catch (e) {
+                // A lost connection keeps the list as it was.
+                if (e instanceof TypeError) throw e;
                 withHeats.push({ ...r });
               }
             }
             result[raceType] = withHeats;
-          } catch {
+          } catch (e) {
+            if (e instanceof TypeError) throw e;
             result[raceType] = [];
           }
         }
         if (!cancelled) {
           log("Fetched race rounds data:", result);
-          setData(result)
+          setData(result);
+          setError(null);
         };
       } catch {
-        if (!cancelled) setError("Failed to load race rounds");
+        if (!cancelled && refreshKey === 0) setError("Failed to load race rounds");
       } finally {
         if (!cancelled) setLoading(false);
       }
     }
     load();
     return () => { cancelled = true; };
-  }, []);
+  }, [refreshKey]);
 
   if (loading) return <Layout>Loading race rounds...</Layout>;
   if (error) return <Layout><div className="text-red-600">{error}</div></Layout>;

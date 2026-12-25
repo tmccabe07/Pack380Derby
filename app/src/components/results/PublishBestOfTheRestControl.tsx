@@ -1,4 +1,5 @@
 "use client";
+import { useRefreshKey } from "@/hooks/useRefreshKey";
 import React from "react";
 import { fetchBestOfTheRestPublished, setBestOfTheRestPublished } from "@/lib/api/publication";
 
@@ -13,13 +14,15 @@ export default function PublishBestOfTheRestControl({ onChange }: Props) {
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
+  const refreshKey = useRefreshKey();
+
   React.useEffect(() => {
     let cancelled = false;
     fetchBestOfTheRestPublished()
       .then(p => { if (!cancelled) setPublished(p); })
       .catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : String(err)); });
     return () => { cancelled = true; };
-  }, []);
+  }, [refreshKey]);
 
   async function toggle() {
     if (published === null) return;

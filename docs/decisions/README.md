@@ -33,3 +33,4 @@ Short records of significant project decisions and why they were made.
 | [0023](0023-car-number.md) | Cars have a car number separate from the database ID | Accepted |
 | [0024](0024-den-and-rank-standings.md) | Den and rank standings average each cub's pack position | Accepted |
 | [0025](0025-provisional-standings.md) | Cars with heats still to run get no place | Accepted |
+| [0026](0026-auto-refresh.md) | Screens reload when the data version changes | Accepted |

@@ -1,4 +1,5 @@
 "use client";
+import { useRefreshKey } from "@/hooks/useRefreshKey";
 import React from "react";
 import { RacerType } from "@/lib/api/racers";
 import {
@@ -29,18 +30,24 @@ export const RunoffLeaderboard: React.FC<{ racerType: RacerType }> = ({ racerTyp
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const loggedInCarId = useLoggedInCarId();
+  const refreshKey = useRefreshKey();
 
   React.useEffect(() => {
     let cancelled = false;
     async function load() {
-      setLoading(true);
-      setError(null);
       try {
         // The round endpoint returns 404 when there are no run-offs at all.
-        const races = (await fetchRacesByType(RaceType.FinalDeadheat).catch(() => []))
+        const races = (await fetchRacesByType(RaceType.FinalDeadheat).catch((err) => {
+          // A lost connection is not "no run-offs": keep what's shown.
+          if (err instanceof TypeError) throw err;
+          return [];
+        }))
           .filter(r => r.racerType === racerType);
         if (races.length === 0) {
-          if (!cancelled) setGroups([]);
+          if (!cancelled) {
+            setGroups([]);
+            setError(null);
+          }
           return;
         }
         const [status, final, ...heatsByRace] = await Promise.all([
@@ -56,6 +63,7 @@ export const RunoffLeaderboard: React.FC<{ racerType: RacerType }> = ({ racerTyp
         if (cancelled) return;
         setFinalists(new Map(final.map(r => [r.carId, r])));
         setGroups(groupRunoffResults(lanes, status.runoffHeats));
+        setError(null);
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
       } finally {
@@ -64,11 +72,11 @@ export const RunoffLeaderboard: React.FC<{ racerType: RacerType }> = ({ racerTyp
     }
     load();
     return () => { cancelled = true; };
-  }, [racerType]);
+  }, [racerType, refreshKey]);
 
   // Most divisions have no run-off, so show nothing until there is one (#202).
   if (loading) return null;
-  if (error) return <div className="text-red-600">{error}</div>;
+  if (error && !groups.length) return <div className="text-red-600">{error}</div>;
   if (!groups.length) return null;
 
   return (

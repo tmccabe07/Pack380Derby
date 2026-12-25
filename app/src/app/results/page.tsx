@@ -1,4 +1,5 @@
 "use client";
+import { useRefreshKey } from "@/hooks/useRefreshKey";
 import Layout from "@/components/Layout";
 import { useEffect, useState } from "react";
 import { RacerType } from "@/lib/api/racers";
@@ -20,6 +21,8 @@ export default function ResultsPage() {
   const [rounds, setRounds] = useState<RoundPublication[] | null>(null);
   const [bestPublished, setBestPublished] = useState(false);
 
+  const refreshKey = useRefreshKey();
+
   useEffect(() => {
     let cancelled = false;
     Promise.all([fetchPublication(), fetchBestOfTheRestPublished()])
@@ -29,9 +32,9 @@ export default function ResultsPage() {
         setBestPublished(b);
       })
       // Nothing is shown if we can't tell what's published.
-      .catch(() => { if (!cancelled) setRounds([]); });
+      .catch(() => { if (!cancelled) setRounds(prev => prev ?? []); });
     return () => { cancelled = true; };
-  }, []);
+  }, [refreshKey]);
 
   const publishedFinals = DIVISIONS.filter(d =>
     rounds?.some(r => r.racerType === d && r.stage === RaceType.Final && r.published),

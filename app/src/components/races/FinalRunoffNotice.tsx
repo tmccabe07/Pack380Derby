@@ -1,4 +1,5 @@
 "use client";
+import { useRefreshKey } from "@/hooks/useRefreshKey";
 import React from "react";
 import { useRouter } from "next/navigation";
 import { RacerType } from "@/lib/api/racers";
@@ -22,15 +23,16 @@ export default function FinalRunoffNotice({ racerType, refreshKey }: FinalRunoff
   const [status, setStatus] = React.useState<FinalStatus | null>(null);
   const [creating, setCreating] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const dataKey = useRefreshKey();
 
   React.useEffect(() => {
     let cancelled = false;
     fetchFinalStatus(racerType)
       .then(s => { if (!cancelled) setStatus(s); })
-      // The notice is a helper; if the status can't be loaded, show nothing.
-      .catch(() => { if (!cancelled) setStatus(null); });
+      // The notice is a helper; if the status can't be loaded, leave it as it was.
+      .catch(() => {});
     return () => { cancelled = true; };
-  }, [racerType, refreshKey]);
+  }, [racerType, refreshKey, dataKey]);
 
   async function handleCreate() {
     setCreating(true);

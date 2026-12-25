@@ -196,6 +196,52 @@ export async function runChecks(base, tokens, { sql, script }) {
     [400, true],
   );
 
+  // --- Configured dens (#206). Smoke Cub 1 is a tiger. Nothing here adds a
+  // racer, and the list is cleared afterwards so later checks aren't affected.
+  const setDens = (dens) => call('PUT', '/api/competition/config', { dens });
+  const savedDens = await setDens([{ number: 1, rank: 'tiger' }]);
+  check(
+    'dens: saved',
+    [savedDens.status, savedDens.json?.dens],
+    [200, [{ number: 1, rank: 'tiger' }]],
+  );
+  check(
+    'dens: a den cannot have two ranks',
+    (
+      await setDens([
+        { number: 1, rank: 'tiger' },
+        { number: 1, rank: 'bear' },
+      ])
+    ).status,
+    400,
+  );
+  const cubOne = (await call('GET', '/api/racer')).json.find(
+    (r) => r.name === 'Smoke Cub 1',
+  );
+  const moveCub = (changes) =>
+    call('PATCH', `/api/racer/${cubOne.id}`, changes);
+  check(
+    'dens: stored as the den number',
+    (await moveCub({ den: 'Den 1' })).json?.den,
+    '1',
+  );
+  check(
+    'dens: a rank that contradicts the den is rejected',
+    (await moveCub({ rank: 'bear' })).status,
+    400,
+  );
+  const wrongDen = await call(
+    'POST',
+    '/api/racer/import',
+    csv('dens.csv', 'name,den,rank,racertype\nSmoke Lost,9,,cub\n'),
+  );
+  check(
+    'dens: import reports an unknown den',
+    [wrongDen.json?.success, /isn't set up/.test(wrongDen.json?.errors?.[0])],
+    [0, true],
+  );
+  await setDens([]);
+
   const racers = (await call('GET', '/api/racer')).json.filter((r) =>
     r.name.startsWith('Smoke'),
   );

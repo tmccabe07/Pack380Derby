@@ -41,6 +41,7 @@ export function racerEditProblem(edit: RacerEdit): string | null {
   if (!ranksForDivision(edit.racerType).includes(edit.rank)) {
     return `${edit.rank} isn't a rank for the ${edit.racerType} division.`;
   }
+  if (edit.racerType === RacerType.CUB && !edit.den.trim()) return "Choose a den for this cub.";
   return null;
 }
 

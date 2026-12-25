@@ -41,6 +41,7 @@ test.describe('Register New Racer (#155)', () => {
     const racerName = `Playwright Existing ${Date.now()}`;
     await loginAs(page, '/racers/create');
     await page.getByLabel('New scout name').fill(racerName);
+    await page.getByLabel('Den', { exact: true }).fill('5');
     await page.getByRole('button', { name: 'Save Racer' }).click();
     await expect(page).toHaveURL(/\/racers$/);
 
@@ -58,6 +59,7 @@ test.describe('Add a car from the racer page (#155)', () => {
     const racerName = `Playwright Carless ${Date.now()}`;
     await loginAs(page, '/racers/create');
     await page.getByLabel('New scout name').fill(racerName);
+    await page.getByLabel('Den', { exact: true }).fill('5');
     await page.getByRole('button', { name: 'Save Racer' }).click();
     await expect(page).toHaveURL(/\/racers$/);
 

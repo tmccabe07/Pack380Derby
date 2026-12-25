@@ -11,7 +11,9 @@ Contains 11 test racers across different dens and ranks:
 - 2 Wolves (Den 3)
 - 2 Bears (Den 4)
 - 2 Webelos (Den 5)
-- 1 Arrow of Light (Den 5)
+- 1 Arrow of Light (Den 6)
+
+Each den has one rank. If dens are set up on the Competition page, they must include these or the rows are rejected.
 
 **Format:** `name,den,rank,racertype`
 

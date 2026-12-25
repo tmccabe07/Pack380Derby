@@ -43,6 +43,10 @@ describe("racerEditProblem", () => {
     expect(racerEditProblem(toRacerEdit(cub))).toBeNull();
   });
 
+  it("requires a den for a cub", () => {
+    expect(racerEditProblem({ ...toRacerEdit(cub), den: " " })).toMatch(/den/);
+  });
+
   it("requires a name", () => {
     expect(racerEditProblem({ ...toRacerEdit(cub), name: "  " })).toMatch(/name/);
   });

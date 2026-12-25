@@ -121,6 +121,23 @@ export async function runChecks(base, tokens, { sql, script }) {
     403,
   );
 
+  // --- Data version (#89): screens reload only when this changes.
+  const dataVersion = async () =>
+    (await call('GET', '/api/data-version', undefined, participant)).json
+      ?.version;
+  const versionBefore = await dataVersion();
+  check(
+    'data version: reads leave it alone',
+    [typeof versionBefore, await dataVersion()],
+    ['string', versionBefore],
+  );
+  await call('PUT', '/api/competition/config', { numLanes: 4 });
+  check(
+    'data version: a write changes it',
+    (await dataVersion()) !== versionBefore,
+    true,
+  );
+
   // --- Competition config: 4 lanes, so 8 cars reach the semifinal and 4 the final
   const config = await call('PUT', '/api/competition/config', {
     numLanes: 4,

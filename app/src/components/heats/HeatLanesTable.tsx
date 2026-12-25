@@ -1,7 +1,8 @@
 "use client";
+import { useRefreshKey } from "@/hooks/useRefreshKey";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { isLoggedInCar, useLoggedInCarId } from "@/hooks/useLoggedInCarId";
 import { fetchCurrentHeat, fetchNextHeat, formatPlace, HeatEntry, HeatRef, isHeatScored, placeErrors, saveHeatResults, setCurrentHeat, withEmptyLanes } from "@/lib/api/heats";
 import { logger } from "@/lib/utils/log";
@@ -50,6 +51,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
   const router = useRouter();
   const { isAdmin } = useAdmin();
   const usableLanes = useUsableLanes();
+  const refreshKey = useRefreshKey();
   // Places typed but not saved yet, keyed `${heatId}-${idx}`. Kept as text so
   // a cleared field stays empty instead of becoming 0.
   const [editResults, setEditResults] = useState<Record<string, string>>({});
@@ -64,15 +66,33 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
   // Races already created from this race's results; editing warns about them.
   const [laterRaces, setLaterRaces] = useState<Race[]>([]);
 
-  // Start over whenever the page passes new heats.
+  // Heats with places typed or being edited, which a refresh must not replace.
+  const inProgress = useRef({ editResults, editing });
   useEffect(() => {
+    inProgress.current = { editResults, editing };
+  }, [editResults, editing]);
+
+  // Start over when the page passes different heats. The same heats again are
+  // a refresh (#89): take the new places but leave the scorer's work alone.
+  const heatIds = groups.map(g => String(g.heatId)).join(",");
+  const shownIds = useRef(heatIds);
+  useEffect(() => {
+    if (shownIds.current === heatIds) {
+      const { editResults: typed, editing: open } = inProgress.current;
+      setLocalGroups(prev => groups.map(g => {
+        const busy = open[String(g.heatId)] || Object.keys(typed).some(k => k.startsWith(`${g.heatId}-`));
+        return (busy && prev.find(p => p.heatId === g.heatId)) || g;
+      }));
+      return;
+    }
+    shownIds.current = heatIds;
     setLocalGroups(groups);
     setEditResults({});
     setEditing({});
     setAttempted({});
     setStatus({});
     setMessages({});
-  }, [groups]);
+  }, [groups, heatIds]);
 
   // Whether another heat is left to score after each heat, keyed by heat ID.
   // The last heat of a round hides "Save and next heat" (#88).
@@ -98,7 +118,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
       .then(c => { if (!cancelled) setCurrentHeatState(c ? { raceId: c.raceId, heatId: c.heatId } : null); })
       .catch(() => { /* unknown: offer the button */ });
     return () => { cancelled = true; };
-  }, [saveAndNext, isAdmin]);
+  }, [saveAndNext, isAdmin, refreshKey]);
 
   async function markNowRacing(heatId: string | number) {
     if (raceId === undefined || raceId === "") return;
@@ -119,7 +139,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
       .then(races => { if (!cancelled) setLaterRaces(races); })
       .catch(() => { /* the warning is a helper; leave it off */ });
     return () => { cancelled = true; };
-  }, [readOnly, isAdmin, raceId]);
+  }, [readOnly, isAdmin, raceId, refreshKey]);
 
   if (!localGroups || localGroups.length === 0) {
     return <div className="text-gray-600 text-sm">{emptyMessage}</div>;

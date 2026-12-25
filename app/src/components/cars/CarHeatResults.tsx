@@ -1,5 +1,6 @@
 "use client";
 
+import { useRefreshKey } from "@/hooks/useRefreshKey";
 import { Car, fetchCarRaces, CarRaceEntry } from "@/lib/api/cars";
 import { useEffect, useState } from "react";
 import { isLoggedInCar, useLoggedInCarId } from "@/hooks/useLoggedInCarId";
@@ -16,12 +17,17 @@ export default function CarHeatResults({ car }: CarHeatResults) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const refreshKey = useRefreshKey();
+
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
         const data = await fetchCarRaces(car.id);
-        if (!cancelled) setRaces(data);
+        if (!cancelled) {
+          setRaces(data);
+          setError(null);
+        }
       } catch {
         if (!cancelled) setError("Failed to load car races");
       } finally {
@@ -30,7 +36,7 @@ export default function CarHeatResults({ car }: CarHeatResults) {
     }
     load();
     return () => { cancelled = true; };
-  }, [car.id]);
+  }, [car.id, refreshKey]);
 
   const loggedInCarId = useLoggedInCarId();
   return (

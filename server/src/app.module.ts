@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { DataVersionController } from './data-version/data-version.controller';
+import { DataVersionInterceptor } from './data-version/data-version.interceptor';
+import { DataVersionService } from './data-version/data-version.service';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { RacerModule } from './racer/racer.module';
@@ -35,9 +38,11 @@ import { configuration } from '../configuration';
     CompetitionModule,
     AdminModule,
   ],
-  controllers: [AppController, AuthController],
+  controllers: [AppController, AuthController, DataVersionController],
   providers: [
     AppService,
+    DataVersionService,
+    { provide: APP_INTERCEPTOR, useClass: DataVersionInterceptor },
     {
       provide: APP_GUARD,
       useClass: AuthGuard,

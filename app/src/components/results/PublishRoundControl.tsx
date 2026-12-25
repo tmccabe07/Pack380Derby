@@ -1,4 +1,5 @@
 "use client";
+import { useRefreshKey } from "@/hooks/useRefreshKey";
 import React from "react";
 import { RacerType } from "@/lib/api/racers";
 import { RACE_TYPE_LABELS } from "@/lib/api/races";
@@ -21,6 +22,8 @@ export default function PublishRoundControl({ racerType, stage, onChange }: Publ
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
+  const refreshKey = useRefreshKey();
+
   React.useEffect(() => {
     let cancelled = false;
     fetchPublication()
@@ -31,7 +34,7 @@ export default function PublishRoundControl({ racerType, stage, onChange }: Publ
       })
       .catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : String(err)); });
     return () => { cancelled = true; };
-  }, [racerType, stage]);
+  }, [racerType, stage, refreshKey]);
 
   async function toggle() {
     if (published === null) return;

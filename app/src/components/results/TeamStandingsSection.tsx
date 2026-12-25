@@ -1,4 +1,5 @@
 "use client";
+import { useRefreshKey } from "@/hooks/useRefreshKey";
 import { useEffect, useState } from "react";
 import { fetchTeamStandings, standingsBasis, TeamStanding, TeamStandings } from "@/lib/api/results";
 import { logger } from "@/lib/utils/log";
@@ -40,13 +41,15 @@ function StandingsTable({ title, label, rows, showRank = false }: { title: strin
 export default function TeamStandingsSection({ showDenRank = false }: { showDenRank?: boolean }) {
   const [standings, setStandings] = useState<TeamStandings | null>(null);
 
+  const refreshKey = useRefreshKey();
+
   useEffect(() => {
     let cancelled = false;
     fetchTeamStandings()
       .then((s) => { if (!cancelled) setStandings(s); })
       .catch((err) => logger.debug("results", "Could not load den standings", err));
     return () => { cancelled = true; };
-  }, []);
+  }, [refreshKey]);
 
   if (!standings?.ranks?.length) return null;
   const provisional = !(standings.semifinalIncluded && standings.finalIncluded);

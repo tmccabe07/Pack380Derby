@@ -1,3 +1,4 @@
+import { useRefreshKey } from "@/hooks/useRefreshKey";
 import React from "react";
 import { isLoggedInCar, useLoggedInCarId } from "@/hooks/useLoggedInCarId";
 import { RaceResult, RaceType, fetchResults, isIncomplete } from "@/lib/api/races";
@@ -28,6 +29,7 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerT
   // Bumped after publishing or unpublishing so the table reloads.
   const [reloadKey, setReloadKey] = React.useState(0);
   const loggedInCarId = useLoggedInCarId();
+  const refreshKey = useRefreshKey();
   const { isAdmin } = useAdmin();
   // Semifinal and final totals stay hidden from families until published (#97).
   const gated = isPublishableStage(raceType);
@@ -43,20 +45,24 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerT
     : "border rounded-lg p-4 bg-white shadow";
 
   React.useEffect(() => {
-    setLoading(true);
-    setError(null);
+    // Refreshes keep the current table up, and a newer request wins.
+    let cancelled = false;
     fetchResults(raceType, rank, racerType)
       .then((results) => {
       // The server returns results in order. For the final that order already
       // uses run-offs to break ties, so don't re-sort by score here (#87).
+      if (cancelled) return;
       setEntries(results);
+      setError(null);
       })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, [raceType, rank, racerType, reloadKey]);
+      .catch((err) => { if (!cancelled) setError(err.message); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [raceType, rank, racerType, reloadKey, refreshKey]);
 
   if (loading) return <div>Loading leaderboard...</div>;
-  if (error) return <div className="text-red-600">{error}</div>;
+  // A failed refresh keeps the last good table.
+  if (error && !entries.length) return <div className="text-red-600">{error}</div>;
   if (!entries.length && embedded) return null;
   if (!entries.length) return (
     <div className={boxClass} data-testid={`leaderboard-${raceType}-${racerType}`}>

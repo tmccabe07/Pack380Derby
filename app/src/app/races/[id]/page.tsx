@@ -1,4 +1,5 @@
 "use client";
+import { useRefreshKey } from "@/hooks/useRefreshKey";
 import Layout from "@/components/Layout";
 import { useEffect, useMemo, useState, use } from "react";
 import { fetchRaceById, fetchRacesByType, Race, fetchHeatsForRace, HeatLane, RaceType, fetchFinalStatus, runoffHeatLabels, deleteRace } from "@/lib/api/races";
@@ -19,6 +20,7 @@ export default function RaceDetailsPage({ params }: { params: Promise<{ id: stri
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   const { isAdmin } = useAdmin();
+  const refreshKey = useRefreshKey();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [heatLabels, setHeatLabels] = useState<Record<string, string>>({});
   // Built only when the loaded heats change, since HeatLanesTable resets
@@ -48,10 +50,14 @@ export default function RaceDetailsPage({ params }: { params: Promise<{ id: stri
       try {
         const r = await fetchRaceById(id);
         if (!r) {
-          setRace(null);
+          // A failed refresh keeps the race on screen.
+          if (refreshKey === 0) setRace(null);
           return;
         }
-        if (!cancelled) setRace(r);
+        if (!cancelled) {
+          setRace(r);
+          setError(null);
+        }
         // The round is the race's position among same-stage, same-division races (decision 0021).
         fetchRacesByType(r.raceType).then(all => { if (!cancelled) setRound(roundNumber(r, all)); }).catch(() => {});
         try {
@@ -68,14 +74,14 @@ export default function RaceDetailsPage({ params }: { params: Promise<{ id: stri
           // ignore
         }
       } catch {
-        if (!cancelled) setError("Failed to load race");
+        if (!cancelled && refreshKey === 0) setError("Failed to load race");
       } finally {
         if (!cancelled) setLoading(false);
       }
     }
     load();
     return () => { cancelled = true; };
-  }, [id]);
+  }, [id, refreshKey]);
 
   async function handleDelete() {
     if (!race) return;

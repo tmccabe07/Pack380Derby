@@ -59,8 +59,16 @@ test('scorer cannot enter a place outside the heat', async () => {
   await expect(page.getByText('Place must be 1-6').first()).toBeVisible();
 });
 
-test('scorer records both preliminary heats', async () => {
-  prelimHeats = [await scoreHeatInLaneOrder(page, prelimId, 0), await scoreHeatInLaneOrder(page, prelimId, 1)];
+test('scorer records both preliminary heats', async ({ browser }) => {
+  // A family's screen, open while the scorer works, updates by itself (#89).
+  const viewer = await browser.newPage();
+  await viewer.goto('/');
+  await expect(viewer.getByTestId('division-card-cub').getByText('No results yet.')).toBeVisible();
+  const first = await scoreHeatInLaneOrder(page, prelimId, 0);
+  await expect(viewer.getByTestId('leaderboard-10-cub').getByTestId('provisional'))
+    .toHaveText('Provisional: 1 of 2 heats run', { timeout: 5000 });
+  await viewer.close();
+  prelimHeats = [first, await scoreHeatInLaneOrder(page, prelimId, 1)];
 
   // The race page shows the stored results.
   await page.goto(`/races/${prelimId}`);

@@ -1,4 +1,5 @@
 "use client";
+import { useRefreshKey } from "@/hooks/useRefreshKey";
 import { useEffect, useState } from "react";
 import { fetchBestOfTheRestResults, ResultItem } from "@/lib/api/results";
 import { fetchBestOfTheRestPublished, setBestOfTheRestWinner } from "@/lib/api/publication";
@@ -29,31 +30,36 @@ export default function BestOfTheRestSection({ showPublishControl = false }: Bes
   const [tieError, setTieError] = useState<string | null>(null);
   // Reloads the lists after publishing or unpublishing.
   const [reloadKey, setReloadKey] = useState(0);
+  const refreshKey = useRefreshKey();
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
-        const isPublished = await fetchBestOfTheRestPublished().catch(() => false);
-        if (cancelled) return;
+        const isPublished = await fetchBestOfTheRestPublished().catch(() => null);
+        // If we can't tell, leave the screen as it is.
+        if (cancelled || isPublished === null) return;
         setPublished(isPublished);
         if (!isPublished && !showPublishControl) return;
-        const resultsObj: Record<string, ResultItem[]> = {};
+        const resultsObj: Record<string, ResultItem[] | null> = {};
         for (const rank of BEST_OF_THE_REST_RANKS) {
           try {
             resultsObj[rank] = await fetchBestOfTheRestResults(rank);
           } catch {
-            resultsObj[rank] = [];
+            resultsObj[rank] = null;
           }
         }
-        if (!cancelled) setResults(resultsObj);
+        // A rank that failed to load keeps what it had.
+        if (!cancelled) {
+          setResults(prev => Object.fromEntries(Object.entries(resultsObj).map(([rank, items]) => [rank, items ?? prev[rank] ?? []])));
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
     }
     load();
     return () => { cancelled = true; };
-  }, [reloadKey, showPublishControl]);
+  }, [reloadKey, showPublishControl, refreshKey]);
 
   async function chooseWinner(rank: string, carId: number | null) {
     setTieError(null);

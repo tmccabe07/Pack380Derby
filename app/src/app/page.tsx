@@ -9,6 +9,7 @@ import { RaceType } from "@/lib/api/races";
 import { RacerType } from "@/lib/api/racers";
 import RacerLoginSelect from "@/components/racers/RacerLoginSelect";
 import RacerDashboardDetails from "@/components/racers/RacerDashboardDetails";
+import TeamStandingsSection from "@/components/results/TeamStandingsSection";
 
 export default function Home() {
   const { data, loading, refreshing, error, lastUpdated } = useDashboardData();
@@ -67,7 +68,8 @@ export default function Home() {
             <RunoffLeaderboard racerType={RacerType.ADULT} />
           </div>
           
-          {/* Den Leaderboard */}
+          {/* Den and rank standings (#108) */}
+          <TeamStandingsSection />
 
 
         </>

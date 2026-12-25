@@ -657,6 +657,44 @@ export async function runChecks(base, tokens, { sql, script }) {
     [1, 2, 3, 4],
   );
 
+  // --- Den and rank standings (#108). Cub car n is in den n and finishes
+  // n-th in the pack, before and after the later rounds count.
+  {
+    const teams = async () =>
+      (await call('GET', '/api/results/dens', undefined, participant)).json;
+    const rankRows = (t) => t.ranks.map((r) => [r.name, r.score, r.racers]);
+    const publish = async (published) => {
+      for (const stage of [20, 30]) {
+        await call('PUT', `/api/publication/cub/${stage}`, { published });
+      }
+    };
+    const before = await teams();
+    check(
+      'den standings: every den listed, unpublished rounds not counted',
+      [
+        before.dens.map((d) => d.score),
+        before.semifinalIncluded,
+        before.finalIncluded,
+      ],
+      [range(1, 10), false, false],
+    );
+    check('den standings: ranks', rankRows(before), [
+      ['Tiger', 3.5, 2],
+      ['Wolf', 4.5, 2],
+      ['Bear', 5.5, 2],
+      ['Webelos', 6.5, 2],
+      ['Lion', 7.5, 2],
+    ]);
+    await publish(true);
+    const after = await teams();
+    check(
+      'den standings: published rounds are counted',
+      [after.semifinalIncluded, after.finalIncluded, after.dens.length],
+      [true, true, 10],
+    );
+    await publish(false);
+  }
+
   // Siblings: cars 8 and 9 tie for the last semifinal spot
   check('sibling prelim: created', await createStage(10, 'sibling'), [201, 10]);
   check(

@@ -31,3 +31,4 @@ Short records of significant project decisions and why they were made.
 | [0021](0021-race-rounds-and-heat-labels.md) | A round is the nth race of a stage and division; heats are shown 1-based | Accepted |
 | [0022](0022-lane-rotation-scheduling.md) | Preliminary rounds use lane rotation, three rounds by default | Accepted |
 | [0023](0023-car-number.md) | Cars have a car number separate from the database ID | Accepted |
+| [0024](0024-den-and-rank-standings.md) | Den and rank standings average each cub's pack position | Accepted |

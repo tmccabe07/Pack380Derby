@@ -175,13 +175,20 @@ export function standingsRows(
   });
 }
 
+/** A between-rounds slide that isn't a car photo. */
+export type InfoSlide = "standings" | "dens" | "ranks" | "waiting";
+
 /**
- * Between rounds the display rotates: the standings, then three car photos,
- * then the standings again. Returns what slide `index` shows: "standings" or
- * the index of the car photo to show.
+ * Between rounds the display rotates: the info slides (standings, then den and
+ * rank standings), then three car photos, then round again. Returns what slide
+ * `index` shows: an info slide or the index of the car photo to show.
  */
-export function betweenRoundsSlide(index: number, photoCount: number): "standings" | number {
-  if (photoCount === 0 || index % 4 === 0) return "standings";
-  const photoSlidesBefore = index - Math.floor(index / 4) - 1;
-  return photoSlidesBefore % photoCount;
+export function betweenRoundsSlide(index: number, photoCount: number, info: InfoSlide[] = ["standings"]): InfoSlide | number {
+  if (photoCount === 0) return info.length ? info[index % info.length] : "waiting";
+  if (info.length === 0) return index % photoCount;
+  const length = info.length + 3;
+  const position = index % length;
+  if (position < info.length) return info[position];
+  const photosBefore = Math.floor(index / length) * 3 + position - info.length;
+  return photosBefore % photoCount;
 }

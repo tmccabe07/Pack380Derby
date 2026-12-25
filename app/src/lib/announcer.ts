@@ -38,8 +38,8 @@ export type AwardStatus =
 /** Best of the Rest for one rank. The organizer's chosen winner settles a tie. */
 export function bestOfTheRestStatus(items: ResultItem[]): AwardStatus {
   const named = (i: ResultItem): AnnouncedCar => ({
-    carName: i.car?.name ?? String(i.car?.carNumber ?? i.carId),
-    racerName: i.car?.racer?.name ?? "",
+    carName: i.carName ?? String(i.carNumber ?? i.carId),
+    racerName: i.racerName ?? "",
   });
   if (items.length === 0) return { kind: "none" };
   if (items.length === 1) return { kind: "winner", car: named(items[0]) };

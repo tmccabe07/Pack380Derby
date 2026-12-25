@@ -63,13 +63,7 @@ export default function AnnouncerSheetPage() {
         const finals: Sheet["finals"] = {};
         const finalPublished: Sheet["finalPublished"] = {};
         for (const d of DIVISIONS) {
-          // /api/results has no car or racer names, so look each car up (as the results pages do).
-          const results = await fetchResults(RaceType.Final, undefined, d);
-          const named = await Promise.all(results.map(async r => {
-            const car = await fetchCarById(String(r.carId)).catch(() => null);
-            return { ...r, carName: r.carName ?? car?.name, racerName: r.racerName ?? car?.racer?.name };
-          }));
-          finals[d] = finalPlaceLines(named);
+          finals[d] = finalPlaceLines(await fetchResults(RaceType.Final, undefined, d));
           finalPublished[d] = rounds.some(r => r.racerType === d && r.stage === RaceType.Final && r.published);
         }
         const best: Sheet["best"] = {};

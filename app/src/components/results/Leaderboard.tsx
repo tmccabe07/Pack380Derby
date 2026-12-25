@@ -102,8 +102,14 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerT
             return (
               <tr key={entry.carId} className={`border-t${mine ? ' bg-yellow-100 font-bold' : ''}`}>
                 <td className="py-2 px-2">{incomplete ? "—" : entry.place ?? idx + 1}</td>
-                <CarCell carId={entry.carId} carName={entry.carName} />
-                <RacerCell carId={entry.carId} />
+                <CarCell carId={entry.carId} carNumber={entry.carNumber} carName={entry.carName} />
+                <RacerCell
+                  racerId={entry.racerId}
+                  racerName={entry.racerName}
+                  racerType={entry.racerType}
+                  den={entry.den}
+                  rank={entry.racerRank}
+                />
                 <td className="py-2 px-2">
                   {entry.heatsRun === 0 ? "—" : entry.weightedTotal}
                   {incomplete && (

@@ -5,6 +5,8 @@ import {
   fetchFinalStatus,
   fetchHeatsForRace,
   fetchRacesByType,
+  fetchResults,
+  RaceResult,
   groupRunoffResults,
   HeatLane,
   RaceType,
@@ -22,6 +24,8 @@ import RacerCell from "./RacerCell";
  */
 export const RunoffLeaderboard: React.FC<{ racerType: RacerType }> = ({ racerType }) => {
   const [groups, setGroups] = React.useState<RunoffHeatResults[]>([]);
+  // Den and rank come from the final, which every run-off car raced in.
+  const [finalists, setFinalists] = React.useState<Map<number, RaceResult>>(new Map());
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const loggedInCarId = useLoggedInCarId();
@@ -39,15 +43,19 @@ export const RunoffLeaderboard: React.FC<{ racerType: RacerType }> = ({ racerTyp
           if (!cancelled) setGroups([]);
           return;
         }
-        const [status, ...heatsByRace] = await Promise.all([
+        const [status, final, ...heatsByRace] = await Promise.all([
           fetchFinalStatus(racerType),
+          // Empty for families until the final is published; names still show.
+          fetchResults(RaceType.Final, undefined, racerType).catch((): RaceResult[] => []),
           ...races.map(r => fetchHeatsForRace(Number(r.id))),
         ]);
         // fetchHeatsForRace groups by rank then heat; flatten back to lanes.
         const lanes: HeatLane[] = heatsByRace.flatMap(byRank =>
           Object.values(byRank).flatMap(byHeat => Object.values(byHeat).flat())
         );
-        if (!cancelled) setGroups(groupRunoffResults(lanes, status.runoffHeats));
+        if (cancelled) return;
+        setFinalists(new Map(final.map(r => [r.carId, r])));
+        setGroups(groupRunoffResults(lanes, status.runoffHeats));
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
       } finally {
@@ -89,8 +97,14 @@ export const RunoffLeaderboard: React.FC<{ racerType: RacerType }> = ({ racerTyp
                       {group.label.replace(/^Run-off for /, "")}
                     </td>
                   )}
-                  <CarCell carId={lane.carId} carName={lane.car?.name} />
-                  <RacerCell carId={lane.carId} />
+                  <CarCell carId={lane.carId} carNumber={lane.car?.carNumber} carName={lane.car?.name} />
+                  <RacerCell
+                    racerId={lane.car?.racerId}
+                    racerName={lane.car?.racer?.name}
+                    racerType={racerType}
+                    den={finalists.get(lane.carId)?.den}
+                    rank={finalists.get(lane.carId)?.racerRank}
+                  />
                   <td className="py-2 px-2">{formatPlace(lane.result)}</td>
                 </tr>
               );

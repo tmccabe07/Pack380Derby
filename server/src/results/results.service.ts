@@ -6,6 +6,7 @@ import { UnifiedResultsResponseDto } from './dto/unified-results-response.dto';
 import { HiddenRound, publishedKey } from '../publication/publication.logic';
 import { RaceStage } from '../common/types/race.types';
 import { findBestOfTheRest } from './best-of-the-rest.query';
+import { CarDetailsDto } from './dto/car-details.dto';
 import { TeamStandingsResponseDto } from './dto/team-standings-response.dto';
 import { computeTeamStandings } from '../race/scoring/den-standings';
 import {
@@ -250,12 +251,44 @@ export class ResultsService {
       // Only cars that have run all their heats get a place.
       const done = (r: UnifiedResultsResponseDto) =>
         r.heatsRun === r.heatsScheduled;
-      return [
+      return this.withCarDetails([
         ...(await this.applyFinalRunoffs(results.filter(done), whereClause)),
         ...results.filter((r) => !done(r)),
-      ];
+      ]);
     }
-    return results;
+    return this.withCarDetails(results);
+  }
+
+  /** Adds each result's car and racer, with one query for all of them (#89). */
+  private async withCarDetails<T extends { carId: number }>(
+    results: T[],
+  ): Promise<(T & CarDetailsDto)[]> {
+    if (results.length === 0) return [];
+    const cars = await this.prisma.car.findMany({
+      select: {
+        id: true,
+        carNumber: true,
+        name: true,
+        racerId: true,
+        racer: { select: { name: true, den: true, rank: true } },
+      },
+      where: { id: { in: results.map((r) => r.carId) } },
+    });
+    const byId = new Map(cars.map((c) => [c.id, c]));
+    return results.map((result) => {
+      const car = byId.get(result.carId);
+      return car
+        ? {
+            ...result,
+            carNumber: car.carNumber,
+            carName: car.name,
+            racerId: car.racerId,
+            racerName: car.racer.name,
+            den: car.racer.den,
+            racerRank: car.racer.rank,
+          }
+        : result;
+    });
   }
 
   /**
@@ -327,6 +360,6 @@ export class ResultsService {
 
   async getBestOfTheRest(rank: string): Promise<RankResultsResponseDto[]> {
     this.logger.debug(`getBestOfTheRest called with rank: ${rank}`);
-    return findBestOfTheRest(this.prisma, rank);
+    return this.withCarDetails(await findBestOfTheRest(this.prisma, rank));
   }
 }

@@ -7,7 +7,7 @@ import type { CategoryResult } from "../api/voting";
 const res = (carId: number, place?: number) =>
   ({ carId, carName: `Car ${carId}`, racerName: `Racer ${carId}`, place, weightedTotal: 0 }) as RaceResult;
 const item = (carId: number, winner?: boolean) =>
-  ({ carId, winner, car: { name: `Car ${carId}`, racer: { name: `Racer ${carId}` } } }) as unknown as ResultItem;
+  ({ carId, winner, carName: `Car ${carId}`, racerName: `Racer ${carId}` }) as ResultItem;
 const cat = (over: Partial<CategoryResult>): CategoryResult => ({
   categoryId: 1, name: "Best Paint", description: null, scores: [], tie: false,
   computedWinnerCarId: null, overrideCarId: null, overrideNote: null, winnerCarId: null, published: false, ...over,

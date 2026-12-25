@@ -12,6 +12,11 @@ export function divisionLabel(racerType: string | null | undefined): string {
   return racerType ? racerType[0].toUpperCase() + racerType.slice(1) : "";
 }
 
+/** Only cubs have a rank and den worth showing next to their name. */
+export function isCub(racer: { racerType?: string | null } | null | undefined): boolean {
+  return racer?.racerType === "cub";
+}
+
 /** Stored 0-based heat ID -> the number people see (1-based). */
 export function heatNumber(heatId: number | string): number {
   return Number(heatId) + 1;

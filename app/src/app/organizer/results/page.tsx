@@ -37,10 +37,10 @@ export default function OrganizerResultsPage() {
               <section key={d} className="mb-10" data-testid={`organizer-results-${d}`}>
                 <h2 className="text-2xl font-bold mb-4 capitalize">{d}</h2>
                 <div className="mb-6">
-                  <Leaderboard raceType={RaceType.Semifinal} racerType={d} showPublishControl />
+                  <Leaderboard raceType={RaceType.Semifinal} racerType={d} title="Semifinal" showPublishControl />
                 </div>
                 <div className="mb-6">
-                  <Leaderboard raceType={RaceType.Final} racerType={d} showPublishControl />
+                  <Leaderboard raceType={RaceType.Final} racerType={d} title="Final" showPublishControl />
                 </div>
               </section>
             ))}

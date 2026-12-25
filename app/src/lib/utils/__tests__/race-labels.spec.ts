@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { RaceType, heatGroupKey } from "@/lib/api/races";
-import { divisionLabel, heatLabel, heatNumber, heatTitle, raceTitle, roundNumber } from "../race-labels";
+import { isCub, divisionLabel, heatLabel, heatNumber, heatTitle, raceTitle, roundNumber } from "../race-labels";
 
 describe("heat numbers", () => {
   it("shows stored 0-based IDs as 1-based", () => {
     expect(heatNumber(0)).toBe(1);
     expect(heatNumber("2")).toBe(3);
     expect(heatLabel(0)).toBe("Heat 1");
+  });
+});
+
+describe("isCub", () => {
+  it("is true for cubs only", () => {
+    expect(isCub({ racerType: "cub" })).toBe(true);
+    expect(isCub({ racerType: "sibling" })).toBe(false);
+    expect(isCub({ racerType: "adult" })).toBe(false);
+    expect(isCub(null)).toBe(false);
   });
 });
 

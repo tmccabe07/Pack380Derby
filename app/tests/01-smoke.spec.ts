@@ -25,7 +25,9 @@ test.describe('dashboard and navigation', () => {
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
     await expect(page.getByTestId('dashboard-count-cars')).toHaveText('18');
     await expect(page.getByTestId('dashboard-count-racers')).toHaveText('19');
-    await expect(page.getByTestId('leaderboard-10-cub')).toContainText('No results available.');
+    const cubCard = page.getByTestId('division-card-cub');
+    await expect(cubCard.getByRole('heading', { name: 'Cub races' })).toBeVisible();
+    await expect(cubCard.getByText('No results yet.')).toBeVisible();
   });
 
   test('participants can browse cars, racers and races', async ({ page }) => {

@@ -95,7 +95,7 @@ test('final leaderboard shows run-off order and shared places', async ({ page })
   await mockApi(page);
   await page.goto(`${APP}/results`);
 
-  const board = page.locator('div', { has: page.getByRole('heading', { name: 'Leaderboard: Final / cub' }) }).last();
+  const board = page.locator('div', { has: page.getByRole('heading', { name: 'Cub Final' }) }).last();
   const rows = board.locator('tbody tr');
   await expect(rows).toHaveCount(6);
 
@@ -121,7 +121,7 @@ test('the results page leaves out a final that is not published', async ({ page 
   await page.goto(`${APP}/results`);
 
   await expect(page.getByText('Race results will be posted here once the organizer publishes them.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Leaderboard: Final / cub' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Cub Final' })).toHaveCount(0);
 });
 
 test('participants see the run-off notice without the button', async ({ page }) => {
@@ -180,13 +180,14 @@ test('dashboard shows the final run-off by heat with the places each decides', a
   await page.goto(`${APP}/`);
 
   const board = page.getByTestId('runoff-leaderboard').first();
-  await expect(board.getByRole('heading')).toHaveText('Leaderboard: Final Run-off / cub');
+  await expect(board.getByRole('heading')).toHaveText('Final Run-off');
   const rows = board.locator('tbody tr');
   await expect(rows).toHaveCount(4);
   await expect(rows.nth(0)).toContainText('places 3–4');
   await expect(rows.nth(0)).toContainText('Car 3');
   await expect(rows.nth(1)).toContainText('Car 4');
   await expect(rows.nth(2)).toContainText('places 5–6');
-  // Siblings and adults have no run-off.
-  await expect(page.getByTestId('runoff-leaderboard').nth(1)).toContainText('No run-off.');
+  // Siblings and adults have no run-off, so nothing is shown for them.
+  await expect(page.getByTestId('runoff-leaderboard')).toHaveCount(1);
+  await expect(page.getByTestId('division-card-sibling')).toContainText('No results yet.');
 });

@@ -1,6 +1,7 @@
 import React from "react";
 import { isLoggedInCar, useLoggedInCarId } from "@/hooks/useLoggedInCarId";
 import { RaceType, fetchResults } from "@/lib/api/races";
+import { divisionLabel, stageLabel } from "@/lib/utils/race-labels";
 import CarCell from "./CarCell";
 import RacerCell from "./RacerCell";
 import { RankType, RacerType } from "@/lib/api/racers";
@@ -23,9 +24,13 @@ interface LeaderboardProps {
   racerType?: RacerType;
   // Organizer screen only: show the Publish button for a semifinal or final (#97).
   showPublishControl?: boolean;
+  // Heading; defaults to e.g. "Cub Final", or just "Final" inside a division card.
+  title?: string;
+  // Inside a DivisionCard (#202): no box of its own, and nothing at all when empty.
+  embedded?: boolean;
 }
 
-export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerType, showPublishControl = false }) => {
+export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerType, showPublishControl = false, title, embedded = false }) => {
   const [entries, setEntries] = React.useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -38,6 +43,13 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerT
   const publishControl = showPublishControl && isAdmin && gated && racerType ? (
     <PublishRoundControl racerType={racerType} stage={raceType} onChange={() => setReloadKey(k => k + 1)} />
   ) : null;
+
+  const heading = title ?? (embedded ? stageLabel(raceType) : `${divisionLabel(racerType)} ${stageLabel(raceType)}`.trim());
+  const Heading = embedded ? "h3" : "h2";
+  const headingClass = embedded ? "text-lg font-semibold mb-2" : "text-xl font-bold mb-4";
+  const boxClass = embedded
+    ? "border-t py-4 first:border-t-0 first:pt-0"
+    : "border rounded-lg p-4 bg-white shadow";
 
   React.useEffect(() => {
     setLoading(true);
@@ -64,11 +76,10 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerT
 
   if (loading) return <div>Loading leaderboard...</div>;
   if (error) return <div className="text-red-600">{error}</div>;
+  if (!entries.length && embedded) return null;
   if (!entries.length) return (
-   <div className="border rounded-lg p-4 bg-white shadow" data-testid={`leaderboard-${raceType}-${racerType}`}>
-      <h2 className="text-xl font-bold mb-4">
-        Leaderboard: {RaceType[raceType]} / {racerType}
-      </h2>
+    <div className={boxClass} data-testid={`leaderboard-${raceType}-${racerType}`}>
+      <Heading className={headingClass}>{heading}</Heading>
       {/* Final ties need a run-off before places are settled (#87). */}
       {raceType === RaceType.Final && racerType && <FinalRunoffNotice racerType={racerType} />}
       {publishControl}
@@ -81,10 +92,8 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerT
   );
 
   return (
-    <div className="border rounded-lg p-4 bg-white shadow" data-testid={`leaderboard-${raceType}-${racerType}`}>
-      <h2 className="text-xl font-bold mb-4">
-        Leaderboard: {RaceType[raceType]} / {racerType}
-      </h2>
+    <div className={boxClass} data-testid={`leaderboard-${raceType}-${racerType}`}>
+      <Heading className={headingClass}>{heading}</Heading>
       {/* Final ties need a run-off before places are settled (#87). */}
       {raceType === RaceType.Final && racerType && <FinalRunoffNotice racerType={racerType} />}
       {publishControl}

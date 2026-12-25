@@ -78,6 +78,9 @@ test('preliminary leaderboard ranks all twelve cars by place', async () => {
   await expect(board.locator('tbody tr').nth(0)).toContainText('100');
   await expect(board.locator('tbody tr').nth(1)).toContainText('100');
   await expect(board.locator('tbody tr').nth(11)).toContainText('600');
+  // Stages not yet raced are left out of the division card (#202).
+  await expect(page.getByTestId('leaderboard-20-cub')).toHaveCount(0);
+  await expect(page.getByTestId('division-card-cub').getByText('No results yet.')).toBeHidden();
 });
 
 test('top three of each heat advance to the semifinal', async () => {

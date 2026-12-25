@@ -16,7 +16,7 @@ import CarCell from "./CarCell";
 import RacerCell from "./RacerCell";
 
 /**
- * A division's final run-off results (#87). Each run-off heat is shown on its
+ * A division's final run-off results (#87), shown inside its DivisionCard. Each run-off heat is shown on its
  * own with the places it decides, because every heat has its own winner: a
  * single 1-to-N ranking across heats would mean nothing.
  */
@@ -58,19 +58,14 @@ export const RunoffLeaderboard: React.FC<{ racerType: RacerType }> = ({ racerTyp
     return () => { cancelled = true; };
   }, [racerType]);
 
-  const title = `Leaderboard: Final Run-off / ${racerType}`;
-  if (loading) return <div>Loading run-off...</div>;
+  // Most divisions have no run-off, so show nothing until there is one (#202).
+  if (loading) return null;
   if (error) return <div className="text-red-600">{error}</div>;
-  if (!groups.length) return (
-    <div className="border rounded-lg p-4 bg-white shadow" data-testid="runoff-leaderboard">
-      <h2 className="text-xl font-bold mb-4">{title}</h2>
-      <div>No run-off.</div>
-    </div>
-  );
+  if (!groups.length) return null;
 
   return (
-    <div className="border rounded-lg p-4 bg-white shadow" data-testid="runoff-leaderboard">
-      <h2 className="text-xl font-bold mb-4">{title}</h2>
+    <div className="border-t py-4 first:border-t-0 first:pt-0" data-testid="runoff-leaderboard">
+      <h3 className="text-lg font-semibold mb-2">Final Run-off</h3>
       <table className="min-w-full text-sm">
         <thead>
           <tr className="bg-gray-100">

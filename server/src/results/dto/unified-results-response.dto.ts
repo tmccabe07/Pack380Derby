@@ -47,4 +47,34 @@ export class UnifiedResultsResponseDto {
     required: false,
   })
   place?: number;
+
+  @ApiProperty({
+    example: 2,
+    description:
+      'Heats this car has a place in. This and the three fields below are only set when filtering by raceType.',
+    required: false,
+  })
+  heatsRun?: number;
+
+  @ApiProperty({
+    example: 4,
+    description:
+      'Heats this car is drawn in. A car with fewer heatsRun is incomplete: it is listed last and gets no place.',
+    required: false,
+  })
+  heatsScheduled?: number;
+
+  @ApiProperty({
+    example: 3,
+    description: 'Heats in this stage with every place entered',
+    required: false,
+  })
+  stageHeatsRun?: number;
+
+  @ApiProperty({
+    example: 6,
+    description: 'Heats in this stage',
+    required: false,
+  })
+  stageHeatsTotal?: number;
 }

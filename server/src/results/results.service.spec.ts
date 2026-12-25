@@ -96,6 +96,80 @@ describe('ResultsService', () => {
     });
   });
 
+  describe('provisional standings (#89)', () => {
+    const lane = (carId: number, heatId: number, result: number | null) => ({
+      carId,
+      heatId,
+      raceId: 1,
+      result,
+      racerType: 'cub',
+      raceType: RaceStage.PRELIMINARY,
+      car: { racer: { rank: 'wolf' } },
+    });
+
+    it('lists a car with heats still to run below one that has run them all', async () => {
+      // Car 1 has one 1st; car 2 has run all four heats, all 2nd.
+      findMany.mockResolvedValueOnce([
+        lane(1, 0, 1),
+        lane(2, 0, 2),
+        lane(2, 1, 2),
+        lane(2, 2, 2),
+        lane(2, 3, 2),
+        lane(1, 4, null),
+        lane(1, 5, null),
+        lane(1, 6, null),
+      ]);
+
+      const results = await service.getUnifiedResults('10,cub');
+
+      expect(results.map((r) => r.carId)).toEqual([2, 1]);
+      expect(results[1]).toMatchObject({
+        heatsRun: 1,
+        heatsScheduled: 4,
+        weightedTotal: 100,
+        stageHeatsRun: 4,
+        stageHeatsTotal: 7,
+      });
+    });
+
+    it('does not count a heat as run until every lane has a place', async () => {
+      findMany.mockResolvedValueOnce([lane(1, 0, 1), lane(2, 0, null)]);
+
+      const results = await service.getUnifiedResults('10,cub');
+
+      expect(results[0]).toMatchObject({
+        stageHeatsRun: 0,
+        stageHeatsTotal: 1,
+      });
+      expect(results[1]).toMatchObject({ carId: 2, heatsRun: 0 });
+    });
+
+    it('has no standings before any place is entered', async () => {
+      findMany.mockResolvedValueOnce([lane(1, 0, null), lane(2, 0, 0)]);
+
+      expect(await service.getUnifiedResults('10,cub')).toEqual([]);
+    });
+
+    it('gives no final place to a car with heats still to run', async () => {
+      findMany
+        .mockResolvedValueOnce(
+          [lane(1, 0, 1), lane(2, 0, 2), lane(3, 1, null)].map((l) => ({
+            ...l,
+            raceType: RaceStage.FINAL,
+          })),
+        )
+        .mockResolvedValueOnce([]);
+
+      const results = await service.getUnifiedResults('30,cub');
+
+      expect(results.map((r) => [r.carId, r.place])).toEqual([
+        [1, 1],
+        [2, 2],
+        [3, undefined],
+      ]);
+    });
+  });
+
   describe('unpublished rounds (#97)', () => {
     it('leaves hidden rounds out of the query', async () => {
       findMany.mockResolvedValue([]);

@@ -1,5 +1,5 @@
 import type { CurrentHeat } from "@/lib/api/heats";
-import type { HeatLane, RaceResult } from "@/lib/api/races";
+import { isIncomplete, type HeatLane, type RaceResult } from "@/lib/api/races";
 import { divisionLabel, heatLabel, stageLabel } from "@/lib/utils/race-labels";
 
 /**
@@ -149,16 +149,18 @@ export interface StandingRow {
 /**
  * Standings for the between-rounds screen, best first. Uses the server's
  * place where it sends one (the final, #87); otherwise cars with the same
- * total share a place and the next place skips (1, 2, 2, 4).
+ * total share a place and the next place skips (1, 2, 2, 4). Cars with
+ * heats still to run are left off, as they have no place yet (#89).
  */
 export function standingsRows(
   results: RaceResult[],
   cars: Map<number, { carNumber: number; name: string; racerName: string }>,
   limit = 10,
 ): StandingRow[] {
-  const sorted = results.some((r) => typeof r.place === "number")
-    ? results
-    : [...results].sort((a, b) => a.weightedTotal - b.weightedTotal);
+  const complete = results.filter((r) => !isIncomplete(r));
+  const sorted = complete.some((r) => typeof r.place === "number")
+    ? complete
+    : [...complete].sort((a, b) => a.weightedTotal - b.weightedTotal);
   return sorted.slice(0, limit).map((r) => {
     const place =
       typeof r.place === "number"

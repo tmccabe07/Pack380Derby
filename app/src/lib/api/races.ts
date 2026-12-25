@@ -214,6 +214,16 @@ export interface RaceResult {
   weightedTotal: number; // e.g., place or time
   // Final only: place after run-offs; cars still tied share a place (#87)
   place?: number;
+  // Set for a single stage, to show standings as provisional (#89).
+  heatsRun?: number;
+  heatsScheduled?: number;
+  stageHeatsRun?: number;
+  stageHeatsTotal?: number;
+}
+
+/** Whether a car still has heats to run, so it can't be given a place yet (#89). */
+export function isIncomplete(r: Pick<RaceResult, "heatsRun" | "heatsScheduled">): boolean {
+  return (r.heatsRun ?? 0) < (r.heatsScheduled ?? 0);
 }
 
 export async function fetchResults(

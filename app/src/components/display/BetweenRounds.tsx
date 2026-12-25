@@ -75,7 +75,8 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
   // so the projector never shows standings before the announcer reveals them.
   const standingsHidden = rows.length === 0 && isPublishableStage(raceType as RaceType);
   const info: InfoSlide[] = [];
-  if (!standingsHidden) info.push("standings");
+  // No rows while no car has run all its heats (#89).
+  if (rows.length) info.push("standings");
   else if (!withPhotos.length) info.push("waiting");
   if (teams?.dens?.length) info.push("dens");
   if (teams?.ranks?.length) info.push("ranks");

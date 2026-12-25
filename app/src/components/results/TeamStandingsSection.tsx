@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { fetchTeamStandings, standingsBasis, TeamStanding, TeamStandings } from "@/lib/api/results";
 import { logger } from "@/lib/utils/log";
 
-function StandingsTable({ title, label, rows }: { title: string; label: string; rows: TeamStanding[] }) {
+function StandingsTable({ title, label, rows, showRank = false }: { title: string; label: string; rows: TeamStanding[]; showRank?: boolean }) {
   return (
     <div className="border rounded-lg p-4 bg-white shadow" data-testid={`team-standings-${label.toLowerCase()}`}>
       <h3 className="text-xl font-bold mb-4">{title}</h3>
@@ -12,7 +12,8 @@ function StandingsTable({ title, label, rows }: { title: string; label: string; 
           <tr className="bg-gray-100">
             <th className="py-2 px-2 text-left">Place</th>
             <th className="py-2 px-2 text-left">{label}</th>
-            <th className="py-2 px-2 text-left">Racers</th>
+            {showRank && <th className="py-2 px-2 text-left">Rank</th>}
+            <th className="py-2 px-2 text-left">Raced</th>
             <th className="py-2 px-2 text-left">Average position</th>
           </tr>
         </thead>
@@ -21,7 +22,8 @@ function StandingsTable({ title, label, rows }: { title: string; label: string; 
             <tr key={r.key} className="border-t">
               <td className="py-2 px-2">{r.place}</td>
               <td className="py-2 px-2">{r.name}</td>
-              <td className="py-2 px-2">{r.racers}</td>
+              {showRank && <td className="py-2 px-2">{r.rank}</td>}
+              <td className="py-2 px-2">{r.racers} of {r.registered}</td>
               <td className="py-2 px-2">{r.score.toFixed(1)}</td>
             </tr>
           ))}
@@ -35,7 +37,7 @@ function StandingsTable({ title, label, rows }: { title: string; label: string; 
  * Cub den and rank standings (#108), for the dashboard and /results. Shows
  * nothing until a cub has raced.
  */
-export default function TeamStandingsSection() {
+export default function TeamStandingsSection({ showDenRank = false }: { showDenRank?: boolean }) {
   const [standings, setStandings] = useState<TeamStandings | null>(null);
 
   useEffect(() => {
@@ -59,7 +61,7 @@ export default function TeamStandingsSection() {
         racers in that den or rank, so lower is better.
       </p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {standings.dens.length > 0 && <StandingsTable title="Den standings" label="Den" rows={standings.dens} />}
+        {standings.dens.length > 0 && <StandingsTable title="Den standings" label="Den" rows={standings.dens} showRank={showDenRank} />}
         <StandingsTable title="Rank standings" label="Rank" rows={standings.ranks} />
       </div>
     </section>

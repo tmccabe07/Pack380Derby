@@ -25,7 +25,19 @@ export interface TeamStanding {
   place: number;
   /** Average pack position of the team's racers, lower is better. */
   score: number;
+  /** Racers who have raced; only they are scored. */
   racers: number;
+  /** Cubs on the team with a registered car, raced or not. */
+  registered: number;
+  /** The ranks of those cubs, e.g. "Wolf". */
+  rank: string;
+}
+
+/** A cub with a registered car. */
+export interface TeamMember {
+  carId: number;
+  den: string | null;
+  rank: string | null;
 }
 
 export interface TeamStandings {
@@ -150,8 +162,9 @@ function parseRank(rank: string | null): { key: string; name: string } | null {
 
 function teamStandings(
   cars: CarLanes[],
+  roster: TeamMember[],
   positions: Map<number, number>,
-  teamOf: (car: CarLanes) => { key: string; name: string } | null,
+  teamOf: (car: TeamMember) => { key: string; name: string } | null,
 ): TeamStanding[] {
   const teams = new Map<
     string,
@@ -171,13 +184,21 @@ function teamStandings(
   );
   return assignPlaces(ordered, (a, b) =>
     compareRatios(a.total, a.racers, b.total, b.racers),
-  ).map(({ item, place }) => ({
-    key: item.key,
-    name: item.name,
-    place,
-    score: Math.round((item.total / item.racers) * 10) / 10,
-    racers: item.racers,
-  }));
+  ).map(({ item, place }) => {
+    const members = roster.filter((m) => teamOf(m)?.key === item.key);
+    const ranks = new Set(members.map((m) => parseRank(m.rank)?.key));
+    return {
+      key: item.key,
+      name: item.name,
+      place,
+      score: Math.round((item.total / item.racers) * 10) / 10,
+      racers: item.racers,
+      registered: members.length,
+      rank: CUB_RANKS.filter((r) => ranks.has(r))
+        .map((r) => parseRank(r)!.name)
+        .join(', '),
+    };
+  });
 }
 
 /**
@@ -187,6 +208,7 @@ function teamStandings(
 export function computeTeamStandings(
   lanes: TeamLane[],
   include: IncludedRounds,
+  roster: TeamMember[],
 ): TeamStandings {
   const positions = packPositions(lanes, include);
   const cars = new Map<number, CarLanes>();
@@ -202,7 +224,7 @@ export function computeTeamStandings(
   }
   const all = [...cars.values()];
   return {
-    dens: teamStandings(all, positions, (c) => parseDen(c.den)),
-    ranks: teamStandings(all, positions, (c) => parseRank(c.rank)),
+    dens: teamStandings(all, roster, positions, (c) => parseDen(c.den)),
+    ranks: teamStandings(all, roster, positions, (c) => parseRank(c.rank)),
   };
 }

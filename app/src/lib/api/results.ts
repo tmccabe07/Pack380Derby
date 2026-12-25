@@ -97,7 +97,10 @@ export interface TeamStanding {
 	place: number;
 	// Average pack position of the team's racers; lower is better.
 	score: number;
+	// Racers who have raced, out of the cubs with a registered car.
 	racers: number;
+	registered: number;
+	rank: string;
 }
 
 export interface TeamStandings {

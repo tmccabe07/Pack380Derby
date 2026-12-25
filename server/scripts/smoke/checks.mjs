@@ -678,6 +678,11 @@ export async function runChecks(base, tokens, { sql, script }) {
       ],
       [range(1, 10), false, false],
     );
+    check(
+      'den standings: raced, registered and rank per den',
+      [before.dens[0].racers, before.dens[0].registered, before.dens[0].rank],
+      [1, 1, 'Tiger'],
+    );
     check('den standings: ranks', rankRows(before), [
       ['Tiger', 3.5, 2],
       ['Wolf', 4.5, 2],

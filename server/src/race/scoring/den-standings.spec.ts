@@ -28,6 +28,12 @@ function lane(
   return { carId, raceId, raceType, result, den, rank };
 }
 
+const ROSTER = Object.entries(DEN).map(([carId, [den, rank]]) => ({
+  carId: Number(carId),
+  den,
+  rank,
+}));
+
 // Preliminary averages: car 1 = 1, car 2 = 2, car 3 = 3, car 4 = 4.
 const prelims = [1, 2, 3, 4].flatMap((carId) => [
   lane(carId, PRELIM, carId),
@@ -117,10 +123,27 @@ describe('computeTeamStandings', () => {
     const { dens, ranks } = computeTeamStandings(
       [...prelims, lane(5, PRELIM, 6)],
       NONE,
+      ROSTER,
     );
     expect(dens).toEqual([
-      { key: '1', name: 'Den 1', place: 1, score: 1.5, racers: 2 },
-      { key: '2', name: 'Den 2', place: 2, score: 3.5, racers: 2 },
+      {
+        key: '1',
+        name: 'Den 1',
+        place: 1,
+        score: 1.5,
+        racers: 2,
+        registered: 2,
+        rank: 'Wolf',
+      },
+      {
+        key: '2',
+        name: 'Den 2',
+        place: 2,
+        score: 3.5,
+        racers: 2,
+        registered: 2,
+        rank: 'Bear',
+      },
     ]);
     // The cub with no den still counts for their rank.
     expect(ranks.map((r) => [r.name, r.place, r.score, r.racers])).toEqual([
@@ -134,6 +157,7 @@ describe('computeTeamStandings', () => {
     const { dens } = computeTeamStandings(
       [...prelims, lane(3, FINAL, 1), lane(4, FINAL, 2)],
       ALL,
+      ROSTER,
     );
     expect(dens.map((d) => [d.name, d.score])).toEqual([
       ['Den 2', 1.5],
@@ -145,11 +169,20 @@ describe('computeTeamStandings', () => {
     const { dens } = computeTeamStandings(
       [1, 3].map((carId) => lane(carId, PRELIM, 1)),
       NONE,
+      ROSTER,
     );
     expect(dens.map((d) => d.place)).toEqual([1, 1]);
   });
 
   it('is empty before any heat is scored', () => {
-    expect(computeTeamStandings([], ALL)).toEqual({ dens: [], ranks: [] });
+    expect(computeTeamStandings([], ALL, ROSTER)).toEqual({
+      dens: [],
+      ranks: [],
+    });
+  });
+
+  it('counts registered cubs who have not raced, without scoring them', () => {
+    const { dens } = computeTeamStandings([lane(1, PRELIM, 1)], NONE, ROSTER);
+    expect(dens).toMatchObject([{ score: 1, racers: 1, registered: 2 }]);
   });
 });

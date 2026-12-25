@@ -20,7 +20,7 @@ export default function TeamStandingsSlide({ teams, kind }: { teams: TeamStandin
             <span className="font-black text-yellow-300">{ordinal(r.place)}</span>
             <span className="truncate font-bold">{r.name}</span>
             <span className="text-zinc-300">
-              {r.score.toFixed(1)} ({r.racers} {r.racers === 1 ? "racer" : "racers"})
+              {r.score.toFixed(1)} ({r.racers} of {r.registered} raced)
             </span>
           </li>
         ))}

@@ -16,8 +16,14 @@ export class TeamStandingDto {
   })
   score: number;
 
-  @ApiProperty({ example: 6 })
+  @ApiProperty({ example: 4, description: 'Racers who have raced' })
   racers: number;
+
+  @ApiProperty({ example: 6, description: 'Cubs with a registered car' })
+  registered: number;
+
+  @ApiProperty({ example: 'Wolf', description: 'Ranks on the team' })
+  rank: string;
 }
 
 export class TeamStandingsResponseDto {

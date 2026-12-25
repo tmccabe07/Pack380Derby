@@ -264,8 +264,13 @@ export class ResultsService {
       den: car.racer.den,
       rank: car.racer.rank,
     }));
+    const cars = await this.prisma.car.findMany({
+      select: { id: true, racer: { select: { den: true, rank: true } } },
+      where: { racer: { racerType: 'cub' } },
+    });
+    const roster = cars.map(({ id, racer }) => ({ carId: id, ...racer }));
     return {
-      ...computeTeamStandings(lanes, include),
+      ...computeTeamStandings(lanes, include, roster),
       semifinalIncluded: include.semifinal,
       finalIncluded: include.final,
     };

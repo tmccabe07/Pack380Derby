@@ -69,7 +69,7 @@ export default function Home() {
           </div>
           
           {/* Den and rank standings (#108) */}
-          <TeamStandingsSection />
+          <TeamStandingsSection showDenRank />
 
 
         </>

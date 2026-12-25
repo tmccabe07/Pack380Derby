@@ -7,6 +7,7 @@ import { fetchBestOfTheRestPublished, fetchPublication, RoundPublication } from 
 import { Leaderboard } from "@/components/results/Leaderboard";
 import BestOfTheRestSection from "@/components/results/BestOfTheRestSection";
 import PeoplesChoiceSection from "@/components/voting/PeoplesChoiceSection";
+import TeamStandingsSection from "@/components/results/TeamStandingsSection";
 
 const DIVISIONS = [RacerType.CUB, RacerType.SIBLING, RacerType.ADULT];
 
@@ -51,7 +52,13 @@ export default function ResultsPage() {
         <div className="mb-8">
           <BestOfTheRestSection />
         </div>
-        {/* After Best of the Rest, which closes the race results (#189). */}
+        {/* Den and rank standings, once the cub final is published (#108). */}
+        {publishedFinals.includes(RacerType.CUB) && (
+          <div className="mt-12">
+            <TeamStandingsSection />
+          </div>
+        )}
+        {/* After the race results (#189). */}
         <div className="mt-12">
           <PeoplesChoiceSection />
         </div>

@@ -90,3 +90,35 @@ export async function fetchBestOfTheRestResults(rank: RankType): Promise<ResultI
 	}));
 	return enriched;
 }
+
+export interface TeamStanding {
+	key: string;
+	name: string;
+	place: number;
+	// Average pack position of the team's racers; lower is better.
+	score: number;
+	// Racers who have raced, out of the cubs with a registered car.
+	racers: number;
+	registered: number;
+	rank: string;
+}
+
+export interface TeamStandings {
+	dens: TeamStanding[];
+	ranks: TeamStanding[];
+	semifinalIncluded: boolean;
+	finalIncluded: boolean;
+}
+
+/** Cub den and rank standings (#108). */
+export async function fetchTeamStandings(): Promise<TeamStandings> {
+	const res = await fetchPinewoodAPI(`/api/results/dens`);
+	if (!res.ok) throw await errorFromResponse(res, "Failed to fetch den standings");
+	return res.json();
+}
+
+/** The latest rounds counted in the standings, in words. */
+export function standingsBasis(s: TeamStandings): string {
+	if (s.finalIncluded) return s.semifinalIncluded ? "Includes semifinals and finals" : "Includes finals";
+	return s.semifinalIncluded ? "Includes semifinals" : "Based on preliminaries";
+}

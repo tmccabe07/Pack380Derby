@@ -4,7 +4,9 @@ import { Car, fetchCarsByRacerType, getCarImage } from "@/lib/api/cars";
 import { RacerType } from "@/lib/api/racers";
 import { fetchResultsByRacerType, RaceResult, RaceType, RACE_TYPE_LABELS } from "@/lib/api/races";
 import { divisionLabel } from "@/lib/utils/race-labels";
-import { betweenRoundsSlide, DisplayHeat, ordinal, shortName, standingsRows } from "@/lib/display/nowRacing";
+import { betweenRoundsSlide, DisplayHeat, InfoSlide, ordinal, shortName, standingsRows } from "@/lib/display/nowRacing";
+import { fetchTeamStandings, TeamStandings } from "@/lib/api/results";
+import TeamStandingsSlide from "./TeamStandingsSlide";
 import { isPublishableStage } from "@/lib/api/publication";
 import { logger } from "@/lib/utils/log";
 
@@ -18,12 +20,14 @@ interface BetweenRoundsProps {
 
 /**
  * Shown when the round has no heats left (#90): the division's provisional
- * standings for the round, rotating with a slideshow of its car photos.
+ * standings for the round and the cub den and rank standings (#108), rotating
+ * with a slideshow of its car photos.
  */
 export default function BetweenRounds({ heat }: BetweenRoundsProps) {
   const [results, setResults] = useState<RaceResult[]>([]);
   const [cars, setCars] = useState<Car[]>([]);
   const [slide, setSlide] = useState(0);
+  const [teams, setTeams] = useState<TeamStandings | null>(null);
   const { raceType, racerType } = heat;
 
   // Standings are reloaded on every slide, so publishing a round shows its
@@ -35,6 +39,15 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
       .catch((err) => logger.debug("display", "Could not load standings", err));
     return () => { cancelled = true; };
   }, [raceType, racerType, slide]);
+
+  // Reloaded on every slide too, so publishing a round updates them.
+  useEffect(() => {
+    let cancelled = false;
+    fetchTeamStandings()
+      .then((t) => { if (!cancelled) setTeams(t); })
+      .catch((err) => logger.debug("display", "Could not load den standings", err));
+    return () => { cancelled = true; };
+  }, [slide]);
 
   useEffect(() => {
     let cancelled = false;
@@ -61,7 +74,12 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
   // The server returns no totals for a semifinal or final that isn't published,
   // so the projector never shows standings before the announcer reveals them.
   const standingsHidden = rows.length === 0 && isPublishableStage(raceType as RaceType);
-  const show = standingsHidden ? (withPhotos.length ? slide % withPhotos.length : "waiting") : betweenRoundsSlide(slide, withPhotos.length);
+  const info: InfoSlide[] = [];
+  if (!standingsHidden) info.push("standings");
+  else if (!withPhotos.length) info.push("waiting");
+  if (teams?.dens?.length) info.push("dens");
+  if (teams?.ranks?.length) info.push("ranks");
+  const show = betweenRoundsSlide(slide, withPhotos.length, info);
 
   if (show === "waiting") {
     return (
@@ -69,6 +87,10 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
         {division} {stage} results coming soon
       </div>
     );
+  }
+
+  if (teams && (show === "dens" || show === "ranks")) {
+    return <TeamStandingsSlide teams={teams} kind={show} />;
   }
 
   if (show === "standings") {
@@ -90,7 +112,7 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
     );
   }
 
-  const car = withPhotos[show];
+  const car = withPhotos[Number(show)];
   const caption = standingsHidden ? <div className="mt-[1vh] text-[3vh] text-zinc-400" data-testid="results-pending">{division} {stage} results coming soon</div> : null;
   return (
     <div className="h-full flex flex-col items-center justify-center" data-testid="photo-slide">

@@ -17,6 +17,7 @@ import {
 } from '@nestjs/swagger';
 import { UnifiedResultsResponseDto } from './dto/unified-results-response.dto';
 import { RankResultsResponseDto } from './dto/rank-results-response.dto';
+import { TeamStandingsResponseDto } from './dto/team-standings-response.dto';
 
 @ApiTags('results')
 @ApiBearerAuth('bearer')
@@ -80,6 +81,19 @@ export class ResultsController {
         ? []
         : await this.publication.getHiddenRounds();
     return this.resultsService.getUnifiedResults(include, exclude, hidden);
+  }
+
+  @Get('dens')
+  @ApiOperation({
+    summary: 'Cub den and rank standings',
+    description:
+      'The average pack position of the racers in each den and rank. The cub semifinal and final count only once published, for organizers too.',
+  })
+  @ApiResponse({ status: 200, type: TeamStandingsResponseDto })
+  async getTeamStandings(): Promise<TeamStandingsResponseDto> {
+    return this.resultsService.getTeamStandings(
+      await this.publication.getPublished(),
+    );
   }
 
   @Get('best-of-the-rest/:rank')

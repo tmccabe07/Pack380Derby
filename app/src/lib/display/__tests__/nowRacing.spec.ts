@@ -213,3 +213,24 @@ describe("latestScoredHeatBefore", () => {
     expect(latestScoredHeatBefore(lanes, 1)).toBeNull();
   });
 });
+
+describe("betweenRoundsSlide with den and rank standings", () => {
+  const slides = (count: number, photos: number, info: Parameters<typeof betweenRoundsSlide>[2]) =>
+    Array.from({ length: count }, (_, i) => betweenRoundsSlide(i, photos, info));
+
+  it("shows every info slide, then three photos, and carries on through the photos", () => {
+    expect(slides(12, 5, ["standings", "dens", "ranks"])).toEqual([
+      "standings", "dens", "ranks", 0, 1, 2,
+      "standings", "dens", "ranks", 3, 4, 0,
+    ]);
+  });
+
+  it("alternates the info slides when there are no photos", () => {
+    expect(slides(4, 0, ["waiting", "dens", "ranks"])).toEqual(["waiting", "dens", "ranks", "waiting"]);
+  });
+
+  it("shows only photos when there is nothing else to show", () => {
+    expect(slides(3, 2, [])).toEqual([0, 1, 0]);
+    expect(slides(1, 0, [])).toEqual(["waiting"]);
+  });
+});

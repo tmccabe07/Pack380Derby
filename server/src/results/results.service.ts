@@ -3,9 +3,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { RankResultsResponseDto } from './dto/rank-results-response.dto';
 import { UnifiedResultsResponseDto } from './dto/unified-results-response.dto';
-import { HiddenRound } from '../publication/publication.logic';
+import { HiddenRound, publishedKey } from '../publication/publication.logic';
 import { RaceStage } from '../common/types/race.types';
 import { findBestOfTheRest } from './best-of-the-rest.query';
+import { TeamStandingsResponseDto } from './dto/team-standings-response.dto';
+import { computeTeamStandings } from '../race/scoring/den-standings';
 import {
   groupRunoffLanes,
   orderFinalStandings,
@@ -233,6 +235,45 @@ export class ResultsService {
     return standings.flatMap(({ place, carIds }) =>
       carIds.map((carId) => ({ ...byCar.get(carId)!, place })),
     );
+  }
+
+  /**
+   * Cub den and rank standings (#108). Unpublished semifinals and finals are
+   * left out for everyone, so every screen shows the same standings.
+   */
+  async getTeamStandings(
+    published: readonly string[],
+  ): Promise<TeamStandingsResponseDto> {
+    const include = {
+      semifinal: published.includes(publishedKey('cub', RaceStage.SEMIFINAL)),
+      final: published.includes(publishedKey('cub', RaceStage.FINAL)),
+    };
+    const heatLanes = await this.prisma.heatLane.findMany({
+      select: {
+        carId: true,
+        raceId: true,
+        raceType: true,
+        result: true,
+        car: { select: { racer: { select: { den: true, rank: true } } } },
+      },
+      where: { racerType: 'cub', result: { gt: 0 } },
+    });
+    const lanes = heatLanes.map(({ car, result, ...lane }) => ({
+      ...lane,
+      result: result!,
+      den: car.racer.den,
+      rank: car.racer.rank,
+    }));
+    const cars = await this.prisma.car.findMany({
+      select: { id: true, racer: { select: { den: true, rank: true } } },
+      where: { racer: { racerType: 'cub' } },
+    });
+    const roster = cars.map(({ id, racer }) => ({ carId: id, ...racer }));
+    return {
+      ...computeTeamStandings(lanes, include, roster),
+      semifinalIncluded: include.semifinal,
+      finalIncluded: include.final,
+    };
   }
 
   async getBestOfTheRest(rank: string): Promise<RankResultsResponseDto[]> {

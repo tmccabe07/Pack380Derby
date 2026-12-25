@@ -209,6 +209,9 @@ export interface RaceResult {
   carName?: string;
   racerId?: number;
   racerName?: string;
+  racerType?: string;
+  den?: string | null;
+  racerRank?: string | null;
   rank: RankType;
   raceType: RaceType;
   weightedTotal: number; // e.g., place or time

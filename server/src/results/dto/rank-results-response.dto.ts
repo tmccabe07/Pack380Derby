@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { CarDetailsDto } from './car-details.dto';
 
-export class RankResultsResponseDto {
+export class RankResultsResponseDto extends CarDetailsDto {
   @ApiProperty({
     example: 1,
     description: 'The ID of the car',

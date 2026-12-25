@@ -111,12 +111,12 @@ export default function BestOfTheRestSection({ showPublishControl = false }: Bes
                         <td className="py-2 px-2">{result.place ?? 1}</td>
                         <td className="py-2 px-2">
                           <a href={`/cars/${result.carId}`} className="text-blue-600 hover:underline">
-                            {result.car ? `#${result.car.carNumber} ${result.car.name}` : result.carId}
+                            {result.carName ? `#${result.carNumber} ${result.carName}` : result.carId}
                           </a>
                         </td>
                         <td className="py-2 px-2">
                           <a href={`/racers/${result.racerId}`} className="text-blue-600 hover:underline">
-                            {result.car?.racer?.name || result.racerId}
+                            {result.racerName || result.racerId}
                           </a>
                         </td>
                         {items.length > 1 && (

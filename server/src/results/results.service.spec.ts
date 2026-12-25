@@ -10,13 +10,21 @@ const whereOf = (mock: jest.Mock): Record<string, unknown> =>
 describe('ResultsService', () => {
   let service: ResultsService;
   let findMany: jest.Mock;
+  let findCars: jest.Mock;
 
   beforeEach(async () => {
     findMany = jest.fn();
+    findCars = jest.fn().mockResolvedValue([]);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ResultsService,
-        { provide: PrismaService, useValue: { heatLane: { findMany } } },
+        {
+          provide: PrismaService,
+          useValue: {
+            heatLane: { findMany },
+            car: { findMany: findCars },
+          },
+        },
       ],
     }).compile();
 
@@ -167,6 +175,44 @@ describe('ResultsService', () => {
         [2, 2],
         [3, undefined],
       ]);
+    });
+  });
+
+  describe('car and racer details (#89)', () => {
+    it('adds them to every result with one query', async () => {
+      findMany.mockResolvedValueOnce(
+        [1, 2].map((carId) => ({
+          carId,
+          heatId: 0,
+          raceId: 1,
+          result: carId,
+          racerType: 'cub',
+          raceType: RaceStage.PRELIMINARY,
+          car: { racer: { rank: 'wolf' } },
+        })),
+      );
+      findCars.mockResolvedValue(
+        [2, 1].map((id) => ({
+          id,
+          carNumber: 10 + id,
+          name: `Car ${id}`,
+          racerId: 20 + id,
+          racer: { name: `Racer ${id}`, den: 'Den 5', rank: 'wolf' },
+        })),
+      );
+
+      const results = await service.getUnifiedResults('10,cub');
+
+      expect(results[0]).toMatchObject({
+        carId: 1,
+        carNumber: 11,
+        carName: 'Car 1',
+        racerId: 21,
+        racerName: 'Racer 1',
+        den: 'Den 5',
+        racerRank: 'wolf',
+      });
+      expect(findCars).toHaveBeenCalledTimes(1);
     });
   });
 

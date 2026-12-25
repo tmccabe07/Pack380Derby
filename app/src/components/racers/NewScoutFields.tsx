@@ -1,5 +1,8 @@
 "use client";
 import { RankType } from "@/lib/api/racers";
+import DenField from "@/components/racers/DenField";
+import { useDens } from "@/hooks/useDens";
+import { denForRank } from "@/lib/utils/dens";
 
 export const SCOUT_RANKS: RankType[] = [
   RankType.Lion,
@@ -35,6 +38,7 @@ export default function NewScoutFields({
   onChange: (next: NewScout) => void;
   idPrefix?: string;
 }) {
+  const dens = useDens();
   return (
     <div className="space-y-3">
       <div>
@@ -54,7 +58,10 @@ export default function NewScoutFields({
             id={`${idPrefix}-rank`}
             className="border p-2 w-full"
             value={value.rank}
-            onChange={e => onChange({ ...value, rank: e.target.value as RankType })}
+            onChange={e => {
+              const rank = e.target.value as RankType;
+              onChange({ ...value, rank, den: denForRank(dens, rank, value.den) });
+            }}
           >
             {SCOUT_RANKS.map(r => (
               <option key={r} value={r}>{r}</option>
@@ -62,13 +69,12 @@ export default function NewScoutFields({
           </select>
         </div>
         <div className="flex-1">
-          <label htmlFor={`${idPrefix}-den`} className="block text-sm font-bold mb-1">Den</label>
-          <input
+          <DenField
             id={`${idPrefix}-den`}
-            type="text"
-            className="border p-2 w-full"
+            dens={dens}
+            rank={value.rank}
             value={value.den}
-            onChange={e => onChange({ ...value, den: e.target.value })}
+            onChange={den => onChange({ ...value, den })}
           />
         </div>
       </div>

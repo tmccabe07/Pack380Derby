@@ -1,5 +1,6 @@
 import { fetchPinewoodAPI } from "./api";
 import { errorFromResponse } from "./errors";
+import type { Den } from "../utils/dens";
 
 export const LANE_LIST_FORMAT_MESSAGE = "Enter lane numbers separated by commas, for example 1,2,3,4.";
 
@@ -21,6 +22,7 @@ export interface CompetitionConfig {
   usableLaneCount: number;
   semifinalMultiplier: number;
   finalMultiplier: number;
+  dens: Den[];
 }
 
 /** Reads all competition settings in one request. */
@@ -37,7 +39,7 @@ export async function getCompetitionConfig(): Promise<CompetitionConfig> {
  * docs/decisions/0002). Returns the full updated configuration.
  */
 async function putCompetitionConfig(
-  changes: Partial<Pick<CompetitionConfig, "numLanes" | "usableLanes" | "semifinalMultiplier" | "finalMultiplier">>,
+  changes: Partial<Pick<CompetitionConfig, "numLanes" | "usableLanes" | "semifinalMultiplier" | "finalMultiplier" | "dens">>,
   fallbackMessage: string,
 ): Promise<CompetitionConfig> {
   const res = await fetchPinewoodAPI(`/api/competition/config`, {
@@ -61,6 +63,11 @@ export function updateMultipliers({
   finalMultiplier: number;
 }) {
   return putCompetitionConfig({ semifinalMultiplier, finalMultiplier }, "Failed to update multipliers");
+}
+
+/** Replaces the whole den list. */
+export function updateDens(dens: Den[]) {
+  return putCompetitionConfig({ dens }, "Failed to save dens");
 }
 
 // Voting Categories API (now at /api/voting/category)

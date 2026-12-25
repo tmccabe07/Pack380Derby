@@ -37,7 +37,7 @@ export default function RacerForm({ onSubmit, error }: RacerFormProps) {
   const sameName = role === "scout" ? findSameName(newScout.name, scoutResults) : undefined;
 
   function canSave() {
-    if (role === "scout") return !selectedScout && !!newScout.name.trim();
+    if (role === "scout") return !selectedScout && !!newScout.name.trim() && !!newScout.den.trim();
     return !!otherName.trim();
   }
 

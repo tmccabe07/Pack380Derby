@@ -14,12 +14,15 @@ import {
   LANE_LIST_FORMAT_MESSAGE,
 } from "@/lib/api/competition";
 import { useAdmin } from "@/hooks/useAdmin";
+import DenConfig from "@/components/competition/DenConfig";
+import type { Den } from "@/lib/utils/dens";
 import { log } from "@/lib/utils/log";
 
 export default function CompetitionConfig() {
   const [config, setConfig] = useState<{ numLanes: number; usableLanes: number[] } | null>(null);
   const [multipliers, setMultipliers] = useState<{ semifinalMultiplier: number; finalMultiplier: number } | null>(null);
   const [votingCategories, setVotingCategories] = useState<VotingCategory[]>([]);
+  const [dens, setDens] = useState<Den[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // Save errors are shown next to their form (not in place of the page) so the
@@ -35,6 +38,7 @@ export default function CompetitionConfig() {
     Promise.all([getCompetitionConfig(), getVotingCategories()])
       .then(([cfg, categories]) => {
         showConfig(cfg);
+        setDens(cfg.dens ?? []);
         // cats.categories is expected to be array of { name, description }
         log("Fetched voting categories:", categories);
         setVotingCategories(categories || []);
@@ -132,6 +136,7 @@ export default function CompetitionConfig() {
 
   return (
     <div className="space-y-8">
+      <DenConfig initial={dens} />
       <div className="rounded-xl border border-gray-200 bg-white/70 backdrop-blur p-6 shadow-sm">
         <h2 className="text-xl font-bold mb-4">Voting Categories</h2>
         <div className="mb-4">

@@ -14,6 +14,7 @@ describe('resolveSettings', () => {
     usableLanes: [1, 2, 3, 5, 6],
     semifinalMultiplier: 2,
     finalMultiplier: 1,
+    dens: [],
   };
 
   it('keeps current values for omitted fields', () => {
@@ -165,6 +166,7 @@ describe('CompetitionService', () => {
       usableLanes: [1, 2, 4],
       semifinalMultiplier: 3,
       finalMultiplier: 1,
+      dens: [],
     };
     await service.onModuleInit();
     expect(service.getNumLanes()).toBe(4);
@@ -227,5 +229,31 @@ describe('CompetitionService', () => {
     service.getUsableLanes().push(99);
     service.getConfig().usableLanes.push(99);
     expect(service.getUsableLanes()).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+});
+
+describe('resolveSettings dens (#206)', () => {
+  const current = { ...DEFAULT_SETTINGS, dens: [{ number: 1, rank: 'lion' }] };
+
+  it('keeps the den list when it is omitted', () => {
+    expect(resolveSettings(current, {}).dens).toEqual(current.dens);
+  });
+
+  it('replaces the whole list, sorted by number', () => {
+    const dens = [
+      { number: 7, rank: 'bear' },
+      { number: 2, rank: 'wolf' },
+    ];
+    expect(resolveSettings(current, { dens }).dens).toEqual([dens[1], dens[0]]);
+  });
+
+  it('rejects a den listed with two ranks', () => {
+    const dens = [
+      { number: 2, rank: 'wolf' },
+      { number: 2, rank: 'bear' },
+    ];
+    expect(() => resolveSettings(current, { dens })).toThrow(
+      BadRequestException,
+    );
   });
 });

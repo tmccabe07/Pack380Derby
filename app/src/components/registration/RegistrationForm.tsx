@@ -122,6 +122,7 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
       if (role === RacerType.CUB) {
         if (addingNewScout) {
           if (!newScout.name.trim()) throw new Error("Enter a name for the scout");
+          if (!newScout.den.trim()) throw new Error("Choose a den for the scout");
           const created = await createRacer({
             name: newScout.name.trim(),
             rank: newScout.rank,
@@ -159,7 +160,7 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
 
   const canSubmit = () => {
     if (role === RacerType.CUB) {
-      return (addingNewScout ? !!newScout.name.trim() : !!selectedScout) && !!car.name;
+      return (addingNewScout ? !!newScout.name.trim() && !!newScout.den.trim() : !!selectedScout) && !!car.name;
     }
     return !!newRacerName.trim() && !!car.name;
   };

@@ -4,6 +4,7 @@ import { Racer } from '@prisma/client';
 import { CreateRacerDto } from './dto/create-racer.dto';
 import { UpdateRacerDto } from './dto/update-racer.dto';
 import { errorMessage, errorStack } from '../common/utils/error';
+import { Den, resolveCubDen } from '../common/utils/dens';
 
 // Same ranks the create-racer API accepts (CreateRacerDto).
 const VALID_RANKS = [
@@ -17,9 +18,19 @@ const VALID_RANKS = [
   'adult',
 ];
 
+/** Applies the den rules, reporting a problem as a 400. */
+function cubDen(dens: Den[], den?: string | null, rank?: string | null) {
+  try {
+    return resolveCubDen(dens, den, rank);
+  } catch (error) {
+    throw new BadRequestException(errorMessage(error));
+  }
+}
+
 // Spreadsheets often put N/A, or nothing, as the rank for siblings and adults.
 // The app stores their rank as their racer type, so import them the same way
-// (docs/decisions/0005-sibling-adult-rank.md). Cubs still need a scout rank.
+// (docs/decisions/0005-sibling-adult-rank.md). Cubs still need a scout rank,
+// which can come from their den.
 function normalizeImportRank(rank: string, racerType: string): string {
   const normalized = rank.toLowerCase();
   if (racerType !== 'cub' && (normalized === '' || normalized === 'n/a')) {
@@ -34,12 +45,21 @@ export class RacerService {
 
   constructor(private prisma: PrismaService) {}
 
+  private async configuredDens(): Promise<Den[]> {
+    const config = await this.prisma.competitionConfig.findUnique({
+      where: { id: 1 },
+    });
+    return (config?.dens ?? []) as Den[];
+  }
+
   async createRacer(data: CreateRacerDto): Promise<Racer> {
+    const racerType = data.racerType || 'cub'; // Default to 'cub' if not provided
+    const den =
+      racerType === 'cub'
+        ? cubDen(await this.configuredDens(), data.den, data.rank)
+        : {};
     return await this.prisma.racer.create({
-      data: {
-        ...data,
-        racerType: data.racerType || 'cub', // Default to 'cub' if not provided
-      },
+      data: { ...data, ...den, racerType },
     });
   }
 
@@ -54,11 +74,18 @@ export class RacerService {
       return null;
     }
 
+    // The den rules apply to the racer as it will be after the change.
+    const after = { ...checkIndex, ...updateData };
+    const den =
+      after.racerType === 'cub'
+        ? cubDen(await this.configuredDens(), after.den, after.rank)
+        : {};
+
     return await this.prisma.racer.update({
       where: {
         id: id,
       },
-      data: updateData,
+      data: { ...updateData, ...den },
     });
   }
 
@@ -154,6 +181,8 @@ export class RacerService {
         );
       }
 
+      const dens = await this.configuredDens();
+
       // Process each line
       for (const line of lines.slice(1)) {
         try {
@@ -181,7 +210,11 @@ export class RacerService {
             );
           }
 
-          const normalizedRank = normalizeImportRank(rank, normalizedRacerType);
+          let normalizedRank = normalizeImportRank(rank, normalizedRacerType);
+          // A cub's blank rank comes from the den. createRacer checks the rest.
+          if (normalizedRacerType === 'cub' && !normalizedRank) {
+            normalizedRank = resolveCubDen(dens, den, '').rank;
+          }
           if (!VALID_RANKS.includes(normalizedRank)) {
             throw new Error(
               `Invalid rank: ${rank}. Must be one of: ${VALID_RANKS.join(', ')}. Siblings and adults can also use N/A or leave it blank.`,

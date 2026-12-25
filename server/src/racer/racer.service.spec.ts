@@ -12,6 +12,8 @@ const racerArray = [
 const oneRacer = racerArray[0];
 
 const db = {
+  // No dens set up.
+  competitionConfig: { findUnique: jest.fn().mockResolvedValue(null) },
   racer: {
     findMany: jest.fn().mockResolvedValue(racerArray),
     findUnique: jest.fn().mockResolvedValue(oneRacer),
@@ -26,6 +28,8 @@ const db = {
 const oneAdult = racerArray[2];
 
 const adultdb = {
+  // No dens set up.
+  competitionConfig: { findUnique: jest.fn().mockResolvedValue(null) },
   racer: {
     findMany: jest.fn().mockResolvedValue(racerArray),
     findUnique: jest.fn().mockResolvedValue(oneAdult),
@@ -40,6 +44,8 @@ const adultdb = {
 const oneSibling = racerArray[3];
 
 const siblingdb = {
+  // No dens set up.
+  competitionConfig: { findUnique: jest.fn().mockResolvedValue(null) },
   racer: {
     findMany: jest.fn().mockResolvedValue(racerArray),
     findUnique: jest.fn().mockResolvedValue(oneSibling),

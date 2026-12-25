@@ -3,10 +3,19 @@
 import { RacerType } from "@/lib/api/racers";
 import { ranksForDivision } from "@/lib/utils/racer-filters";
 import { changeRacerEdit, RacerEdit } from "@/lib/utils/racer-edit";
+import DenField from "@/components/racers/DenField";
+import { useDens } from "@/hooks/useDens";
+import { denForRank } from "@/lib/utils/dens";
 
 /** Name, division, rank and den inputs for editing an existing racer (#94). */
 export default function RacerEditFields({ edit, onChange }: { edit: RacerEdit; onChange: (edit: RacerEdit) => void }) {
-  const set = <K extends keyof RacerEdit>(key: K, value: RacerEdit[K]) => onChange(changeRacerEdit(edit, key, value));
+  const dens = useDens();
+  const set = <K extends keyof RacerEdit>(key: K, value: RacerEdit[K]) => {
+    const next = changeRacerEdit(edit, key, value);
+    // A new rank or division can't keep the old rank's den.
+    if (key === "rank" || key === "racerType") next.den = denForRank(dens, next.rank, next.den);
+    onChange(next);
+  };
   return (
     <div className="space-y-4">
       <div>
@@ -30,10 +39,7 @@ export default function RacerEditFields({ edit, onChange }: { edit: RacerEdit; o
         </select>
       </div>
       {edit.racerType === RacerType.CUB && (
-        <div>
-          <label htmlFor="racer-den" className="block text-sm font-bold mb-1">Den</label>
-          <input id="racer-den" type="text" className="border p-2 w-full" value={edit.den} onChange={(e) => set("den", e.target.value)} />
-        </div>
+        <DenField id="racer-den" dens={dens} rank={edit.rank} value={edit.den} onChange={(den) => set("den", den)} />
       )}
     </div>
   );

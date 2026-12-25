@@ -54,7 +54,8 @@ export default function ImportRosterPage() {
           </p>
           <pre className="bg-gray-100 p-2 rounded text-sm">name,den,rank,racertype</pre>
           <p className="text-sm text-gray-600">
-            Example: <code>Jane Doe,5,lion,cub</code>. Racer type is cub, sibling or adult. Rows already
+            Example: <code>Jane Doe,5,lion,cub</code>. Racer type is cub, sibling or adult. Every cub needs a den; once dens are set up on the Competition
+            page, a cub&apos;s den must be one of them and a blank rank is filled in from it. Rows already
             imported are not skipped, so importing the same file twice creates duplicates.
           </p>
           <button type="button" onClick={downloadTemplate} className="text-blue-700 underline text-sm">

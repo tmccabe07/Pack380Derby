@@ -15,7 +15,14 @@ describe('RacerService.importRacersFromCSV', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RacerService,
-        { provide: PrismaService, useValue: { racer: { create } } },
+        {
+          provide: PrismaService,
+          useValue: {
+            racer: { create },
+            // No dens set up.
+            competitionConfig: { findUnique: jest.fn() },
+          },
+        },
       ],
     }).compile();
     service = module.get<RacerService>(RacerService);
@@ -91,5 +98,86 @@ describe('RacerService.importRacersFromCSV', () => {
     const result = await importRows('Jo,1,N/A,parent');
     expect(result.failed).toBe(1);
     expect(result.errors[0]).toContain('Invalid racerType: parent');
+  });
+});
+
+describe('RacerService den rules (#206)', () => {
+  const create = jest.fn();
+  const update = jest.fn();
+  const stored = {
+    id: 1,
+    name: 'Ann',
+    den: '5',
+    rank: 'wolf',
+    racerType: 'cub',
+  };
+  const dens = [
+    { number: 1, rank: 'lion' },
+    { number: 5, rank: 'wolf' },
+  ];
+  let service: RacerService;
+
+  beforeEach(async () => {
+    create.mockReset().mockResolvedValue(stored);
+    update.mockReset().mockResolvedValue(stored);
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        RacerService,
+        {
+          provide: PrismaService,
+          useValue: {
+            racer: {
+              create,
+              update,
+              findUnique: jest.fn().mockResolvedValue(stored),
+            },
+            competitionConfig: {
+              findUnique: jest.fn().mockResolvedValue({ dens }),
+            },
+          },
+        },
+      ],
+    }).compile();
+    service = module.get<RacerService>(RacerService);
+  });
+
+  it('imports a cub with the rank taken from the den', async () => {
+    const result = await service.importRacersFromCSV(
+      Buffer.from('name,den,rank,racertype\nAnn,Den 5,,cub'),
+    );
+    expect(result.success).toBe(1);
+    expect(create).toHaveBeenCalledWith({
+      data: { name: 'Ann', den: '5', rank: 'wolf', racerType: 'cub' },
+    });
+  });
+
+  it('reports rows with a missing, unknown or mismatched den', async () => {
+    const result = await service.importRacersFromCSV(
+      Buffer.from(
+        'name,den,rank,racertype\nA,,wolf,cub\nB,9,wolf,cub\nC,1,wolf,cub',
+      ),
+    );
+    expect(result.failed).toBe(3);
+    expect(result.errors[0]).toContain('Den is required');
+    expect(result.errors[1]).toContain("isn't set up");
+    expect(result.errors[2]).toContain('Den 1 is a lion den, not wolf.');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('checks an update against the stored racer', async () => {
+    await expect(service.update(1, { rank: 'lion' } as never)).rejects.toThrow(
+      'Den 5 is a wolf den, not lion.',
+    );
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('does not require a den for siblings', async () => {
+    await service.createRacer({
+      name: 'Sib',
+      den: '',
+      rank: 'sibling',
+      racerType: 'sibling',
+    });
+    expect(create).toHaveBeenCalled();
   });
 });

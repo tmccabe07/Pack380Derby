@@ -10,6 +10,7 @@ import {
   duplicateLanesMessage,
   lanesOutOfRangeMessage,
 } from './competition.messages';
+import { Den, denListProblem } from '../common/utils/dens';
 
 export { MAX_LANES };
 
@@ -21,6 +22,7 @@ export interface CompetitionSettings {
   usableLanes: number[];
   semifinalMultiplier: number;
   finalMultiplier: number;
+  dens: Den[];
 }
 
 export interface CompetitionConfigView extends CompetitionSettings {
@@ -32,6 +34,7 @@ export const DEFAULT_SETTINGS: CompetitionSettings = {
   usableLanes: [1, 2, 3, 4, 5, 6],
   semifinalMultiplier: 2,
   finalMultiplier: 1,
+  dens: [],
 };
 
 /**
@@ -113,7 +116,11 @@ export class CompetitionService implements OnModuleInit {
 }
 
 function cloneSettings(s: CompetitionSettings): CompetitionSettings {
-  return { ...s, usableLanes: [...s.usableLanes] };
+  return {
+    ...s,
+    usableLanes: [...s.usableLanes],
+    dens: s.dens.map((d) => ({ ...d })),
+  };
 }
 
 function fromRow(row: CompetitionConfig): CompetitionSettings {
@@ -122,6 +129,7 @@ function fromRow(row: CompetitionConfig): CompetitionSettings {
     usableLanes: [...row.usableLanes],
     semifinalMultiplier: row.semifinalMultiplier,
     finalMultiplier: row.finalMultiplier,
+    dens: row.dens as Den[],
   };
 }
 
@@ -157,7 +165,20 @@ export function resolveSettings(
   validateMultiplier(semifinalMultiplier);
   validateMultiplier(finalMultiplier);
 
-  return { numLanes, usableLanes, semifinalMultiplier, finalMultiplier };
+  // The list is replaced as a whole; an empty list turns den checks off.
+  const dens = (changes.dens ?? current.dens)
+    .map(({ number, rank }) => ({ number, rank }))
+    .sort((a, b) => a.number - b.number);
+  const problem = denListProblem(dens);
+  if (problem) throw new BadRequestException(problem);
+
+  return {
+    numLanes,
+    usableLanes,
+    semifinalMultiplier,
+    finalMultiplier,
+    dens,
+  };
 }
 
 function validateUsableLanes(usableLanes: number[], numLanes: number): void {

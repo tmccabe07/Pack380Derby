@@ -20,6 +20,6 @@ A district race has racers from several packs. Den numbers only mean something i
 ## Consequences
 
 - Cubs entered before the setting was turned on have no pack, and can't be saved until one is added.
-- Choosing such a cub at check-in shows a warning but still registers their car.
+- Check-in asks for the missing pack when such a cub is chosen, and saves it with the registration.
 - Packs with names rather than numbers are split by spelling differences.
 - Pack standings are not included.

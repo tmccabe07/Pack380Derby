@@ -365,6 +365,16 @@ export async function runChecks(base, tokens, { sql, script }) {
     ).status,
     403,
   );
+  // A detailed car photo is well over Express's 100 KB default request limit.
+  const photo = `data:image/jpeg;base64,${'A'.repeat(500 * 1024)}`;
+  const withPhoto = await call('PATCH', `/api/car/${newId}`, { image: photo });
+  check(
+    'car photo: a large photo is saved',
+    [withPhoto.status, withPhoto.json?.image?.length],
+    [200, photo.length],
+  );
+  await call('PATCH', `/api/car/${newId}`, { image: '' });
+
   // Put it back so later checks see the numbers they expect.
   await call('PATCH', `/api/car/${newId}`, { carNumber: victim.carNumber });
 

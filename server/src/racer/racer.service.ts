@@ -5,6 +5,7 @@ import { CreateRacerDto } from './dto/create-racer.dto';
 import { UpdateRacerDto } from './dto/update-racer.dto';
 import { errorMessage, errorStack } from '../common/utils/error';
 import { Den, resolveCubDen } from '../common/utils/dens';
+import { normalizePack } from '../common/utils/packs';
 
 // Same ranks the create-racer API accepts (CreateRacerDto).
 const VALID_RANKS = [
@@ -18,13 +19,37 @@ const VALID_RANKS = [
   'adult',
 ];
 
-/** Applies the den rules, reporting a problem as a 400. */
-function cubDen(dens: Den[], den?: string | null, rank?: string | null) {
+/** The event settings that decide what a racer needs. */
+interface EntryRules {
+  dens: Den[];
+  multiPack: boolean;
+}
+
+/**
+ * Applies the rules for a cub, returning any fields to store differently. A
+ * multi-pack event needs the pack and ignores dens (#103); otherwise the den
+ * rules apply (#206). A problem is reported as a 400.
+ */
+function cubFields(
+  rules: EntryRules,
+  cub: { den?: string | null; rank?: string | null; pack?: string | null },
+) {
+  if (rules.multiPack) {
+    if (!normalizePack(cub.pack)) {
+      throw new BadRequestException('Pack is required for cubs.');
+    }
+    return {};
+  }
   try {
-    return resolveCubDen(dens, den, rank);
+    return resolveCubDen(rules.dens, cub.den, cub.rank);
   } catch (error) {
     throw new BadRequestException(errorMessage(error));
   }
+}
+
+/** The pack as stored, or nothing when the request doesn't mention it. */
+function packField(data: { pack?: string | null }) {
+  return data.pack === undefined ? {} : { pack: normalizePack(data.pack) };
 }
 
 // Spreadsheets often put N/A, or nothing, as the rank for siblings and adults.
@@ -45,21 +70,22 @@ export class RacerService {
 
   constructor(private prisma: PrismaService) {}
 
-  private async configuredDens(): Promise<Den[]> {
+  private async entryRules(): Promise<EntryRules> {
     const config = await this.prisma.competitionConfig.findUnique({
       where: { id: 1 },
     });
-    return (config?.dens ?? []) as Den[];
+    return {
+      dens: (config?.dens ?? []) as Den[],
+      multiPack: config?.multiPack ?? false,
+    };
   }
 
   async createRacer(data: CreateRacerDto): Promise<Racer> {
     const racerType = data.racerType || 'cub'; // Default to 'cub' if not provided
-    const den =
-      racerType === 'cub'
-        ? cubDen(await this.configuredDens(), data.den, data.rank)
-        : {};
+    const cub =
+      racerType === 'cub' ? cubFields(await this.entryRules(), data) : {};
     return await this.prisma.racer.create({
-      data: { ...data, ...den, racerType },
+      data: { ...data, ...packField(data), ...cub, racerType },
     });
   }
 
@@ -74,18 +100,18 @@ export class RacerService {
       return null;
     }
 
-    // The den rules apply to the racer as it will be after the change.
+    // The rules apply to the racer as it will be after the change.
     const after = { ...checkIndex, ...updateData };
-    const den =
+    const cub =
       after.racerType === 'cub'
-        ? cubDen(await this.configuredDens(), after.den, after.rank)
+        ? cubFields(await this.entryRules(), after)
         : {};
 
     return await this.prisma.racer.update({
       where: {
         id: id,
       },
-      data: { ...updateData, ...den },
+      data: { ...updateData, ...packField(updateData), ...cub },
     });
   }
 
@@ -175,13 +201,16 @@ export class RacerService {
       // Validate header
       const header = lines[0].toLowerCase().trim();
       this.logger.debug(`Header: ${header}`);
-      if (header !== 'name,den,rank,racertype') {
+      // The pack column is optional, so older files still import (#103).
+      const columns = 'name,den,rank,racertype';
+      if (header !== columns && header !== `${columns},pack`) {
         throw new BadRequestException(
-          `Invalid CSV header. Expected: 'name,den,rank,racertype', Got: '${header}'`,
+          `Invalid CSV header. Expected: '${columns}' or '${columns},pack', Got: '${header}'`,
         );
       }
+      const columnCount = header.split(',').length;
 
-      const dens = await this.configuredDens();
+      const rules = await this.entryRules();
 
       // Process each line
       for (const line of lines.slice(1)) {
@@ -191,13 +220,13 @@ export class RacerService {
           const fields = line.split(',').map((field) => field.trim());
           this.logger.debug(`Split fields: ${JSON.stringify(fields)}`);
 
-          if (fields.length !== 4) {
+          if (fields.length !== columnCount) {
             throw new Error(
-              `Expected 4 fields (name,den,rank,racertype), but got ${fields.length} fields`,
+              `Expected ${columnCount} fields (${header}), but got ${fields.length} fields`,
             );
           }
 
-          const [name, den, rank, racerType] = fields;
+          const [name, den, rank, racerType, pack] = fields;
           if (!name) {
             throw new Error('Name is required');
           }
@@ -211,9 +240,14 @@ export class RacerService {
           }
 
           let normalizedRank = normalizeImportRank(rank, normalizedRacerType);
-          // A cub's blank rank comes from the den. createRacer checks the rest.
-          if (normalizedRacerType === 'cub' && !normalizedRank) {
-            normalizedRank = resolveCubDen(dens, den, '').rank;
+          // A cub's blank rank comes from the den, except in a multi-pack
+          // event where dens aren't used. createRacer checks the rest.
+          if (
+            normalizedRacerType === 'cub' &&
+            !normalizedRank &&
+            !rules.multiPack
+          ) {
+            normalizedRank = resolveCubDen(rules.dens, den, '').rank;
           }
           if (!VALID_RANKS.includes(normalizedRank)) {
             throw new Error(
@@ -226,6 +260,7 @@ export class RacerService {
             den: den,
             rank: normalizedRank,
             racerType: normalizedRacerType,
+            pack,
           });
 
           this.logger.log(`Successfully created racer: ${name}`);

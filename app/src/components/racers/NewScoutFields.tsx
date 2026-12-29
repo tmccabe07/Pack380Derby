@@ -1,7 +1,8 @@
 "use client";
 import { RankType } from "@/lib/api/racers";
 import DenField from "@/components/racers/DenField";
-import { useDens } from "@/hooks/useDens";
+import PackField from "@/components/racers/PackField";
+import { useEntrySettings } from "@/hooks/useEntrySettings";
 import { denForRank } from "@/lib/utils/dens";
 
 export const SCOUT_RANKS: RankType[] = [
@@ -17,9 +18,14 @@ export interface NewScout {
   name: string;
   rank: RankType;
   den: string;
+  pack: string;
 }
 
-export const emptyNewScout = (): NewScout => ({ name: "", rank: RankType.Lion, den: "" });
+export const emptyNewScout = (): NewScout => ({ name: "", rank: RankType.Lion, den: "", pack: "" });
+
+/** Whether there is enough to save: a multi-pack event needs the pack, not the den (#103). */
+export const isNewScoutComplete = (scout: NewScout, multiPack: boolean) =>
+  Boolean(scout.name.trim() && (multiPack ? scout.pack : scout.den).trim());
 
 /** Case-insensitive exact name match, used to warn about a likely duplicate. */
 export function findSameName<T extends { name: string }>(name: string, candidates: T[]): T | undefined {
@@ -28,7 +34,7 @@ export function findSameName<T extends { name: string }>(name: string, candidate
   return candidates.find(c => c.name.trim().toLowerCase() === wanted);
 }
 
-/** Name, rank and den inputs for a scout who isn't in the database yet. */
+/** Name, rank and den (or pack) inputs for a scout who isn't in the database yet. */
 export default function NewScoutFields({
   value,
   onChange,
@@ -38,7 +44,7 @@ export default function NewScoutFields({
   onChange: (next: NewScout) => void;
   idPrefix?: string;
 }) {
-  const dens = useDens();
+  const { dens, multiPack } = useEntrySettings();
   return (
     <div className="space-y-3">
       <div>
@@ -69,13 +75,17 @@ export default function NewScoutFields({
           </select>
         </div>
         <div className="flex-1">
-          <DenField
-            id={`${idPrefix}-den`}
-            dens={dens}
-            rank={value.rank}
-            value={value.den}
-            onChange={den => onChange({ ...value, den })}
-          />
+          {multiPack ? (
+            <PackField id={`${idPrefix}-pack`} value={value.pack} onChange={pack => onChange({ ...value, pack })} />
+          ) : (
+            <DenField
+              id={`${idPrefix}-den`}
+              dens={dens}
+              rank={value.rank}
+              value={value.den}
+              onChange={den => onChange({ ...value, den })}
+            />
+          )}
         </div>
       </div>
     </div>

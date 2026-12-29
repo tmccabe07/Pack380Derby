@@ -23,6 +23,7 @@ export interface CompetitionSettings {
   semifinalMultiplier: number;
   finalMultiplier: number;
   dens: Den[];
+  multiPack: boolean;
 }
 
 export interface CompetitionConfigView extends CompetitionSettings {
@@ -35,6 +36,7 @@ export const DEFAULT_SETTINGS: CompetitionSettings = {
   semifinalMultiplier: 2,
   finalMultiplier: 1,
   dens: [],
+  multiPack: false,
 };
 
 /**
@@ -130,6 +132,7 @@ function fromRow(row: CompetitionConfig): CompetitionSettings {
     semifinalMultiplier: row.semifinalMultiplier,
     finalMultiplier: row.finalMultiplier,
     dens: row.dens as Den[],
+    multiPack: row.multiPack,
   };
 }
 
@@ -178,6 +181,7 @@ export function resolveSettings(
     semifinalMultiplier,
     finalMultiplier,
     dens,
+    multiPack: changes.multiPack ?? current.multiPack,
   };
 }
 

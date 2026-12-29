@@ -3,17 +3,25 @@ import { useState } from "react";
 import Link from "next/link";
 import Layout from "@/components/Layout";
 import { useAdmin } from "@/hooks/useAdmin";
-import { importRacers, RosterImportResult, ROSTER_TEMPLATE_CSV, ROSTER_TEMPLATE_FILENAME } from "@/lib/api/racers";
+import { useEntrySettings } from "@/hooks/useEntrySettings";
+import {
+  importRacers,
+  RosterImportResult,
+  ROSTER_TEMPLATE_CSV,
+  ROSTER_TEMPLATE_FILENAME,
+  ROSTER_TEMPLATE_MULTI_PACK_CSV,
+} from "@/lib/api/racers";
 
 export default function ImportRosterPage() {
   const { isAdmin } = useAdmin();
+  const { multiPack } = useEntrySettings();
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RosterImportResult | null>(null);
 
   function downloadTemplate() {
-    const url = URL.createObjectURL(new Blob([ROSTER_TEMPLATE_CSV], { type: "text/csv" }));
+    const url = URL.createObjectURL(new Blob([multiPack ? ROSTER_TEMPLATE_MULTI_PACK_CSV : ROSTER_TEMPLATE_CSV], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = ROSTER_TEMPLATE_FILENAME;
@@ -52,11 +60,13 @@ export default function ImportRosterPage() {
           <p className="text-sm">
             Upload a CSV with this header row, then one racer per line:
           </p>
-          <pre className="bg-gray-100 p-2 rounded text-sm">name,den,rank,racertype</pre>
+          <pre className="bg-gray-100 p-2 rounded text-sm">{multiPack ? "name,den,rank,racertype,pack" : "name,den,rank,racertype"}</pre>
           <p className="text-sm text-gray-600">
-            Example: <code>Jane Doe,5,lion,cub</code>. Racer type is cub, sibling or adult. Every cub needs a den; once dens are set up on the Competition
-            page, a cub&apos;s den must be one of them and a blank rank is filled in from it. Rows already
-            imported are not skipped, so importing the same file twice creates duplicates.
+            Example: <code>{multiPack ? "Jane Doe,,lion,cub,380" : "Jane Doe,5,lion,cub"}</code>. Racer type is cub, sibling or adult.{" "}
+            {multiPack
+              ? "Every cub needs a rank and a pack; leave the den blank."
+              : "Every cub needs a den; once dens are set up on the Competition page, a cub's den must be one of them and a blank rank is filled in from it."}{" "}
+            Rows already imported are not skipped, so importing the same file twice creates duplicates.
           </p>
           <button type="button" onClick={downloadTemplate} className="text-blue-700 underline text-sm">
             Download template CSV

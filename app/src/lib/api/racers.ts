@@ -27,6 +27,7 @@ export interface Racer {
   racerType?: RacerType | null;
   rank?: RankType;
   den?: string;
+  pack?: string | null;
 }
 
 export async function fetchRacerById(racerId: string): Promise<Racer> {
@@ -124,3 +125,7 @@ export const ROSTER_TEMPLATE_FILENAME = "pack380-roster-template.csv";
 export const ROSTER_TEMPLATE_CSV =
   ["name,den,rank,racertype", "Jane Doe,5,lion,cub", "John Doe,,sibling,sibling", "Pat Smith,,adult,adult"].join("\r\n") +
   "\r\n";
+
+/** The template for a multi-pack event: pack instead of den (#103). */
+export const ROSTER_TEMPLATE_MULTI_PACK_CSV =
+  ["name,den,rank,racertype,pack", "Jane Doe,,lion,cub,380", "Pat Smith,,wolf,cub,12"].join("\r\n") + "\r\n";

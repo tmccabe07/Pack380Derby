@@ -15,6 +15,7 @@ import {
 } from "@/lib/api/competition";
 import { useAdmin } from "@/hooks/useAdmin";
 import DenConfig from "@/components/competition/DenConfig";
+import MultiPackConfig from "@/components/competition/MultiPackConfig";
 import type { Den } from "@/lib/utils/dens";
 import { log } from "@/lib/utils/log";
 
@@ -23,6 +24,7 @@ export default function CompetitionConfig() {
   const [multipliers, setMultipliers] = useState<{ semifinalMultiplier: number; finalMultiplier: number } | null>(null);
   const [votingCategories, setVotingCategories] = useState<VotingCategory[]>([]);
   const [dens, setDens] = useState<Den[]>([]);
+  const [multiPack, setMultiPack] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // Save errors are shown next to their form (not in place of the page) so the
@@ -39,6 +41,7 @@ export default function CompetitionConfig() {
       .then(([cfg, categories]) => {
         showConfig(cfg);
         setDens(cfg.dens ?? []);
+        setMultiPack(cfg.multiPack ?? false);
         // cats.categories is expected to be array of { name, description }
         log("Fetched voting categories:", categories);
         setVotingCategories(categories || []);
@@ -136,6 +139,7 @@ export default function CompetitionConfig() {
 
   return (
     <div className="space-y-8">
+      <MultiPackConfig initial={multiPack} />
       <DenConfig initial={dens} />
       <div className="rounded-xl border border-gray-200 bg-white/70 backdrop-blur p-6 shadow-sm">
         <h2 className="text-xl font-bold mb-4">Voting Categories</h2>

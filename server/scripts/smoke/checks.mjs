@@ -242,6 +242,33 @@ export async function runChecks(base, tokens, { sql, script }) {
   );
   await setDens([]);
 
+  // --- Multi-pack events (#103). Turned off again afterwards, and the one
+  // racer added here is removed.
+  const setMultiPack = (multiPack) =>
+    call('PUT', '/api/competition/config', { multiPack });
+  check(
+    'multi-pack: turned on',
+    (await setMultiPack(true)).json?.multiPack,
+    true,
+  );
+  const visitor = { name: 'Smoke Visitor', rank: 'bear', racerType: 'cub' };
+  check(
+    'multi-pack: a cub needs a pack',
+    (await call('POST', '/api/racer', visitor)).status,
+    400,
+  );
+  const visiting = await call('POST', '/api/racer', {
+    ...visitor,
+    pack: 'Pack 12',
+  });
+  check(
+    'multi-pack: no den needed, pack stored as its number',
+    [visiting.status, visiting.json?.pack],
+    [201, '12'],
+  );
+  await call('DELETE', `/api/racer/${visiting.json?.id}`);
+  await setMultiPack(false);
+
   const racers = (await call('GET', '/api/racer')).json.filter((r) =>
     r.name.startsWith('Smoke'),
   );

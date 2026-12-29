@@ -181,3 +181,96 @@ describe('RacerService den rules (#206)', () => {
     expect(create).toHaveBeenCalled();
   });
 });
+
+describe('RacerService multi-pack rules (#103)', () => {
+  const create = jest.fn();
+  const update = jest.fn();
+  // Entered before multi-pack was turned on, so there is no pack.
+  const stored = {
+    id: 1,
+    name: 'Ann',
+    den: '5',
+    rank: 'wolf',
+    racerType: 'cub',
+    pack: null,
+  };
+  let service: RacerService;
+
+  beforeEach(async () => {
+    create.mockReset().mockResolvedValue(stored);
+    update.mockReset().mockResolvedValue(stored);
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        RacerService,
+        {
+          provide: PrismaService,
+          useValue: {
+            racer: {
+              create,
+              update,
+              findUnique: jest.fn().mockResolvedValue(stored),
+            },
+            competitionConfig: {
+              // The den list is ignored while multi-pack is on.
+              findUnique: jest.fn().mockResolvedValue({
+                multiPack: true,
+                dens: [{ number: 1, rank: 'lion' }],
+              }),
+            },
+          },
+        },
+      ],
+    }).compile();
+    service = module.get<RacerService>(RacerService);
+  });
+
+  const cub = { name: 'Bo', rank: 'bear', racerType: 'cub' };
+
+  it('needs a pack and no den for a cub', async () => {
+    await service.createRacer({ ...cub, pack: 'Pack 12' } as never);
+    expect(create).toHaveBeenCalledWith({
+      data: { ...cub, pack: '12' },
+    });
+  });
+
+  it('rejects a cub without a pack', async () => {
+    await expect(
+      service.createRacer({ ...cub, pack: ' ' } as never),
+    ).rejects.toThrow('Pack is required');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('does not require a pack for siblings', async () => {
+    await service.createRacer({
+      name: 'Sib',
+      rank: 'sibling',
+      racerType: 'sibling',
+    } as never);
+    expect(create).toHaveBeenCalled();
+  });
+
+  it('requires a pack to update a cub that has none', async () => {
+    await expect(service.update(1, { name: 'Annie' } as never)).rejects.toThrow(
+      'Pack is required',
+    );
+    await service.update(1, { pack: '#7' } as never);
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 1 },
+      data: { pack: '7' },
+    });
+  });
+
+  it('imports the pack column, leaving the den blank', async () => {
+    const result = await service.importRacersFromCSV(
+      Buffer.from(
+        'name,den,rank,racertype,pack\nA,,wolf,cub,Pack 9\nB,,wolf,cub,\nC,,,cub,9',
+      ),
+    );
+    expect(result.success).toBe(1);
+    expect(result.errors[0]).toContain('Pack is required');
+    expect(result.errors[1]).toContain('Invalid rank');
+    expect(create).toHaveBeenCalledWith({
+      data: { name: 'A', den: '', rank: 'wolf', racerType: 'cub', pack: '9' },
+    });
+  });
+});

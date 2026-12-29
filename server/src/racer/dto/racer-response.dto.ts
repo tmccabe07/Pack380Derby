@@ -16,4 +16,7 @@ export class RacerResponseDto implements RacerModel {
 
   @ApiProperty()
   racerType: string;
+
+  @ApiProperty({ nullable: true })
+  pack: string;
 }

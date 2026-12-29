@@ -7,4 +7,5 @@ export class UpdateRacerDto extends PartialType(CreateRacerDto) {
   den: string;
   rank: string;
   racerType?: string;
+  pack?: string;
 }

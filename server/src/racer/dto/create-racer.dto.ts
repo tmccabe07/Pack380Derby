@@ -1,5 +1,11 @@
-import { IsString, IsNotEmpty, IsIn } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import {
+  IsString,
+  IsNotEmpty,
+  IsIn,
+  IsOptional,
+  MaxLength,
+} from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateRacerDto {
   @ApiProperty({
@@ -43,4 +49,14 @@ export class CreateRacerDto {
     message: 'racerType must be one of: cub, sibling, adult',
   })
   racerType?: string;
+
+  @ApiPropertyOptional({
+    example: '380',
+    description:
+      'The pack number. Required for cubs when the event is multi-pack.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30, { message: 'pack must be 30 characters or fewer' })
+  pack?: string;
 }

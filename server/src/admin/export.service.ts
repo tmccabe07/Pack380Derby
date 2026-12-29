@@ -21,8 +21,8 @@ export class ExportService {
   async racersCsv(): Promise<string> {
     const racers = await this.prisma.racer.findMany({ orderBy: { id: 'asc' } });
     return toCsv(
-      ['id', 'name', 'division', 'rank', 'den'],
-      racers.map((r) => [r.id, r.name, r.racerType, r.rank, r.den]),
+      ['id', 'name', 'division', 'rank', 'den', 'pack'],
+      racers.map((r) => [r.id, r.name, r.racerType, r.rank, r.den, r.pack]),
     );
   }
 
@@ -44,6 +44,7 @@ export class ExportService {
         'division',
         'rank',
         'den',
+        'pack',
       ],
       cars.map((c) => [
         c.id,
@@ -56,6 +57,7 @@ export class ExportService {
         c.racer.racerType,
         c.racer.rank,
         c.racer.den,
+        c.racer.pack,
       ]),
     );
   }
@@ -80,6 +82,7 @@ export class ExportService {
         'racer_name',
         'rank',
         'place',
+        'pack',
       ],
       lanes.map((l) => [
         l.raceId,
@@ -95,6 +98,7 @@ export class ExportService {
         l.car.racer.name,
         l.car.racer.rank,
         l.result,
+        l.car.racer.pack,
       ]),
     );
   }

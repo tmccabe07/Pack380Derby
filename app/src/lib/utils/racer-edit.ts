@@ -7,6 +7,7 @@ export interface RacerEdit {
   racerType: RacerType;
   rank: RankType;
   den: string;
+  pack: string;
 }
 
 /** Starts an edit from the racer as stored. */
@@ -17,6 +18,7 @@ export function toRacerEdit(racer: Racer): RacerEdit {
     racerType,
     rank: racer.rank ?? ranksForDivision(racerType)[0],
     den: racer.den ?? "",
+    pack: racer.pack ?? "",
   };
 }
 
@@ -36,12 +38,15 @@ export function changeRacerEdit<K extends keyof RacerEdit>(edit: RacerEdit, key:
 }
 
 /** A message for the first problem with the edit, or null when it can be saved. */
-export function racerEditProblem(edit: RacerEdit): string | null {
+export function racerEditProblem(edit: RacerEdit, multiPack = false): string | null {
   if (!edit.name.trim()) return "Enter a name for the racer.";
   if (!ranksForDivision(edit.racerType).includes(edit.rank)) {
     return `${edit.rank} isn't a rank for the ${edit.racerType} division.`;
   }
-  if (edit.racerType === RacerType.CUB && !edit.den.trim()) return "Choose a den for this cub.";
+  if (edit.racerType === RacerType.CUB) {
+    if (multiPack && !edit.pack.trim()) return "Enter a pack for this cub.";
+    if (!multiPack && !edit.den.trim()) return "Choose a den for this cub.";
+  }
   return null;
 }
 
@@ -52,5 +57,6 @@ export function racerUpdateBody(edit: RacerEdit): Racer {
     racerType: edit.racerType,
     rank: edit.rank,
     den: edit.racerType === RacerType.CUB ? edit.den.trim() : "",
+    pack: edit.pack.trim(),
   };
 }

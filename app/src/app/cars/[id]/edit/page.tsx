@@ -8,6 +8,7 @@ import { Car, fetchCarById, updateCar } from "@/lib/api/cars";
 import { updateRacer } from "@/lib/api/racers";
 import { RacerEdit, racerEditProblem, racerUpdateBody, toRacerEdit } from "@/lib/utils/racer-edit";
 import { useAdmin } from "@/hooks/useAdmin";
+import { useEntrySettings } from "@/hooks/useEntrySettings";
 
 // Organizer-only form for correcting a registration: the car's name, weight
 // and photo, and the racer's name, division, rank and den (#94).
@@ -15,6 +16,7 @@ export default function EditRegistrationPage({ params }: { params: Promise<{ id:
   const { id } = use(params);
   const router = useRouter();
   const { isAdmin } = useAdmin();
+  const { multiPack } = useEntrySettings();
   const [car, setCar] = useState<Car | null>(null);
   const [racerEdit, setRacerEdit] = useState<RacerEdit | null>(null);
   const [loading, setLoading] = useState(true);
@@ -47,7 +49,7 @@ export default function EditRegistrationPage({ params }: { params: Promise<{ id:
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!car || !racerEdit) return;
-    const problem = racerEditProblem(racerEdit) ?? (car.name.trim() ? null : "Enter a name for the car.");
+    const problem = racerEditProblem(racerEdit, multiPack) ?? (car.name.trim() ? null : "Enter a name for the car.");
     if (problem) {
       setSaveError(problem);
       return;

@@ -1,15 +1,18 @@
 
 import Link from "next/link";
 import { memo } from "react";
+import { packLabel } from "@/lib/utils/packs";
 
 interface RacerCardData {
   id?: string | number;
   name: string;
   rank: import("@/lib/api/racers").RankType;
   den: string;
+  pack?: string | null;
 }
 
-interface RacerCardProps { racer: RacerCardData }
+// showPack: a multi-pack event shows the pack in place of the den (#103).
+interface RacerCardProps { racer: RacerCardData; showPack?: boolean }
 
 const rankColors: Record<string, { bg: string; text: string; label?: string }> = {
   lion: { bg: 'bg-amber-100', text: 'text-amber-800' },
@@ -34,7 +37,7 @@ function RankBadge({ rank }: { rank: import("@/lib/api/racers").RankType }) {
 }
 
 // Modern horizontal card layout
-function RacerCardComponent({ racer }: RacerCardProps) {
+function RacerCardComponent({ racer, showPack = false }: RacerCardProps) {
   return (
     <div className="group flex flex-col md:flex-row items-start md:items-center justify-between gap-4 w-full rounded-xl border border-gray-200/70 bg-white/70 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow px-5 py-4">
       <div className="flex flex-col md:flex-row md:items-center gap-6 flex-1">
@@ -44,7 +47,11 @@ function RacerCardComponent({ racer }: RacerCardProps) {
           </span>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1 mt-3 text-sm text-gray-600">
             <span className="inline-flex items-center gap-2"><span className="font-medium text-gray-500">Rank:</span> <RankBadge rank={racer.rank} /></span>
-            <span className="inline-flex items-center gap-1"><span className="font-medium text-gray-500">Den:</span> {racer.den}</span>
+            {showPack ? (
+              <span className="inline-flex items-center gap-1">{packLabel(racer.pack) || "No pack"}</span>
+            ) : (
+              <span className="inline-flex items-center gap-1"><span className="font-medium text-gray-500">Den:</span> {racer.den}</span>
+            )}
             {racer.id && (
               <span className="inline-flex items-center gap-1"><span className="font-medium text-gray-500">ID:</span> {racer.id}</span>
             )}

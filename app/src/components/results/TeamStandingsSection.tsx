@@ -57,11 +57,11 @@ export default function TeamStandingsSection({ showDenRank = false }: { showDenR
   return (
     <section className="mb-8" data-testid="team-standings">
       <h2 className="text-2xl font-bold mb-2">
-        {provisional ? "Provisional " : ""}Cub den and rank standings
+        {provisional ? "Provisional " : ""}Cub {standings.dens.length > 0 ? "den and rank" : "rank"} standings
       </h2>
       <p className="text-gray-600 mb-4 max-w-3xl">
         {standingsBasis(standings)}. Each score is the average position in the pack of the
-        racers in that den or rank, so lower is better.
+        racers in that {standings.dens.length > 0 ? "den or rank" : "rank"}, so lower is better.
       </p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {standings.dens.length > 0 && <StandingsTable title="Den standings" label="Den" rows={standings.dens} showRank={showDenRank} />}

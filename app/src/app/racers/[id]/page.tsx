@@ -9,6 +9,7 @@ import RacerCard from "@/components/racers/RacerCard";
 import { use } from 'react';
 import Layout from "@/components/Layout";
 import { useAdmin } from "@/hooks/useAdmin";
+import { useEntrySettings } from "@/hooks/useEntrySettings";
 import Link from "next/dist/client/link";
 import { RankType } from "../../../lib/api/racers";
 
@@ -21,6 +22,7 @@ export default function RacerViewPage({ params }: { params: Promise<{ id: string
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   const { isAdmin } = useAdmin();
+  const { multiPack } = useEntrySettings();
 
   useEffect(() => {
     let ignore = false;
@@ -79,8 +81,9 @@ export default function RacerViewPage({ params }: { params: Promise<{ id: string
                 id: racer.id,
                 name: racer.name,
                 rank: racer.rank ?? RankType.Lion,
-                den: racer.den ?? ""
-              }} />
+                den: racer.den ?? "",
+                pack: racer.pack
+              }} showPack={multiPack} />
             </div>
             {isAdmin && (
               <div className="flex flex-col gap-3 w-full md:w-auto md:items-end">
@@ -118,7 +121,7 @@ export default function RacerViewPage({ params }: { params: Promise<{ id: string
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {cars.map(car => (
                 <div key={car.id} className="space-y-2">
-                  <CarCard car={car} />
+                  <CarCard car={car} showPack={multiPack} />
                   {isAdmin && (
                     <Link
                       href={`/cars/${car.id}/edit`}

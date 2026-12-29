@@ -127,7 +127,7 @@ export interface HeatLane {
 }
 
 export interface CarSummary { id: number; carNumber?: number; name?: string; image?: string; racerId?: number; racer?: RacerSummary; }
-export interface RacerSummary { id: number; name?: string; rank?: string; }
+export interface RacerSummary { id: number; name?: string; rank?: string; pack?: string | null; }
 
 /**
  * Which group a lane's heat belongs to on the race list. Cub races group by den
@@ -211,6 +211,8 @@ export interface RaceResult {
   racerName?: string;
   racerType?: string;
   den?: string | null;
+  // Multi-pack events send this instead of the den (#103).
+  pack?: string | null;
   racerRank?: string | null;
   rank: RankType;
   raceType: RaceType;

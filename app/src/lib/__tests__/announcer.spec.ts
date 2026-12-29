@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { bestOfTheRestStatus, finalPlaceLines, peoplesChoiceStatus } from "../announcer";
+import { bestOfTheRestStatus, finalPlaceLines, peoplesChoiceStatus, announcedName } from "../announcer";
 import type { RaceResult } from "../api/races";
 import type { ResultItem } from "../api/results";
 import type { CategoryResult } from "../api/voting";
@@ -36,5 +36,12 @@ describe("announcer sheet (#97)", () => {
     expect(peoplesChoiceStatus(cat({ scores, tie: true }))).toMatchObject({ kind: "tied", cars: [{ carName: "Five" }, { carName: "Six" }] });
     expect(peoplesChoiceStatus(cat({ scores, tie: true, winnerCarId: 6 }))).toMatchObject({ kind: "winner", car: { carName: "Six" } });
     expect(peoplesChoiceStatus(cat({}))).toEqual({ kind: "none" });
+  });
+});
+
+describe("announcedName", () => {
+  it("names the pack after the racer in a multi-pack event", () => {
+    expect(announcedName({ carName: "Bolt", racerName: "Ann", pack: "12" })).toBe("Bolt (Ann, Pack 12)");
+    expect(announcedName({ carName: "Bolt", racerName: "" })).toBe("Bolt");
   });
 });

@@ -5,6 +5,7 @@ import { RaceResult, RaceType, fetchResults, isIncomplete } from "@/lib/api/race
 import { divisionLabel, stageLabel } from "@/lib/utils/race-labels";
 import CarCell from "./CarCell";
 import RacerCell from "./RacerCell";
+import { inPack } from "@/lib/utils/packs";
 import { RankType, RacerType } from "@/lib/api/racers";
 import FinalRunoffNotice from "@/components/races/FinalRunoffNotice";
 import PublishRoundControl from "./PublishRoundControl";
@@ -20,9 +21,11 @@ interface LeaderboardProps {
   title?: string;
   // Inside a DivisionCard (#202): no box of its own, and nothing at all when empty.
   embedded?: boolean;
+  // Show only this pack's cars, keeping their places among all packs (#103).
+  packFilter?: string;
 }
 
-export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerType, showPublishControl = false, title, embedded = false }) => {
+export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerType, showPublishControl = false, title, embedded = false, packFilter = "" }) => {
   const [entries, setEntries] = React.useState<RaceResult[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -102,7 +105,8 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerT
           </tr>
         </thead>
         <tbody>
-            {entries.map((entry, idx) => {
+            {/* Place is worked out before filtering, so it never renumbers. */}
+            {entries.map((entry, idx) => ({ entry, idx })).filter(({ entry }) => inPack(entry, packFilter)).map(({ entry, idx }) => {
             const mine = isLoggedInCar(entry.carId, loggedInCarId);
             const incomplete = isIncomplete(entry);
             return (
@@ -115,6 +119,7 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerT
                   racerType={entry.racerType}
                   den={entry.den}
                   rank={entry.racerRank}
+                  pack={entry.pack}
                 />
                 <td className="py-2 px-2">
                   {entry.heatsRun === 0 ? "—" : entry.weightedTotal}
@@ -129,6 +134,7 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerT
             })}
         </tbody>
       </table>
+      {!entries.some(e => inPack(e, packFilter)) && <p className="mt-2 text-sm text-gray-600">No cars from this pack.</p>}
     </div>
   );
 };

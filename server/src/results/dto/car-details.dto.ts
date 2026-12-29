@@ -17,6 +17,14 @@ export class CarDetailsDto {
   @ApiProperty({ example: 'Den 5', required: false, nullable: true })
   den?: string | null;
 
+  @ApiProperty({
+    example: '380',
+    required: false,
+    nullable: true,
+    description: 'Only in a multi-pack event, which leaves out the den.',
+  })
+  pack?: string | null;
+
   @ApiProperty({ example: 'wolf', required: false, nullable: true })
   racerRank?: string | null;
 }

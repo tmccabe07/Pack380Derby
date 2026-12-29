@@ -3,6 +3,8 @@ import { useEffect, useId, useState } from "react";
 import Image from "next/image";
 import { CarInput, getCarImage } from "@/lib/api/cars";
 import { Racer } from "@/lib/api/racers";
+import { useEntrySettings } from "@/hooks/useEntrySettings";
+import { packLabel } from "@/lib/utils/packs";
 
 interface CarFormProps {
   car: CarInput;
@@ -26,6 +28,8 @@ export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSum
   }
 
   const [imagePreview, setImagePreview] = useState<string>(car.image || "");
+
+  const { multiPack } = useEntrySettings();
   const [imageError, setImageError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -194,7 +198,8 @@ export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSum
       {!hideRacerSummary && <div className="mb-4 p-3 bg-gray-50 border rounded">
         <div><span className="font-bold">Racer:</span> {racer.name}</div>
         <div><span className="font-bold">Rank:</span> {racer.rank}</div>
-        {racer.den && <div><span className="font-bold">Den:</span> {racer.den}</div>}
+        {multiPack && racer.pack && <div>{packLabel(racer.pack)}</div>}
+        {!multiPack && racer.den && <div><span className="font-bold">Den:</span> {racer.den}</div>}
       </div>}
       {hideSubmit ? (
         <div className="space-y-4">{fields}</div>

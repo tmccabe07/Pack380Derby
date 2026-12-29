@@ -8,9 +8,12 @@ import { RacerType } from "@/lib/api/racers";
 import RacerLoginSelect from "@/components/racers/RacerLoginSelect";
 import RacerDashboardDetails from "@/components/racers/RacerDashboardDetails";
 import TeamStandingsSection from "@/components/results/TeamStandingsSection";
+import PackFilter from "@/components/results/PackFilter";
+import { useState } from "react";
 
 export default function Home() {
   const { data, loading, refreshing, error, lastUpdated } = useDashboardData();
+  const [pack, setPack] = useState("");
 
   return (
     <Layout>
@@ -43,10 +46,11 @@ export default function Home() {
           </div>
 
           {/* One card of standings per division (#202) */}
+          <PackFilter value={pack} onChange={setPack} />
           <div className="space-y-6 mb-8">
-            <DivisionCard racerType={RacerType.CUB} />
-            <DivisionCard racerType={RacerType.SIBLING} />
-            <DivisionCard racerType={RacerType.ADULT} />
+            <DivisionCard racerType={RacerType.CUB} packFilter={pack} />
+            <DivisionCard racerType={RacerType.SIBLING} packFilter={pack} />
+            <DivisionCard racerType={RacerType.ADULT} packFilter={pack} />
           </div>
 
           {/* Den and rank standings (#108) */}

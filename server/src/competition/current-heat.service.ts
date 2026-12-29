@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { isMultiPack } from '../common/utils/packs';
 
 /** Same single row as the competition settings. */
 const CONFIG_ID = 1;
@@ -10,6 +11,8 @@ export interface CurrentHeatLane {
   carNumber: number;
   carName: string;
   racerName: string;
+  // Only in a multi-pack event.
+  pack?: string;
   // Place once the heat is scored, otherwise null.
   result: number | null;
 }
@@ -65,6 +68,7 @@ export class CurrentHeatService {
     raceId: number,
     heatId: number,
   ): Promise<CurrentHeat | null> {
+    const multiPack = await isMultiPack(this.prisma);
     const lanes = await this.prisma.heatLane.findMany({
       where: { raceId, heatId },
       include: {
@@ -73,7 +77,7 @@ export class CurrentHeatService {
           select: {
             carNumber: true,
             name: true,
-            racer: { select: { name: true } },
+            racer: { select: { name: true, pack: multiPack } },
           },
         },
       },
@@ -93,6 +97,7 @@ export class CurrentHeatService {
         carNumber: l.car.carNumber,
         carName: l.car.name,
         racerName: l.car.racer.name,
+        ...(l.car.racer.pack && { pack: l.car.racer.pack }),
         result: l.result,
       })),
     };

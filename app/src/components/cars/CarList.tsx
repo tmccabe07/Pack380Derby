@@ -5,12 +5,15 @@ import Link from "next/link";
 import { fetchCars, deleteCarById, Car} from "@/lib/api/cars";
 import { useAdmin } from "@/hooks/useAdmin";
 import CarCard from "./CarCard";
+import { useEntrySettings } from "@/hooks/useEntrySettings";
+import { packOptions } from "@/lib/utils/packs";
 import RacerFilterBar from "@/components/RacerFilterBar";
 import { denOptions, matchesRacerFilters, NO_FILTERS, RacerFilters } from "@/lib/utils/racer-filters";
 
 
 export default function CarList() {
   const { isAdmin } = useAdmin();
+  const { multiPack } = useEntrySettings();
   const [actionError, setActionError] = useState<string | null>(null);
   const [cars, setCars] = useState<Car[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -62,7 +65,7 @@ export default function CarList() {
 
   return (
     <div className="mt-6">
-      <RacerFilterBar filters={filters} onChange={setFilters} dens={dens} shown={visible.length} total={cars.length} />
+      <RacerFilterBar filters={filters} onChange={setFilters} dens={dens} packs={multiPack ? packOptions(cars.map((c) => c.racer ?? {})) : undefined} shown={visible.length} total={cars.length} />
       {actionError && <p role="alert" className="mb-2 text-sm text-red-600">{actionError}</p>}
       {visible.length === 0 && <p className="text-center text-gray-500">No cars match these filters.</p>}
       <ul className="space-y-2">
@@ -71,7 +74,7 @@ export default function CarList() {
             key={car.id}
             className="border p-4 rounded shadow-sm hover:shadow-md transition flex items-center justify-between gap-4"
           >
-            <div className="flex-1"><CarCard car={car} /></div>
+            <div className="flex-1"><CarCard car={car} showPack={multiPack} /></div>
             {/* Outside the card: the card is one big link. */}
             {isAdmin && (
               <div className="flex gap-2 shrink-0">

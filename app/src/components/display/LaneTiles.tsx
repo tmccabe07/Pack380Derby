@@ -1,7 +1,7 @@
 "use client";
 import React from "react";
 import { withEmptyLanes } from "@/lib/api/heats";
-import { DisplayHeat, ordinal, shortName } from "@/lib/display/nowRacing";
+import { DisplayHeat, ordinal, racerLine } from "@/lib/display/nowRacing";
 
 interface LaneTilesProps {
   heat: DisplayHeat;
@@ -44,7 +44,7 @@ export default function LaneTiles({ heat, usableLanes, photos }: LaneTilesProps)
               ) : null}
               <div className="text-[6vh] font-black leading-tight">#{entry.carNumber}</div>
               <div className="text-[3.5vh] font-bold leading-tight text-center truncate w-full">{entry.carName}</div>
-              <div className="text-[3.5vh] text-zinc-300 leading-tight text-center truncate w-full">{shortName(entry.racerName)}</div>
+              <div className="text-[3.5vh] text-zinc-300 leading-tight text-center truncate w-full">{racerLine(entry.racerName, entry.pack)}</div>
             </>
           ) : (
             <div className="flex-1 flex items-center text-[4vh] italic text-zinc-600">empty</div>

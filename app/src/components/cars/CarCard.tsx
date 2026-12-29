@@ -1,6 +1,8 @@
 interface CarCardProps {
   car: Car;
   onlyImage?: boolean;
+  // A multi-pack event shows the racer's pack (#103).
+  showPack?: boolean;
 }
 
 const IMAGE_DIMENSIONS = [640, 480].map(dim => dim * 0.5);
@@ -8,8 +10,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { Car, getCarImage } from "@/lib/api/cars";
 import { RankType } from "../../lib/api/racers";
+import { packLabel } from "@/lib/utils/packs";
 
-export default function CarCard({ car, onlyImage = false }: CarCardProps) {
+export default function CarCard({ car, onlyImage = false, showPack = false }: CarCardProps) {
   const racer = car.racer;
   const isCub = racer?.rank === RankType.Cub;
 
@@ -18,7 +21,8 @@ export default function CarCard({ car, onlyImage = false }: CarCardProps) {
       <span className="font-bold">Car #{car.carNumber}</span>
       {racer?.name && <div><span className="font-medium"></span> {racer.name}</div>}
       {racer?.rank && <div><span className="font-medium"></span> {racer.rank}</div>}
-      {isCub && racer?.den && <div><span className="font-medium"></span> {racer.den}</div>}
+      {showPack && racer?.pack && <div>{packLabel(racer.pack)}</div>}
+      {!showPack && isCub && racer?.den && <div><span className="font-medium"></span> {racer.den}</div>}
     </div>
   );
 

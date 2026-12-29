@@ -9,6 +9,7 @@ import { Leaderboard } from "@/components/results/Leaderboard";
 import BestOfTheRestSection from "@/components/results/BestOfTheRestSection";
 import PeoplesChoiceSection from "@/components/voting/PeoplesChoiceSection";
 import TeamStandingsSection from "@/components/results/TeamStandingsSection";
+import PackFilter from "@/components/results/PackFilter";
 
 const DIVISIONS = [RacerType.CUB, RacerType.SIBLING, RacerType.ADULT];
 
@@ -20,6 +21,7 @@ const DIVISIONS = [RacerType.CUB, RacerType.SIBLING, RacerType.ADULT];
 export default function ResultsPage() {
   const [rounds, setRounds] = useState<RoundPublication[] | null>(null);
   const [bestPublished, setBestPublished] = useState(false);
+  const [pack, setPack] = useState("");
 
   const refreshKey = useRefreshKey();
 
@@ -47,13 +49,14 @@ export default function ResultsPage() {
         {rounds !== null && publishedFinals.length === 0 && !bestPublished && (
           <p className="text-gray-600 mb-8">Race results will be posted here once the organizer publishes them.</p>
         )}
+        {(publishedFinals.length > 0 || bestPublished) && <PackFilter value={pack} onChange={setPack} />}
         {publishedFinals.map(d => (
           <div key={d} className="mb-8">
-            <Leaderboard raceType={RaceType.Final} racerType={d} />
+            <Leaderboard raceType={RaceType.Final} racerType={d} packFilter={pack} />
           </div>
         ))}
         <div className="mb-8">
-          <BestOfTheRestSection />
+          <BestOfTheRestSection packFilter={pack} />
         </div>
         {/* Den and rank standings, once the cub final is published (#108). */}
         {publishedFinals.includes(RacerType.CUB) && (

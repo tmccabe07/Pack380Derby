@@ -515,6 +515,7 @@ describe('RaceService.saveHeatResults (#88)', () => {
         ),
         update: jest.fn((args: unknown) => args),
       },
+      competitionConfig: { findUnique: jest.fn() },
       $transaction: transaction,
     };
     const service = new RaceService(

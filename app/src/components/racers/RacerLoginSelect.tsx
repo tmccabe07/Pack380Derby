@@ -4,9 +4,12 @@ import { Racer, searchRacers } from "@/lib/api/racers";
 import { fetchCars } from "@/lib/api/cars";
 import { state } from "@/lib/utils/state";
 import { isCub } from "@/lib/utils/race-labels";
+import { useEntrySettings } from "@/hooks/useEntrySettings";
+import { packLabel } from "@/lib/utils/packs";
 import { notifyLoggedInCarChanged } from "@/hooks/useLoggedInCarId";
 
 export default function RacerLoginSelect({ onChange }: { onChange?: (racer: Racer | null) => void }) {
+  const { multiPack } = useEntrySettings();
   const [search, setSearch] = useState("");
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<Racer[]>([]);
@@ -31,6 +34,10 @@ export default function RacerLoginSelect({ onChange }: { onChange?: (racer: Race
       setResults([]);
     }
   }, [search]);
+
+  // The pack or den after a cub's rank, so two scouts with one name can be told apart.
+  const group = (r: Racer) =>
+    multiPack ? (r.pack ? `, ${packLabel(r.pack)}` : "") : r.den ? `, Den: ${r.den}` : "";
 
   async function handleSelect(racer: Racer) {
     setSelected(racer);
@@ -63,7 +70,7 @@ export default function RacerLoginSelect({ onChange }: { onChange?: (racer: Race
       {selected ? (
         <div className="flex items-center justify-between">
           <div>
-            <span className="font-bold">Logged in as:</span> {selected.name}{isCub(selected) && ` (Rank: ${selected.rank}${selected.den ? `, Den: ${selected.den}` : ""})`}
+            <span className="font-bold">Logged in as:</span> {selected.name}{isCub(selected) && ` (Rank: ${selected.rank}${group(selected)})`}
           </div>
           <button className="ml-4 px-3 py-1 rounded bg-blue-600 text-white hover:bg-blue-700" onClick={handleChangeRacer}>
             Change Racer
@@ -89,7 +96,7 @@ export default function RacerLoginSelect({ onChange }: { onChange?: (racer: Race
                   className="p-2 cursor-pointer hover:bg-blue-100"
                   onClick={() => handleSelect(r)}
                 >
-                  {r.name}{isCub(r) && ` (Rank: ${r.rank}${r.den ? `, Den: ${r.den}` : ""})`}
+                  {r.name}{isCub(r) && ` (Rank: ${r.rank}${group(r)})`}
                 </li>
               ))}
             </ul>

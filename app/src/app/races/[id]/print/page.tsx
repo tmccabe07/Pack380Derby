@@ -5,6 +5,7 @@ import { fetchRaceById, fetchRacesByType, fetchHeatsForRace, Race, HeatLane, Rac
 import { withEmptyLanes } from "@/lib/api/heats";
 import { heatLabel, raceTitle, roundNumber } from "@/lib/utils/race-labels";
 import { useUsableLanes } from "@/hooks/useUsableLanes";
+import { packLabel } from "@/lib/utils/packs";
 // import { useParams } from "next/navigation";
 
 export default function RacePrintPage({ params }: { params: Promise<{ id: string }> }) {
@@ -59,6 +60,9 @@ export default function RacePrintPage({ params }: { params: Promise<{ id: string
   if (error) return <div className="p-8 text-center text-red-600">{error}</div>;
   if (!race) return <div className="p-8 text-center">Race not found.</div>;
 
+  // The server sends packs only in a multi-pack event (#103).
+  const showPack = Object.values(heatsByRank).some(heats => Object.values(heats).some(lanes => lanes.some(l => l.car?.racer?.pack)));
+
   return (
     <div className="print-bg-white print:text-black p-8" style={{ fontFamily: 'sans-serif' }}>
       <h1 className="text-3xl font-bold mb-4">Heats for Race #{race.id} - {raceTitle(race, round)}</h1>
@@ -83,6 +87,7 @@ export default function RacePrintPage({ params }: { params: Promise<{ id: string
                       <th className="py-2 px-4 border-b border-gray-300">Car ID</th>
                       <th className="py-2 px-4 border-b border-gray-300">Car Name</th>
                       <th className="py-2 px-4 border-b border-gray-300">Racer Name</th>
+                      {showPack && <th className="py-2 px-4 border-b border-gray-300">Pack</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -95,9 +100,10 @@ export default function RacePrintPage({ params }: { params: Promise<{ id: string
                             <td className="py-2 px-4 border-b border-gray-200">{entry.car?.carNumber ?? entry.carId}</td>
                             <td className="py-2 px-4 border-b border-gray-200">{entry.car?.name || ""}</td>
                             <td className="py-2 px-4 border-b border-gray-200">{entry.car?.racer?.name || ""}</td>
+                            {showPack && <td className="py-2 px-4 border-b border-gray-200">{packLabel(entry.car?.racer?.pack)}</td>}
                           </>
                         ) : (
-                          <td className="py-2 px-4 border-b border-gray-200 italic" colSpan={3}>empty</td>
+                          <td className="py-2 px-4 border-b border-gray-200 italic" colSpan={showPack ? 4 : 3}>empty</td>
                         )}
                       </tr>
                     ))}

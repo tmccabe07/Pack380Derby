@@ -11,7 +11,7 @@ import {
   ordinal,
   sameHeat,
   shortName,
-  standingsRows,
+  standingsRows, racerLine
 } from "../nowRacing";
 import { RaceResult, RaceType } from "@/lib/api/races";
 import { RankType } from "@/lib/api/racers";
@@ -243,5 +243,12 @@ describe("betweenRoundsSlide with den and rank standings", () => {
   it("shows only photos when there is nothing else to show", () => {
     expect(slides(3, 2, [])).toEqual([0, 1, 0]);
     expect(slides(1, 0, [])).toEqual(["waiting"]);
+  });
+});
+
+describe("racerLine", () => {
+  it("adds the pack only when there is one", () => {
+    expect(racerLine("Timmy Johnson", "12")).toBe("Timmy J. · Pack 12");
+    expect(racerLine("Timmy Johnson")).toBe("Timmy J.");
   });
 });

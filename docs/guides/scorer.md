@@ -2,7 +2,7 @@
 
 **App address:** ____________________  **Password:** the organizer password, from the admin.
 
-> **Don't delete races or create new ones.** You only enter places.
+> **Don't create or delete races.** The organizer does that. You enter places, publish rounds and print the announcer sheet.
 
 ## Start
 
@@ -17,7 +17,26 @@
 3. Click **Save and next heat** (or press Enter).
 4. The next heat opens and the projector follows. Repeat.
 
-The last heat shows **Save Heat** instead. **All heats in this stage are scored** means you're done: tell the organizer.
+The last heat shows **Save Heat** instead. **All heats in this stage are scored** means the round is done: **tell the organizer**, who creates the next round or any run-off.
+
+## Publish results
+
+Publishing shows results on families' phones **right away**.
+
+1. Click **Publish Results** in the menu.
+2. **Semifinal:** publish it for that division as soon as it's done.
+3. **Final:** publish **after the awards**, so no one sees the winners early.
+
+If the app refuses, a heat is unscored or a run-off is needed: tell the organizer. The organizer handles Best of the Rest and People's Choice.
+
+## Announcer sheet
+
+When the organizer says results are final:
+
+1. On **Publish Results**, click **Print Announcer Sheet**, then **Print**.
+2. Hand it to whoever is announcing. Tell them **not to read anything marked TIED or "No result yet"**.
+
+Finals show **provisional, not published** until you publish them; that's expected. If a result changes, reload, print again and throw the old sheet away.
 
 ## If something goes wrong
 

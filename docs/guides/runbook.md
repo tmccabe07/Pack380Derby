@@ -16,15 +16,27 @@ For the organizer and the app admin. Only the admin runs server commands.
 
 1. Set up the track, the projector ([display](display.md)) and the video camera for the finish.
 2. Check in racers ([check-in](check-in.md)). Confirm the lanes still match the track.
-3. **Close check-in.** Then **Races** → **+ Create Race**: Preliminary, one division at a time (cub, sibling, adult), **Lane rotation**, 3 rounds.
+3. **Close check-in.** Then **Races** → **+ Create Race**: Preliminary, one division at a time (cub, sibling, adult), **Lane rotation**, 3 rounds (see Preliminary options below).
 4. On each round's race page, **Print Heat Sheets** for the [backup scorer](backup-scorer.md).
 5. Race and score ([scorer](scorer.md)).
-6. Create the **semifinal**, race it, then the **final**, for each division. Print sheets each time.
-7. **Publish Results**: publish each semifinal and final, then Best of the Rest. Publish People's Choice on **Voting Results**.
-8. Print the [announcer sheet](announcer.md).
+6. Create the **semifinal**, race it, then the **final**, for each division. Print sheets each time. The [scorer](scorer.md) publishes each semifinal.
+7. Settle any ties (below). The scorer then prints the announcer sheet.
+8. After the awards, the scorer publishes the finals. You publish **Best of the Rest** on **Publish Results** and **People's Choice** on **Voting Results**.
 9. **Backup** → **Download backup**. Keep it private: it has real names.
 
 Download a backup after each stage as well.
+
+## Preliminary options
+
+**Create Race** offers two kinds of **Lane assignment**:
+
+| | Lane rotation (use this) | Random |
+|---|---|---|
+| What you get | All rounds at once (3 by default) | One shuffled round |
+| Lanes | A car doesn't repeat a lane, as long as there are no more rounds than usable lanes | By chance, so a car may get the same lane again |
+| Use it when | For the real event: it is fairer across lanes | You want a single quick round |
+
+With rotation, each round appears as its own race. To start over, delete that division's preliminary races first; only do this before any heat is scored.
 
 ## Late entry
 

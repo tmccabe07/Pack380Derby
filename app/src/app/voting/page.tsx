@@ -122,11 +122,17 @@ export default function VotingPage() {
       <Link href="/voting/results" className="text-blue-600 hover:underline">📊 Voting Results (organizer)</Link>
     </div>
   );
+  const howToVote = (
+    <div className="text-right">
+      <Link href="/help/voting" className="text-blue-600 hover:underline">❓ How to vote</Link>
+    </div>
+  );
   const voterPicker = <RacerLoginSelect onChange={racer => setSessionRacer(racer)} />;
   if (!sessionRacer?.id) {
     return (
       <Layout>
         {organizerLink}
+        {howToVote}
         {voterPicker}
         <div className="text-center text-red-600 text-xl font-bold">Choose your name above before voting.</div>
       </Layout>
@@ -136,6 +142,7 @@ export default function VotingPage() {
     return (
       <Layout>
         {organizerLink}
+        {howToVote}
         {voterPicker}
         <div className="text-center text-green-600 text-xl font-bold">Thank you for voting, {sessionRacer.name}! To vote as someone else, choose Change Racer above.</div>
       </Layout>
@@ -145,6 +152,7 @@ export default function VotingPage() {
   return (
     <Layout>
       {organizerLink}
+      {howToVote}
       {voterPicker}
       <h1 className="text-3xl font-bold mb-2">Vote for...</h1>
       <p className="mb-6 text-gray-600">

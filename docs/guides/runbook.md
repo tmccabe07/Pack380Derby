@@ -20,7 +20,7 @@ For the organizer and the app admin. Only the admin runs server commands.
 4. On each round's race page, **Print Heat Sheets** for the [backup scorer](backup-scorer.md).
 5. Race and score ([scorer](scorer.md)).
 6. Create the **semifinal**, race it, then the **final**, for each division. Print sheets each time. The [scorer](scorer.md) publishes each semifinal.
-7. Settle any ties (below). The scorer then prints the announcer sheet.
+7. Close voting and set the People's Choice winners ([Voting](voting.md) is the families' page; see Voting below). Settle any ties. The scorer then prints the announcer sheet.
 8. After the awards, the scorer publishes the finals. You publish **Best of the Rest** on **Publish Results** and **People's Choice** on **Voting Results**.
 9. **Backup** → **Download backup**. Keep it private: it has real names.
 
@@ -54,7 +54,18 @@ Then reprint the heat sheets.
 - **Tie for the last place to advance:** creating the semifinal or final makes a **dead heat** instead. Race and score it, then create the same stage again.
 - **Tie in the final:** a notice appears on the final. Click **Create run-off**, race and score it. Run-offs repeat until no tie is left.
 - **Tie in Best of the Rest:** on **Publish Results**, click **Choose as winner**.
-- **Tie in People's Choice:** on **Voting Results**, use **Override winner**.
+- **Tie in People's Choice:** see Voting below.
+
+## Voting
+
+Families vote from their phones with the participant password; point them to [How to vote](voting.md). One phone can be shared.
+
+1. **Before the event:** add the categories on the **Competition** page. Check that every adult who should vote is registered as a racer.
+2. **Cutoff:** announce when voting ends. **The app does not close voting**, so votes made later still count.
+3. **At the cutoff:** open **Voting Results** (reload to update). For each category, choose the winning car under **Override winner** and click **Set winner**, even if there is no tie. This locks it, so late votes can't change what was announced.
+4. **After the awards:** click **Publish winner to Results** for each category.
+
+A **Tie for first** label means you decide the winner before step 3.
 
 ## Finish line
 

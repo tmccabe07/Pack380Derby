@@ -4,7 +4,7 @@ import { guideHref, guideSlugs, INDEX_SLUG, renderGuide } from "@/lib/guides";
 describe("race-day guides", () => {
   it("has a page for every role and the runbook", () => {
     expect(guideSlugs().sort()).toEqual([
-      "backup-scorer", "check-in", "display", "runbook", "scorer",
+      "backup-scorer", "check-in", "display", "runbook", "scorer", "voting",
     ]);
   });
 

@@ -64,7 +64,7 @@ test('participants do not see organizer controls', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Create Racer/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Competition/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Registration/ })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /Help/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Help/ })).toHaveAttribute('href', '/help/voting');
   await expect(page.getByText('ADMIN', { exact: true })).toHaveCount(0);
 });
 

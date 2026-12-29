@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { ValidationPipe, Logger } from '@nestjs/common';
@@ -17,10 +18,14 @@ async function bootstrap() {
       }
     : undefined;
 
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ['log', 'error', 'warn', 'debug', 'verbose'],
     ...(httpsOptions && { httpsOptions }),
   });
+
+  // Car photos are sent as base64 inside the JSON, which can exceed Express's
+  // 100 KB default and fail the save with "request entity too large".
+  app.useBodyParser('json', { limit: '2mb' });
 
   // CORS stays open: the API is authorized by a bearer token the app adds to
   // each request, not by cookies, so other sites can't call it as the user.

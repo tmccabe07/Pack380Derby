@@ -64,6 +64,7 @@ test('participants do not see organizer controls', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Create Racer/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Competition/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Registration/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Help/ })).toHaveCount(0);
   await expect(page.getByText('ADMIN', { exact: true })).toHaveCount(0);
 });
 
@@ -86,6 +87,10 @@ test('organizers see organizer controls', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Create Racer/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Competition/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Registration/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Help/ })).toHaveAttribute(
+    'href',
+    /\/docs\/guides$/,
+  );
 });
 
 test('the organizer password is not kept after the tab closes', async ({

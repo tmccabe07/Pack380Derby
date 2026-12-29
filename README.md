@@ -1,6 +1,8 @@
 # Pack380Derby
 Cub Scouts Pack 380 Pinewood Derby application
 
+To make a change, start with [CONTRIBUTING.md](./CONTRIBUTING.md). Race-day instructions are in [docs/guides](./docs/guides/README.md).
+
 ## Infrastructure
 
 Copy `iac/terraform.tfvars.example` to `iac/terraform.tfvars` and replace the

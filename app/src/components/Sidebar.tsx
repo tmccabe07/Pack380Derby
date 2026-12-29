@@ -40,6 +40,8 @@ export default function Sidebar() {
           <Link href="/races" className="hover:underline">🏁 Races</Link>
           <Link href="/voting" className="hover:underline">🗳️ Voting</Link>
           <Link href="/results" className="hover:underline">🏆 Results</Link>
+          {/* The guides from docs/guides (#100). Families only need the voting one. */}
+          <Link href={isAdmin ? "/help" : "/help/voting"} className="hover:underline">❓ Help</Link>
           {isAdmin && (
             <>
               <hr className="my-4" />

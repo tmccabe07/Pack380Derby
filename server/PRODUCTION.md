@@ -6,18 +6,31 @@ This guide explains how to run the Pinewood Derby server as a background process
 
 ## Prerequisites
 
-1. Build the application:
+Run these from `server/`.
+
+1. Create `prod.env` with `DATABASE_URL`, `API_BEARER_TOKEN` and `ORGANIZER_TOKEN` (see [SETUP_AUTHENTICATION.md](../SETUP_AUTHENTICATION.md)). For HTTPS, set `USE_SSL=true` and put `derby.key` and `derby.crt` in `server/`.
+
+2. Install, generate the database client and build:
    ```bash
+   npm ci
+   npx prisma generate
    npm run build
    ```
 
-2. Set up your production environment file (`prod.env`) with necessary environment variables.
+3. Back up the database, then apply new migrations:
+   ```bash
+   npx dotenv -e prod.env -- npx prisma migrate deploy
+   ```
+
+> **Never run `npm run db:migrate` in production.** It runs `prisma migrate dev`, which is for development and can offer to reset the database, erasing its data.
 
 ## PM2 Commands
 
 ### Start the server in background
+PM2 does not read `prod.env` by itself, so load it when starting:
+
 ```bash
-npm run pm2:start
+npx dotenv -e prod.env -- npm run pm2:start
 ```
 
 This starts the server as a daemon process that:
@@ -44,6 +57,12 @@ npm run pm2:status
 ### Restart the server
 ```bash
 npm run pm2:restart
+```
+
+A plain restart keeps the old settings. After changing `prod.env`:
+
+```bash
+npx dotenv -e prod.env -- npm run pm2:restart -- --update-env
 ```
 
 ### Stop the server
@@ -123,8 +142,11 @@ If you prefer not to use PM2, you can run the server directly:
 
 ### Using nohup (Linux/Mac)
 ```bash
-nohup node dist/src/main.js > logs/server.log 2>&1 &
+mkdir -p logs
+nohup npm run start:prod > logs/server.log 2>&1 &
 ```
+
+`start:prod` loads `prod.env`.
 
 ### Using Windows Service
 
@@ -138,8 +160,9 @@ npm install -g node-windows
 
 - [ ] Build the application: `npm run build`
 - [ ] Configure `prod.env` with production settings
-- [ ] Ensure database is migrated: `npm run db:migrate`
-- [ ] Start with PM2: `npm run pm2:start`
+- [ ] Back up the database
+- [ ] Apply migrations: `npx dotenv -e prod.env -- npx prisma migrate deploy`
+- [ ] Start with PM2: `npx dotenv -e prod.env -- npm run pm2:start`
 - [ ] Verify server is running: `npm run pm2:status`
 - [ ] Check logs: `npm run pm2:logs`
 - [ ] Set up auto-restart on reboot: `pm2 startup && pm2 save`

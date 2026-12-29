@@ -77,6 +77,10 @@ test('clearing a name asks first and says how many votes go with it', async ({ p
   expect(messages[0]).toContain('3 votes');
   expect(requests).toEqual([]); // cancelled: nothing deleted
 
+  // The page then reloads the list and resets the form. Wait for that, or it
+  // can overwrite the next fill and leave nothing to delete.
+  await expect(page.getByPlaceholder('Category Name').first()).toHaveValue('Coolest Car');
+
   // Accepting deletes it.
   page.removeAllListeners('dialog');
   page.on('dialog', (dialog) => dialog.accept());

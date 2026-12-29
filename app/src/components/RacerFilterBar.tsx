@@ -1,12 +1,15 @@
 "use client";
 
 import { RacerType } from "@/lib/api/racers";
+import { packLabel } from "@/lib/utils/packs";
 import { changeFilter, hasFilters, NO_FILTERS, ranksForDivision, RacerFilters } from "@/lib/utils/racer-filters";
 
 interface Props {
   filters: RacerFilters;
   onChange: (filters: RacerFilters) => void;
   dens: string[];
+  /** Given in a multi-pack event, where it replaces the den dropdown (#103). */
+  packs?: string[];
   /** How many items match, shown so a volunteer can see the filter working. */
   shown: number;
   total: number;
@@ -15,7 +18,7 @@ interface Props {
 const select = "border p-2 rounded";
 
 /** Division, rank and den dropdowns shared by the racer and car lists (#94). */
-export default function RacerFilterBar({ filters, onChange, dens, shown, total }: Props) {
+export default function RacerFilterBar({ filters, onChange, dens, packs, shown, total }: Props) {
   const set = (key: keyof RacerFilters) => (e: React.ChangeEvent<HTMLSelectElement>) =>
     onChange(changeFilter(filters, key, e.target.value));
 
@@ -33,6 +36,14 @@ export default function RacerFilterBar({ filters, onChange, dens, shown, total }
           <option key={r} value={r}>{r}</option>
         ))}
       </select>
+      {packs ? (
+        <select aria-label="Pack" value={filters.pack ?? ""} onChange={set("pack")} className={select}>
+          <option value="">All packs</option>
+          {packs.map((p) => (
+            <option key={p} value={p}>{packLabel(p)}</option>
+          ))}
+        </select>
+      ) : (
       <select aria-label="Den" value={filters.den} onChange={set("den")} className={select}>
         <option value="">All dens</option>
         {/* Keep a den chosen earlier visible even if a new name search no longer has it. */}
@@ -41,6 +52,7 @@ export default function RacerFilterBar({ filters, onChange, dens, shown, total }
           <option key={d} value={d}>{d}</option>
         ))}
       </select>
+      )}
       {hasFilters(filters) && (
         <>
           <span className="text-sm text-gray-600">Showing {shown} of {total}</span>

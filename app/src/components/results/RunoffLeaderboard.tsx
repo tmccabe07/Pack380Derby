@@ -17,13 +17,14 @@ import { formatPlace } from "@/lib/api/heats";
 import { isLoggedInCar, useLoggedInCarId } from "@/hooks/useLoggedInCarId";
 import CarCell from "./CarCell";
 import RacerCell from "./RacerCell";
+import { inPack } from "@/lib/utils/packs";
 
 /**
  * A division's final run-off results (#87), shown inside its DivisionCard. Each run-off heat is shown on its
  * own with the places it decides, because every heat has its own winner: a
  * single 1-to-N ranking across heats would mean nothing.
  */
-export const RunoffLeaderboard: React.FC<{ racerType: RacerType }> = ({ racerType }) => {
+export const RunoffLeaderboard: React.FC<{ racerType: RacerType; packFilter?: string }> = ({ racerType, packFilter = "" }) => {
   const [groups, setGroups] = React.useState<RunoffHeatResults[]>([]);
   // Den and rank come from the final, which every run-off car raced in.
   const [finalists, setFinalists] = React.useState<Map<number, RaceResult>>(new Map());
@@ -78,6 +79,10 @@ export const RunoffLeaderboard: React.FC<{ racerType: RacerType }> = ({ racerTyp
   if (loading) return null;
   if (error && !groups.length) return <div className="text-red-600">{error}</div>;
   if (!groups.length) return null;
+  const shown = groups
+    .map(group => ({ ...group, lanes: group.lanes.filter(l => inPack({ pack: l.car?.racer?.pack }, packFilter)) }))
+    .filter(group => group.lanes.length > 0);
+  if (!shown.length) return null;
 
   return (
     <div className="border-t py-4 first:border-t-0 first:pt-0" data-testid="runoff-leaderboard">
@@ -92,7 +97,7 @@ export const RunoffLeaderboard: React.FC<{ racerType: RacerType }> = ({ racerTyp
           </tr>
         </thead>
         <tbody>
-          {groups.map(group =>
+          {shown.map(group =>
             group.lanes.map((lane, idx) => {
               const mine = isLoggedInCar(lane.carId, loggedInCarId);
               return (
@@ -112,6 +117,7 @@ export const RunoffLeaderboard: React.FC<{ racerType: RacerType }> = ({ racerTyp
                     racerType={racerType}
                     den={finalists.get(lane.carId)?.den}
                     rank={finalists.get(lane.carId)?.racerRank}
+                    pack={lane.car?.racer?.pack}
                   />
                   <td className="py-2 px-2">{formatPlace(lane.result)}</td>
                 </tr>

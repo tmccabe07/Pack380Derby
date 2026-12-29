@@ -4,11 +4,12 @@ import { Car, fetchCarsByRacerType, getCarImage } from "@/lib/api/cars";
 import { RacerType } from "@/lib/api/racers";
 import { fetchResultsByRacerType, RaceResult, RaceType, RACE_TYPE_LABELS } from "@/lib/api/races";
 import { divisionLabel } from "@/lib/utils/race-labels";
-import { betweenRoundsSlide, DisplayHeat, InfoSlide, ordinal, shortName, standingsRows } from "@/lib/display/nowRacing";
+import { betweenRoundsSlide, DisplayHeat, InfoSlide, ordinal, racerLine, standingsRows } from "@/lib/display/nowRacing";
 import { fetchTeamStandings, TeamStandings } from "@/lib/api/results";
 import TeamStandingsSlide from "./TeamStandingsSlide";
 import { isPublishableStage } from "@/lib/api/publication";
 import { logger } from "@/lib/utils/log";
+import { useEntrySettings } from "@/hooks/useEntrySettings";
 
 /** How long each standings or photo slide stays up between rounds. */
 export const SLIDE_MS = 8000;
@@ -29,6 +30,7 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
   const [slide, setSlide] = useState(0);
   const [teams, setTeams] = useState<TeamStandings | null>(null);
   const { raceType, racerType } = heat;
+  const { multiPack } = useEntrySettings();
 
   // Standings are reloaded on every slide, so publishing a round shows its
   // standings within one slide (#97).
@@ -121,7 +123,7 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={getCarImage(car.image)} alt={car.name} className="max-h-[70%] max-w-[80vw] object-contain rounded-[1vw]" />
       <div className="mt-[2vh] text-[6vh] font-black">#{car.carNumber} {car.name}</div>
-      <div className="text-[4vh] text-zinc-300">{shortName(car.racer?.name)}</div>
+      <div className="text-[4vh] text-zinc-300">{racerLine(car.racer?.name, multiPack ? car.racer?.pack : null)}</div>
       {caption}
     </div>
   );

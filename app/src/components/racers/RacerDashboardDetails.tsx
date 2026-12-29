@@ -4,6 +4,8 @@ import { useLoggedInRacer } from "@/hooks/useLoggedInCarId";
 import { Car } from "@/lib/api/cars";
 import { Racer } from "@/lib/api/racers";
 import CarCard from "@/components/cars/CarCard";
+import { useEntrySettings } from "@/hooks/useEntrySettings";
+import { packLabel } from "@/lib/utils/packs";
 import CarHeatResults from "@/components/cars/CarHeatResults";
 
 export default function RacerDashboardDetails() {
@@ -13,6 +15,7 @@ export default function RacerDashboardDetails() {
 }
 
 function RacerDetails({ racer }: { racer: Racer }) {
+  const { multiPack } = useEntrySettings();
   const [car, setCar] = useState<Car | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +47,8 @@ function RacerDetails({ racer }: { racer: Racer }) {
       <div className="mb-4 p-4 border rounded bg-white">
         <div><span className="font-bold">Name:</span> {racer.name}</div>
         <div><span className="font-bold">Rank:</span> {racer.rank}</div>
-        {racer.den && <div><span className="font-bold">Den:</span> {racer.den}</div>}
+        {multiPack && racer.pack && <div>{packLabel(racer.pack)}</div>}
+        {!multiPack && racer.den && <div><span className="font-bold">Den:</span> {racer.den}</div>}
       </div>
       {loading ? (
         <div className="text-gray-500">Loading car...</div>
@@ -54,7 +58,7 @@ function RacerDetails({ racer }: { racer: Racer }) {
         <>
           <div className="mb-4">
             <h3 className="font-semibold text-lg mb-2">Car</h3>
-            <CarCard car={car} />
+            <CarCard car={car} showPack={multiPack} />
           </div>
           <div className="mb-4">
             <h3 className="font-semibold text-lg mb-2">Upcoming & Completed Heats</h3>

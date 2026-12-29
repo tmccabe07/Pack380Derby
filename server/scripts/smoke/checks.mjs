@@ -267,6 +267,11 @@ export async function runChecks(base, tokens, { sql, script }) {
     [201, '12'],
   );
   await call('DELETE', `/api/racer/${visiting.json?.id}`);
+  check(
+    'multi-pack: den standings are left out',
+    (await call('GET', '/api/results/dens')).json?.dens,
+    [],
+  );
   await setMultiPack(false);
 
   const racers = (await call('GET', '/api/racer')).json.filter((r) =>

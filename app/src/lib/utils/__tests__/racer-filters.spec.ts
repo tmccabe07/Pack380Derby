@@ -93,3 +93,16 @@ describe("changeFilter", () => {
     expect(changeFilter({ division: "", rank: "tiger", den: "" }, "division", "cub").rank).toBe("tiger");
   });
 });
+
+describe("pack filter (#103)", () => {
+  const racer = { name: "A", racerType: RacerType.CUB, rank: RankType.Wolf, pack: "12" };
+
+  it("keeps only the chosen pack", () => {
+    expect(matchesRacerFilters(racer, { ...NO_FILTERS, pack: "12" })).toBe(true);
+    expect(matchesRacerFilters(racer, { ...NO_FILTERS, pack: "380" })).toBe(false);
+  });
+
+  it("is cleared when the rank changes", () => {
+    expect(changeFilter({ ...NO_FILTERS, pack: "12" }, "rank", "bear").pack).toBe("");
+  });
+});

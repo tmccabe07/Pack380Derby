@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { fetchBestOfTheRestResults, ResultItem } from "@/lib/api/results";
 import { fetchBestOfTheRestPublished, setBestOfTheRestWinner } from "@/lib/api/publication";
 import { RankType } from "@/lib/api/racers";
+import { inPack, packLabel } from "@/lib/utils/packs";
 import PublishBestOfTheRestControl from "./PublishBestOfTheRestControl";
 
 // Best of the Rest is only awarded within the Cub Scout ranks. There is no trophy
@@ -21,9 +22,10 @@ interface BestOfTheRestSectionProps {
   // Organizer screen: always show the results, with the Publish button.
   // Otherwise the section renders nothing until Best of the Rest is published (#97).
   showPublishControl?: boolean;
+  packFilter?: string;
 }
 
-export default function BestOfTheRestSection({ showPublishControl = false }: BestOfTheRestSectionProps) {
+export default function BestOfTheRestSection({ showPublishControl = false, packFilter = "" }: BestOfTheRestSectionProps) {
   const [published, setPublished] = useState<boolean | null>(null);
   const [results, setResults] = useState<Record<string, ResultItem[]>>({});
   const [loading, setLoading] = useState(true);
@@ -99,7 +101,7 @@ export default function BestOfTheRestSection({ showPublishControl = false }: Bes
           {Object.entries(results).map(([rank, items]) => (
             <div key={rank} className="rounded-xl border border-gray-200 bg-white/70 backdrop-blur p-6 shadow-sm">
               <h3 className="text-2xl font-semibold mb-4">{rank} Results</h3>
-              {items.length === 0 ? (
+              {!items.some(i => inPack(i, packFilter)) ? (
                 <div className="text-gray-500">No results.</div>
               ) : (
                 <table className="min-w-full text-sm">
@@ -112,7 +114,7 @@ export default function BestOfTheRestSection({ showPublishControl = false }: Bes
                     </tr>
                   </thead>
                   <tbody>
-                    {items.map((result: ResultItem, idx: number) => (
+                    {items.filter(i => inPack(i, packFilter)).map((result: ResultItem, idx: number) => (
                       <tr key={result.carId || idx} className="border-t">
                         <td className="py-2 px-2">{result.place ?? 1}</td>
                         <td className="py-2 px-2">
@@ -124,6 +126,7 @@ export default function BestOfTheRestSection({ showPublishControl = false }: Bes
                           <a href={`/racers/${result.racerId}`} className="text-blue-600 hover:underline">
                             {result.racerName || result.racerId}
                           </a>
+                          {result.pack && <span className="ml-2 text-xs text-gray-500">({packLabel(result.pack)})</span>}
                         </td>
                         {items.length > 1 && (
                           <td className="py-2 px-2" data-testid={`tie-${rank}-${result.carId}`}>

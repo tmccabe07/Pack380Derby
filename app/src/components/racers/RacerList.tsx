@@ -5,6 +5,8 @@ import { fetchRacers, Racer, searchRacers } from "@/lib/api/racers";
 import RacerCard from "@/components/racers/RacerCard";
 import { RankType } from "@/lib/api/racers";
 import RacerFilterBar from "@/components/RacerFilterBar";
+import { useEntrySettings } from "@/hooks/useEntrySettings";
+import { usePackOptions } from "@/hooks/usePackOptions";
 import { denOptions, matchesRacerFilters, NO_FILTERS, RacerFilters } from "@/lib/utils/racer-filters";
 
 // Parent component: only input re-renders; results handled by child
@@ -12,6 +14,9 @@ export default function RacerList() {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<RacerFilters>(NO_FILTERS);
   const [counts, setCounts] = useState({ shown: 0, total: 0, dens: [] as string[] });
+
+  const { multiPack } = useEntrySettings();
+  const packs = usePackOptions();
 
   function handleSearch(e: React.ChangeEvent<HTMLInputElement>) {
     setSearch(e.target.value);
@@ -29,8 +34,8 @@ export default function RacerList() {
           className="border p-2 rounded w-64"
         />
       </div>
-      <RacerFilterBar filters={filters} onChange={setFilters} dens={counts.dens} shown={counts.shown} total={counts.total} />
-      <RacerResults search={search} filters={filters} onCounts={setCounts} />
+      <RacerFilterBar filters={filters} onChange={setFilters} dens={counts.dens} packs={multiPack ? packs : undefined} shown={counts.shown} total={counts.total} />
+      <RacerResults search={search} filters={filters} multiPack={multiPack} onCounts={setCounts} />
     </div>
   );
 }
@@ -39,10 +44,12 @@ export default function RacerList() {
 const RacerResults = memo(function RacerResults({
   search,
   filters,
+  multiPack,
   onCounts,
 }: {
   search: string;
   filters: RacerFilters;
+  multiPack: boolean;
   onCounts: (c: { shown: number; total: number; dens: string[] }) => void;
 }) {
   const [racers, setRacers] = useState<Racer[]>([]);
@@ -130,6 +137,7 @@ const RacerResults = memo(function RacerResults({
             rank: racer.rank ?? RankType.Lion,
             den: racer.den ?? "",
           }}
+          showPack={multiPack}
         />
       ))}
     </div>

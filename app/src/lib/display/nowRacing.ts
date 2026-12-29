@@ -1,3 +1,4 @@
+import { packLabel } from "../utils/packs";
 import type { CurrentHeat } from "@/lib/api/heats";
 import { isIncomplete, type HeatLane, type RaceResult } from "@/lib/api/races";
 import { divisionLabel, heatLabel, stageLabel } from "@/lib/utils/race-labels";
@@ -16,6 +17,8 @@ export interface DisplayLane {
   carNumber: number;
   carName: string;
   racerName: string;
+  // Only in a multi-pack event (#103).
+  pack?: string;
   // Place once the heat is scored, otherwise null.
   result: number | null;
 }
@@ -38,6 +41,11 @@ export function shortName(fullName: string | null | undefined): string {
   if (parts.length === 1) return parts[0];
   const first = parts.slice(0, -1).join(" ");
   return `${first} ${parts[parts.length - 1][0].toUpperCase()}.`;
+}
+
+/** The racer line on a display: "Timmy J.", with the pack in a multi-pack event. */
+export function racerLine(fullName: string | null | undefined, pack?: string | null): string {
+  return [shortName(fullName), packLabel(pack)].filter(Boolean).join(" · ");
 }
 
 /** 1 -> "1st", 2 -> "2nd", 3 -> "3rd", 4 -> "4th"... */
@@ -89,6 +97,7 @@ export function fromHeatLanes(lanes: HeatLane[]): DisplayHeat | null {
         carNumber: l.car?.carNumber ?? l.carId,
         carName: l.car?.name ?? "",
         racerName: l.car?.racer?.name ?? "",
+        ...(l.car?.racer?.pack && { pack: l.car.racer.pack }),
         result: typeof l.result === "number" && l.result > 0 ? l.result : null,
       })),
   };
@@ -172,7 +181,7 @@ export function standingsRows(
       carId: Number(r.carId),
       carNumber: car?.carNumber ?? r.carNumber ?? null,
       carName: car?.name ?? r.carName ?? "",
-      racerName: shortName(car?.racerName ?? r.racerName),
+      racerName: racerLine(car?.racerName ?? r.racerName, r.pack),
     };
   });
 }

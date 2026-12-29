@@ -1,6 +1,7 @@
 import { RaceResult } from "./api/races";
 import { ResultItem } from "./api/results";
 import { CategoryResult } from "./api/voting";
+import { packLabel } from "./utils/packs";
 
 /**
  * Turns the same API data the results pages use into the lines of the
@@ -10,6 +11,14 @@ import { CategoryResult } from "./api/voting";
 export interface AnnouncedCar {
   carName: string;
   racerName: string;
+  // Only in a multi-pack event (#103).
+  pack?: string | null;
+}
+
+/** "Car (Racer)", with the pack after the name in a multi-pack event. */
+export function announcedName({ carName, racerName, pack }: AnnouncedCar): string {
+  const who = [racerName, packLabel(pack)].filter(Boolean).join(", ");
+  return who ? `${carName} (${who})` : carName;
 }
 
 export interface FinalPlaceLine extends AnnouncedCar {
@@ -25,6 +34,7 @@ export function finalPlaceLines(results: RaceResult[]): FinalPlaceLine[] {
     place: placeOf(r, idx),
     carName: r.carName ?? String(r.carNumber ?? r.carId),
     racerName: r.racerName ?? "",
+    ...(r.pack && { pack: r.pack }),
     tied: results.some((o, j) => j !== idx && placeOf(o, j) === placeOf(r, idx)),
   }));
 }
@@ -40,6 +50,7 @@ export function bestOfTheRestStatus(items: ResultItem[]): AwardStatus {
   const named = (i: ResultItem): AnnouncedCar => ({
     carName: i.carName ?? String(i.carNumber ?? i.carId),
     racerName: i.racerName ?? "",
+    ...(i.pack && { pack: i.pack }),
   });
   if (items.length === 0) return { kind: "none" };
   if (items.length === 1) return { kind: "winner", car: named(items[0]) };

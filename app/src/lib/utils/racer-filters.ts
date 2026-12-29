@@ -5,11 +5,13 @@ export interface RacerFilters {
   division: string;
   rank: string;
   den: string;
+  /** Used instead of den in a multi-pack event (#103). */
+  pack?: string;
 }
 
-export const NO_FILTERS: RacerFilters = { division: "", rank: "", den: "" };
+export const NO_FILTERS: RacerFilters = { division: "", rank: "", den: "", pack: "" };
 
-export const hasFilters = (f: RacerFilters) => Boolean(f.division || f.rank || f.den);
+export const hasFilters = (f: RacerFilters) => Boolean(f.division || f.rank || f.den || f.pack);
 
 /** True when the racer matches every filter that is set (#94). */
 export function matchesRacerFilters(racer: Racer | undefined, f: RacerFilters): boolean {
@@ -18,6 +20,7 @@ export function matchesRacerFilters(racer: Racer | undefined, f: RacerFilters): 
   if (f.division && racer.racerType !== f.division) return false;
   if (f.rank && racer.rank !== f.rank) return false;
   if (f.den && (racer.den ?? "") !== f.den) return false;
+  if (f.pack && racer.pack !== f.pack) return false;
   return true;
 }
 
@@ -58,6 +61,9 @@ export function changeFilter(f: RacerFilters, key: keyof RacerFilters, value: st
   if (key === "division" && next.rank && !ranksForDivision(value).includes(next.rank as RankType)) {
     next.rank = "";
   }
-  if (key === "division" || key === "rank") next.den = "";
+  if (key === "division" || key === "rank") {
+    next.den = "";
+    next.pack = "";
+  }
   return next;
 }

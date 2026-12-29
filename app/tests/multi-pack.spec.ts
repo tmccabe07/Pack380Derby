@@ -67,3 +67,32 @@ test('registration asks for the pack of a scout who has none, and saves it', asy
   await expect(submit).toHaveCount(0);
   expect(saved).toEqual({ name: 'Test Scout', pack: '12' });
 });
+
+test('results can be narrowed to one pack without renumbering places', async ({ page }) => {
+  await page.addInitScript(() => window.sessionStorage.setItem('organizer_password', 'test'));
+  const row = (carId: number, racerName: string, pack: string, place: number) => ({
+    carId, carNumber: carId, carName: `Car ${carId}`, racerId: carId, racerName, racerType: 'cub', racerRank: 'wolf', pack, place, weightedTotal: place * 100,
+  });
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    const json = (body: unknown) => route.fulfill({ status: 200, json: body });
+    if (url.pathname.endsWith('/api/auth/me')) return json({ role: 'organizer' });
+    if (url.pathname.endsWith('/api/competition/config')) {
+      return json({ numLanes: 6, usableLanes: [1, 2, 3, 4, 5, 6], usableLaneCount: 6, semifinalMultiplier: 2, finalMultiplier: 1, dens: [], multiPack: true });
+    }
+    if (url.pathname.endsWith('/api/racer')) return json([{ pack: '12' }, { pack: '380' }]);
+    if (url.pathname.endsWith('/api/publication')) return json([{ racerType: 'cub', stage: 30, published: true }]);
+    if (url.pathname.endsWith('/api/results') && url.searchParams.get('include') === '30,cub') {
+      return json([row(1, 'Ann', '12', 1), row(2, 'Bo', '380', 2)]);
+    }
+    if (url.pathname.endsWith('/api/results/dens')) return json({ dens: [], ranks: [], semifinalIncluded: false, finalIncluded: false });
+    return json([]);
+  });
+
+  await page.goto('/results');
+  const table = page.getByTestId('leaderboard-30-cub');
+  await expect(table.getByRole('row')).toHaveCount(3);
+  await page.getByLabel('Show pack').selectOption('380');
+  await expect(table.getByRole('row')).toHaveCount(2);
+  await expect(table.getByRole('row').nth(1).getByRole('cell').first()).toHaveText('2');
+});

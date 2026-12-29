@@ -8,6 +8,7 @@ import { RaceStage } from '../common/types/race.types';
 import { findBestOfTheRest } from './best-of-the-rest.query';
 import { CarDetailsDto } from './dto/car-details.dto';
 import { TeamStandingsResponseDto } from './dto/team-standings-response.dto';
+import { isMultiPack } from '../common/utils/packs';
 import { computeTeamStandings } from '../race/scoring/den-standings';
 import {
   groupRunoffLanes,
@@ -264,13 +265,16 @@ export class ResultsService {
     results: T[],
   ): Promise<(T & CarDetailsDto)[]> {
     if (results.length === 0) return [];
+    const multiPack = await isMultiPack(this.prisma);
     const cars = await this.prisma.car.findMany({
       select: {
         id: true,
         carNumber: true,
         name: true,
         racerId: true,
-        racer: { select: { name: true, den: true, rank: true } },
+        racer: {
+          select: { name: true, den: !multiPack, pack: multiPack, rank: true },
+        },
       },
       where: { id: { in: results.map((r) => r.carId) } },
     });
@@ -285,6 +289,7 @@ export class ResultsService {
             racerId: car.racerId,
             racerName: car.racer.name,
             den: car.racer.den,
+            pack: car.racer.pack,
             racerRank: car.racer.rank,
           }
         : result;
@@ -351,8 +356,11 @@ export class ResultsService {
       where: { racer: { racerType: 'cub' } },
     });
     const roster = cars.map(({ id, racer }) => ({ carId: id, ...racer }));
+    const standings = computeTeamStandings(lanes, include, roster);
     return {
-      ...computeTeamStandings(lanes, include, roster),
+      ...standings,
+      // Den numbers repeat across packs, so they say nothing here (#103).
+      dens: (await isMultiPack(this.prisma)) ? [] : standings.dens,
       semifinalIncluded: include.semifinal,
       finalIncluded: include.final,
     };

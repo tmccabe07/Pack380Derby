@@ -8,7 +8,7 @@ export interface HeatEntry {
   lane: number;
   carId: string | number;
   result?: number;
-  car?: { id?: number | string; carNumber?: number; name?: string; racerId?: number | string; racer?: { id?: number | string; name?: string } };
+  car?: { id?: number | string; carNumber?: number; name?: string; racerId?: number | string; racer?: { id?: number | string; name?: string; pack?: string | null } };
   heatId?: string | number;
 }
 
@@ -177,6 +177,8 @@ export interface CurrentHeatLane {
   carNumber: number;
   carName: string;
   racerName: string;
+  // Only in a multi-pack event (#103).
+  pack?: string;
   result: number | null;
 }
 

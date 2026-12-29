@@ -8,6 +8,7 @@ export interface ResultItem {
 	carName?: string;
 	racerId?: number | string;
 	racerName?: string;
+	pack?: string | null;
 	place?: number;
 	// Best of the Rest (#97): more than one car is tied for the award in this rank.
 	tied?: boolean;

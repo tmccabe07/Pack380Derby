@@ -1,3 +1,4 @@
+import { isMultiPack } from '../common/utils/packs';
 import {
   Injectable,
   BadRequestException,
@@ -400,6 +401,7 @@ export class RaceService {
   }
 
   async findHeatsForRace(raceId: number) {
+    const multiPack = await isMultiPack(this.prisma);
     return await this.prisma.heatLane.findMany({
       where: {
         raceId: raceId,
@@ -414,6 +416,7 @@ export class RaceService {
             racer: {
               select: {
                 name: true,
+                pack: multiPack,
               },
             },
           },
@@ -424,6 +427,7 @@ export class RaceService {
   }
 
   async findHeatLanesByHeatAndRace(heatId: number, raceId: number) {
+    const multiPack = await isMultiPack(this.prisma);
     return await this.prisma.heatLane.findMany({
       where: {
         heatId: heatId,
@@ -439,6 +443,7 @@ export class RaceService {
             racer: {
               select: {
                 name: true,
+                pack: multiPack,
               },
             },
           },

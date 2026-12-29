@@ -1,7 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
-import { fetchRacers } from "@/lib/api/racers";
-import { packOptions } from "@/lib/utils/packs";
+import { usePackOptions } from "@/hooks/usePackOptions";
 
 /** A typed pack number, suggesting the packs already entered (#103). */
 export default function PackField({
@@ -15,15 +13,7 @@ export default function PackField({
   onChange: (pack: string) => void;
   optional?: boolean;
 }) {
-  const [packs, setPacks] = useState<string[]>([]);
-  useEffect(() => {
-    let ignore = false;
-    fetchRacers()
-      .then((racers) => { if (!ignore) setPacks(packOptions(racers)); })
-      // Suggestions are a convenience; the box works without them.
-      .catch(() => undefined);
-    return () => { ignore = true; };
-  }, []);
+  const packs = usePackOptions();
   return (
     <div>
       <label htmlFor={id} className="block text-sm font-bold mb-1">{optional ? "Pack (optional)" : "Pack"}</label>

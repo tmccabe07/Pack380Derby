@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import CarCard from "@/components/cars/CarCard";
+import { useEntrySettings } from "@/hooks/useEntrySettings";
 import { use } from 'react';
 import Layout from "@/components/Layout";
 import CarHeatResults from "@/components/cars/CarHeatResults";
@@ -18,6 +19,7 @@ export default function CarViewPage({ params }: { params: Promise<{ id: string }
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   const { isAdmin } = useAdmin();
+  const { multiPack } = useEntrySettings();
 
   useEffect(() => {
     let ignore = false;
@@ -69,7 +71,7 @@ export default function CarViewPage({ params }: { params: Promise<{ id: string }
         <section className="rounded-2xl border border-gray-200 bg-white/70 backdrop-blur px-6 py-5 shadow-sm">
           <div className="flex items-start justify-between gap-6 flex-col md:flex-row">
             <div className="flex-1 space-y-4">
-              <CarCard car={car} />
+              <CarCard car={car} showPack={multiPack} />
             </div>
             {isAdmin && (
               <div className="flex flex-col gap-3 w-full md:w-auto md:items-end">

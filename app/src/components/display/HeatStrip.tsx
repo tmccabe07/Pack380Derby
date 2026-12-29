@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { DisplayHeat, heatTitle, inFinishingOrder, ordinal, shortName } from "@/lib/display/nowRacing";
+import { DisplayHeat, heatTitle, inFinishingOrder, ordinal, racerLine } from "@/lib/display/nowRacing";
 
 interface HeatStripProps {
   label: string;
@@ -28,7 +28,7 @@ export default function HeatStrip({ label, heat, show, emptyText, testId }: Heat
                 {show === "places" ? ordinal(c.result ?? 0) : `L${c.lane}`}
               </span>{" "}
               <span className="font-bold">#{c.carNumber}</span> {c.carName}
-              <span className="text-zinc-400"> ({shortName(c.racerName)})</span>
+              <span className="text-zinc-400"> ({racerLine(c.racerName, c.pack)})</span>
             </li>
           ))}
         </ul>

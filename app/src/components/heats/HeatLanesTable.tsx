@@ -10,6 +10,7 @@ import { fetchLaterRaces, Race, RACE_TYPE_LABELS } from "@/lib/api/races";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useUsableLanes } from "@/hooks/useUsableLanes";
 import { heatLabel } from "@/lib/utils/race-labels";
+import { packLabel } from "@/lib/utils/packs";
 
 // Allow passing a superset (HeatLane) that has numeric carId; we'll normalize to string for display consistency.
 type CompatibleHeatEntry = HeatEntry & { carId: string | number; };
@@ -471,7 +472,7 @@ const HeatLanesTable: React.FC<HeatLanesTableProps> = ({
                 </td>
                 <td className="py-2 px-2">{entry.carId ? <Link href={`/cars/${entry.carId}`} className="text-blue-600 hover:underline">{entry.car?.carNumber ?? entry.carId}</Link> : '—'}</td>
                 <td className="py-2 px-2">{entry.carId ? <Link href={`/cars/${entry.carId}`} className="text-blue-600 hover:underline">{entry.car?.name}</Link> : '—'}</td>
-                <td className="py-2 px-2">{entry.car?.racer ? <Link href={`/racers/${entry.car?.racerId}`} className="text-green-600 hover:underline">{entry.car?.racer?.name}</Link> : '—'}</td>
+                <td className="py-2 px-2">{entry.car?.racer ? <Link href={`/racers/${entry.car?.racerId}`} className="text-green-600 hover:underline">{entry.car?.racer?.name}</Link> : '—'}{entry.car?.racer?.pack && <span className="ml-2 text-xs text-gray-500">({packLabel(entry.car.racer.pack)})</span>}</td>
                 {statusCell}
                 {actionCell}
               </tr>

@@ -12,7 +12,10 @@ describe('ResultsService', () => {
   let findMany: jest.Mock;
   let findCars: jest.Mock;
 
+  let findConfig: jest.Mock;
+
   beforeEach(async () => {
+    findConfig = jest.fn().mockResolvedValue(null);
     findMany = jest.fn();
     findCars = jest.fn().mockResolvedValue([]);
     const module: TestingModule = await Test.createTestingModule({
@@ -23,6 +26,7 @@ describe('ResultsService', () => {
           useValue: {
             heatLane: { findMany },
             car: { findMany: findCars },
+            competitionConfig: { findUnique: findConfig },
           },
         },
       ],
@@ -213,6 +217,30 @@ describe('ResultsService', () => {
         racerRank: 'wolf',
       });
       expect(findCars).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks for pack instead of den in a multi-pack event (#103)', async () => {
+      findConfig.mockResolvedValue({ multiPack: true });
+      findMany.mockResolvedValueOnce([
+        {
+          carId: 1,
+          heatId: 0,
+          raceId: 1,
+          result: 1,
+          racerType: 'cub',
+          raceType: RaceStage.PRELIMINARY,
+          car: { racer: { rank: 'wolf' } },
+        },
+      ]);
+
+      await service.getUnifiedResults('10,cub');
+
+      const [[query]] = findCars.mock.calls as [
+        [{ select: { racer: unknown } }],
+      ];
+      expect(query.select.racer).toEqual({
+        select: { name: true, den: false, pack: true, rank: true },
+      });
     });
   });
 

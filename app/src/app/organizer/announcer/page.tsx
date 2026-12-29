@@ -9,8 +9,9 @@ import { fetchCarById } from "@/lib/api/cars";
 import { fetchBestOfTheRestPublished, fetchPublication, RoundPublication } from "@/lib/api/publication";
 import { getVotingResults } from "@/lib/api/voting";
 import {
-  AnnouncedCar, AwardStatus, FinalPlaceLine, bestOfTheRestStatus, finalPlaceLines, peoplesChoiceStatus,
+  AnnouncedCar, AwardStatus, FinalPlaceLine, announcedName, bestOfTheRestStatus, finalPlaceLines, peoplesChoiceStatus,
 } from "@/lib/announcer";
+import { useEntrySettings } from "@/hooks/useEntrySettings";
 
 const DIVISIONS = [RacerType.CUB, RacerType.SIBLING, RacerType.ADULT];
 const RANKS = [RankType.Lion, RankType.Tiger, RankType.Wolf, RankType.Bear, RankType.Webelos, RankType.AOL];
@@ -23,15 +24,15 @@ interface Sheet {
   peoples: { name: string; status: AwardStatus }[];
 }
 
-async function racerNameOf(carId: number): Promise<string> {
+async function racerOf(carId: number, multiPack: boolean): Promise<{ racerName: string; pack?: string | null }> {
   const car = await fetchCarById(String(carId)).catch(() => null);
-  return car?.racer?.name ?? "";
+  return { racerName: car?.racer?.name ?? "", ...(multiPack && { pack: car?.racer?.pack }) };
 }
 
-async function withRacerNames(status: AwardStatus, scores: { carId: number; carName?: string }[]): Promise<AwardStatus> {
+async function withRacerNames(status: AwardStatus, scores: { carId: number; carName?: string }[], multiPack: boolean): Promise<AwardStatus> {
   const fill = async (c: AnnouncedCar): Promise<AnnouncedCar> => {
     const score = scores.find(s => (s.carName ?? String(s.carId)) === c.carName);
-    return score ? { ...c, racerName: await racerNameOf(score.carId) } : c;
+    return score ? { ...c, ...(await racerOf(score.carId, multiPack)) } : c;
   };
   if (status.kind === "winner") return { kind: "winner", car: await fill(status.car) };
   if (status.kind === "tied") return { kind: "tied", cars: await Promise.all(status.cars.map(fill)) };
@@ -39,7 +40,7 @@ async function withRacerNames(status: AwardStatus, scores: { carId: number; carN
 }
 
 function awardText(s: AwardStatus) {
-  if (s.kind === "winner") return `${s.car.carName}${s.car.racerName ? ` (${s.car.racerName})` : ""}`;
+  if (s.kind === "winner") return announcedName(s.car);
   if (s.kind === "tied") return `TIED, settle before announcing: ${s.cars.map(c => c.carName).join(", ")}`;
   return "No result yet";
 }
@@ -51,6 +52,7 @@ function awardText(s: AwardStatus) {
  */
 export default function AnnouncerSheetPage() {
   const { isAdmin } = useAdmin();
+  const { multiPack } = useEntrySettings();
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,7 +75,7 @@ export default function AnnouncerSheetPage() {
         const bestPublished = await fetchBestOfTheRestPublished().catch(() => false);
         // Vote scores have no racer names, so look them up for the same "Car (Racer)" lines.
         const peoples = await Promise.all((await getVotingResults().catch(() => [])).map(async c => ({
-          name: c.name, status: await withRacerNames(peoplesChoiceStatus(c), c.scores),
+          name: c.name, status: await withRacerNames(peoplesChoiceStatus(c), c.scores, multiPack),
         })));
         if (!cancelled) setSheet({ finals, finalPublished, best, bestPublished, peoples });
       } catch (e) {
@@ -81,7 +83,7 @@ export default function AnnouncerSheetPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [isAdmin]);
+  }, [isAdmin, multiPack]);
 
   if (!isAdmin) return <div className="p-8 text-center text-red-600">Organizer access required.</div>;
   if (error) return <div className="p-8 text-center text-red-600">{error}</div>;
@@ -106,7 +108,7 @@ export default function AnnouncerSheetPage() {
             <ol className="list-none">
               {sheet.finals[d].map(l => (
                 <li key={l.carName + l.place}>
-                  {l.place}. {l.carName}{l.racerName ? ` (${l.racerName})` : ""}{l.tied ? " TIED, needs a run-off" : ""}
+                  {l.place}. {announcedName(l)}{l.tied ? " TIED, needs a run-off" : ""}
                 </li>
               ))}
             </ol>

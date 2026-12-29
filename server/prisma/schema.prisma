@@ -13,6 +13,8 @@ model Racer {
   den       String? @db.VarChar(30)
   rank      String? @db.VarChar(30)
   racerType String @db.VarChar(30)
+  // For multi-pack events (#103). Pack numbers are stored bare, e.g. "380".
+  pack      String? @db.VarChar(30)
   car Car?
   votes Vote[]
 }
@@ -99,5 +101,7 @@ model CompetitionConfig {
   bestOfTheRestWinners Json     @default("{}")
   // The pack's dens this year, as [{"number": 5, "rank": "wolf"}] (#206).
   dens                Json     @default("[]")
+  // Racers come from several packs, so pack replaces den (#103).
+  multiPack           Boolean  @default(false)
   updatedAt           DateTime @updatedAt
 }

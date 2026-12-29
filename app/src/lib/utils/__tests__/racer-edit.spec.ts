@@ -7,7 +7,7 @@ const cub = { name: " Cally ", racerType: RacerType.CUB, rank: RankType.Tiger, d
 describe("toRacerEdit", () => {
   it("copies the stored racer", () => {
     expect(toRacerEdit({ name: "A", racerType: RacerType.CUB, rank: RankType.Wolf, den: "3" })).toEqual({
-      name: "A", racerType: "cub", rank: "wolf", den: "3",
+      name: "A", racerType: "cub", rank: "wolf", den: "3", pack: "",
     });
   });
 
@@ -33,7 +33,7 @@ describe("changeRacerEdit", () => {
   });
 
   it("gives an adult who becomes a cub the first cub rank", () => {
-    const e = changeRacerEdit({ name: "A", racerType: RacerType.ADULT, rank: RankType.Adult, den: "" }, "racerType", RacerType.CUB);
+    const e = changeRacerEdit({ name: "A", racerType: RacerType.ADULT, rank: RankType.Adult, den: "", pack: "" }, "racerType", RacerType.CUB);
     expect(e.rank).toBe("lion");
   });
 });
@@ -47,6 +47,12 @@ describe("racerEditProblem", () => {
     expect(racerEditProblem({ ...toRacerEdit(cub), den: " " })).toMatch(/den/);
   });
 
+  it("requires a pack instead of a den in a multi-pack event", () => {
+    const edit = { ...toRacerEdit(cub), den: "" };
+    expect(racerEditProblem(edit, true)).toMatch(/pack/);
+    expect(racerEditProblem({ ...edit, pack: "12" }, true)).toBeNull();
+  });
+
   it("requires a name", () => {
     expect(racerEditProblem({ ...toRacerEdit(cub), name: "  " })).toMatch(/name/);
   });
@@ -58,10 +64,10 @@ describe("racerEditProblem", () => {
 
 describe("racerUpdateBody", () => {
   it("sends only the editable fields, trimmed", () => {
-    expect(racerUpdateBody(toRacerEdit(cub))).toEqual({ name: "Cally", racerType: "cub", rank: "tiger", den: "Den 5" });
+    expect(racerUpdateBody(toRacerEdit(cub))).toEqual({ name: "Cally", racerType: "cub", rank: "tiger", den: "Den 5", pack: "" });
   });
 
   it("sends no den for a sibling", () => {
-    expect(racerUpdateBody({ name: "B", racerType: RacerType.SIBLING, rank: RankType.Sibling, den: "Den 5" }).den).toBe("");
+    expect(racerUpdateBody({ name: "B", racerType: RacerType.SIBLING, rank: RankType.Sibling, den: "Den 5", pack: "" }).den).toBe("");
   });
 });

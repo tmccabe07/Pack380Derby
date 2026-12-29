@@ -2,7 +2,9 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Racer, searchRacers, RankType, RacerType } from "@/lib/api/racers";
-import NewScoutFields, { NewScout, emptyNewScout, findSameName } from "@/components/racers/NewScoutFields";
+import PackField from "@/components/racers/PackField";
+import { useEntrySettings } from "@/hooks/useEntrySettings";
+import NewScoutFields, { NewScout, emptyNewScout, findSameName, isNewScoutComplete } from "@/components/racers/NewScoutFields";
 
 type RoleType = "scout" | "sibling" | "adult";
 
@@ -16,6 +18,8 @@ export default function RacerForm({ onSubmit, error }: RacerFormProps) {
   const [role, setRole] = useState<RoleType>("scout");
   const [newScout, setNewScout] = useState<NewScout>(emptyNewScout());
   const [otherName, setOtherName] = useState("");
+  const [otherPack, setOtherPack] = useState("");
+  const { multiPack } = useEntrySettings();
   const [search, setSearch] = useState("");
   const [scoutResults, setScoutResults] = useState<Racer[]>([]);
   const [selectedScout, setSelectedScout] = useState<Racer | null>(null);
@@ -37,7 +41,7 @@ export default function RacerForm({ onSubmit, error }: RacerFormProps) {
   const sameName = role === "scout" ? findSameName(newScout.name, scoutResults) : undefined;
 
   function canSave() {
-    if (role === "scout") return !selectedScout && !!newScout.name.trim() && !!newScout.den.trim();
+    if (role === "scout") return !selectedScout && isNewScoutComplete(newScout, multiPack);
     return !!otherName.trim();
   }
 
@@ -48,7 +52,8 @@ export default function RacerForm({ onSubmit, error }: RacerFormProps) {
       onSubmit({
         name: newScout.name.trim(),
         rank: newScout.rank,
-        den: newScout.den.trim(),
+        den: multiPack ? "" : newScout.den.trim(),
+        pack: multiPack ? newScout.pack.trim() : undefined,
         racerType: RacerType.CUB,
       });
     } else {
@@ -56,6 +61,7 @@ export default function RacerForm({ onSubmit, error }: RacerFormProps) {
         name: otherName.trim(),
         rank: role === "sibling" ? RankType.Sibling : RankType.Adult,
         den: "",
+        pack: multiPack ? otherPack.trim() : undefined,
         racerType: role === "sibling" ? RacerType.SIBLING : RacerType.ADULT,
       });
     }
@@ -93,7 +99,7 @@ export default function RacerForm({ onSubmit, error }: RacerFormProps) {
                 {scoutResults.map(s => (
                   <li key={s.id} className={`p-2 cursor-pointer hover:bg-blue-100 ${selectedScout?.id === s.id ? "bg-blue-200" : ""}`}
                     onClick={() => setSelectedScout(s)}>
-                    {s.name} (Rank: {s.rank}, Den: {s.den})
+                    {s.name} (Rank: {s.rank}, {multiPack ? `Pack: ${s.pack ?? "none"}` : `Den: ${s.den}`})
                   </li>
                 ))}
               </ul>
@@ -101,7 +107,7 @@ export default function RacerForm({ onSubmit, error }: RacerFormProps) {
             {selectedScout && (
               <div className="mt-4 p-3 bg-yellow-50 border border-yellow-300 rounded text-sm">
                 <div className="font-bold">{selectedScout.name} is already registered.</div>
-                <div>Rank: {selectedScout.rank}, Den: {selectedScout.den}</div>
+                <div>Rank: {selectedScout.rank}, {multiPack ? `Pack: ${selectedScout.pack ?? "none"}` : `Den: ${selectedScout.den}`}</div>
                 <Link href={`/racers/${selectedScout.id}`} className="text-blue-700 underline">
                   Go to {selectedScout.name}&apos;s page
                 </Link>
@@ -134,6 +140,11 @@ export default function RacerForm({ onSubmit, error }: RacerFormProps) {
             onChange={e => setOtherName(e.target.value)}
             required
           />
+          {multiPack && (
+            <div className="mt-4">
+              <PackField id="pack" value={otherPack} onChange={setOtherPack} optional />
+            </div>
+          )}
         </div>
       )}
 

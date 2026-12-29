@@ -2,6 +2,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsInt,
   IsOptional,
   Max,
@@ -97,4 +98,13 @@ export class UpdateCompetitionConfigDto {
   @ValidateNested({ each: true })
   @Type(() => DenDto)
   dens?: DenDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'Racers come from several packs: cubs need a pack instead of a den.',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean({ message: 'multiPack must be true or false.' })
+  multiPack?: boolean;
 }

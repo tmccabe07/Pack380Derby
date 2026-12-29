@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Racer, createRacer, searchRacers, RankType, RacerType } from "@/lib/api/racers";
+import { Racer, createRacer, updateRacer, searchRacers, RankType, RacerType } from "@/lib/api/racers";
 import { CarInput, createCar, fetchCars, updateCar } from "@/lib/api/cars";
 import CarForm from "@/components/cars/CarForm";
 import Link from "next/link";
-import NewScoutFields, { NewScout, emptyNewScout, findSameName } from "@/components/racers/NewScoutFields";
+import PackField from "@/components/racers/PackField";
+import { useEntrySettings } from "@/hooks/useEntrySettings";
+import NewScoutFields, { NewScout, emptyNewScout, findSameName, isNewScoutComplete } from "@/components/racers/NewScoutFields";
 
 export default function RegistrationForm({ onRegistered }: { onRegistered?: () => void }) {
   // Role / racer selection state
@@ -14,6 +16,10 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
   const [scoutResults, setScoutResults] = useState<Racer[]>([]);
   const [selectedScout, setSelectedScout] = useState<Racer | null>(null);
   const [newRacerName, setNewRacerName] = useState("");
+  const [newRacerPack, setNewRacerPack] = useState("");
+  const { multiPack } = useEntrySettings();
+  // Pack for a selected scout who has none yet, saved with the registration (#103).
+  const [scoutPack, setScoutPack] = useState("");
   // Walk-in scout who isn't in the database yet (cub role only).
   const [addingNewScout, setAddingNewScout] = useState(false);
   const [newScout, setNewScout] = useState<NewScout>(emptyNewScout());
@@ -111,6 +117,8 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
   // Car changes handled via CarForm onChange
 
 
+  const needsPack = multiPack && !!selectedScout && !selectedScout.pack;
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -122,24 +130,31 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
       if (role === RacerType.CUB) {
         if (addingNewScout) {
           if (!newScout.name.trim()) throw new Error("Enter a name for the scout");
-          if (!newScout.den.trim()) throw new Error("Choose a den for the scout");
+          if (!isNewScoutComplete(newScout, multiPack)) {
+            throw new Error(multiPack ? "Enter a pack for the scout" : "Choose a den for the scout");
+          }
           const created = await createRacer({
             name: newScout.name.trim(),
             rank: newScout.rank,
-            den: newScout.den.trim(),
+            den: multiPack ? "" : newScout.den.trim(),
+            pack: multiPack ? newScout.pack.trim() : undefined,
             racerType: RacerType.CUB,
           });
           racerId = String(created.id);
         } else {
           if (!selectedScout) throw new Error("Please select a scout");
           racerId = String(selectedScout.id);
+          if (needsPack) {
+            if (!scoutPack.trim()) throw new Error("Enter a pack for the scout");
+            await updateRacer(racerId, { name: selectedScout.name, pack: scoutPack.trim() });
+          }
         }
         // racerRank = selectedScout.rank || RankType.Lion;
         // racerType = RacerType.CUB;
       } else {
         if (!newRacerName.trim()) throw new Error("Enter a name for the racer");
         const mappedRank = role === RacerType.SIBLING ? RankType.Sibling : RankType.Adult;
-        const created = await createRacer({ name: newRacerName.trim(), rank: mappedRank, racerType: role, den: "" });
+        const created = await createRacer({ name: newRacerName.trim(), rank: mappedRank, racerType: role, den: "", pack: multiPack ? newRacerPack.trim() : undefined });
         racerId = String(created.id);
       }
       // Determine create vs update
@@ -160,7 +175,10 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
 
   const canSubmit = () => {
     if (role === RacerType.CUB) {
-      return (addingNewScout ? !!newScout.name.trim() && !!newScout.den.trim() : !!selectedScout) && !!car.name;
+      const racerReady = addingNewScout
+        ? isNewScoutComplete(newScout, multiPack)
+        : !!selectedScout && (!needsPack || !!scoutPack.trim());
+      return racerReady && !!car.name;
     }
     return !!newRacerName.trim() && !!car.name;
   };
@@ -225,9 +243,10 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
                       <li
                         key={s.id}
                         className={`p-2 cursor-pointer hover:bg-blue-100 ${selectedScout?.id === s.id ? "bg-blue-200" : ""}`}
-                        onClick={() => setSelectedScout(s)}
+                        onClick={() => { setSelectedScout(s); setScoutPack(""); }}
                       >
-                        {s.name} (Rank: {s.rank as import("@/lib/api/racers").RankType}{s.den ? `, Den: ${s.den}` : ""})
+                        {s.name} (Rank: {s.rank as import("@/lib/api/racers").RankType}
+                        {multiPack ? `, Pack: ${s.pack ?? "none"}` : s.den ? `, Den: ${s.den}` : ""})
                       </li>
                     ))}
                   </ul>
@@ -245,7 +264,14 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
                   <div className="mt-3 p-3 bg-gray-50 border rounded text-sm">
                     <div><span className="font-bold">Selected:</span> {selectedScout.name}</div>
                     <div>Rank: {selectedScout.rank}</div>
-                    {selectedScout.den && <div>Den: {selectedScout.den}</div>}
+                    {!multiPack && selectedScout.den && <div>Den: {selectedScout.den}</div>}
+                    {multiPack && selectedScout.pack && <div>Pack: {selectedScout.pack}</div>}
+                    {needsPack && (
+                      <div className="mt-2">
+                        <p className="mb-2 text-yellow-800">No pack recorded. Enter it to finish registering.</p>
+                        <PackField id="reg-scout-pack" value={scoutPack} onChange={setScoutPack} />
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -262,6 +288,11 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
                   placeholder="Enter racer name"
                   required
                 />
+                {multiPack && (
+                  <div className="mt-4">
+                    <PackField id="reg-pack" value={newRacerPack} onChange={setNewRacerPack} optional />
+                  </div>
+                )}
               </div>
             )}
             <div className="text-sm pt-2 border-t">

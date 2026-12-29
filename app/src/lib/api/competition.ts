@@ -23,6 +23,8 @@ export interface CompetitionConfig {
   semifinalMultiplier: number;
   finalMultiplier: number;
   dens: Den[];
+  /** Racers come from several packs, so pack replaces den (#103). */
+  multiPack: boolean;
 }
 
 /** Reads all competition settings in one request. */
@@ -39,7 +41,7 @@ export async function getCompetitionConfig(): Promise<CompetitionConfig> {
  * docs/decisions/0002). Returns the full updated configuration.
  */
 async function putCompetitionConfig(
-  changes: Partial<Pick<CompetitionConfig, "numLanes" | "usableLanes" | "semifinalMultiplier" | "finalMultiplier" | "dens">>,
+  changes: Partial<Pick<CompetitionConfig, "numLanes" | "usableLanes" | "semifinalMultiplier" | "finalMultiplier" | "dens" | "multiPack">>,
   fallbackMessage: string,
 ): Promise<CompetitionConfig> {
   const res = await fetchPinewoodAPI(`/api/competition/config`, {
@@ -68,6 +70,10 @@ export function updateMultipliers({
 /** Replaces the whole den list. */
 export function updateDens(dens: Den[]) {
   return putCompetitionConfig({ dens }, "Failed to save dens");
+}
+
+export function updateMultiPack(multiPack: boolean) {
+  return putCompetitionConfig({ multiPack }, "Failed to save the multi-pack setting");
 }
 
 // Voting Categories API (now at /api/voting/category)

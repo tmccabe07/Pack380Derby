@@ -6,11 +6,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, use } from "react";
 import Layout from "@/components/Layout";
 import { useAdmin } from "@/hooks/useAdmin";
+import { useEntrySettings } from "@/hooks/useEntrySettings";
 
 export default function EditRacerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const { isAdmin } = useAdmin();
+  const { multiPack } = useEntrySettings();
   const [edit, setEdit] = useState<RacerEdit | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -39,7 +41,7 @@ export default function EditRacerPage({ params }: { params: Promise<{ id: string
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!id || !edit) return;
-    const problem = racerEditProblem(edit);
+    const problem = racerEditProblem(edit, multiPack);
     if (problem) {
       setSaveError(problem);
       return;

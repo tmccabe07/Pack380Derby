@@ -15,6 +15,7 @@ describe('resolveSettings', () => {
     semifinalMultiplier: 2,
     finalMultiplier: 1,
     dens: [],
+    multiPack: false,
   };
 
   it('keeps current values for omitted fields', () => {
@@ -167,6 +168,7 @@ describe('CompetitionService', () => {
       semifinalMultiplier: 3,
       finalMultiplier: 1,
       dens: [],
+      multiPack: false,
     };
     await service.onModuleInit();
     expect(service.getNumLanes()).toBe(4);
@@ -255,5 +257,14 @@ describe('resolveSettings dens (#206)', () => {
     expect(() => resolveSettings(current, { dens })).toThrow(
       BadRequestException,
     );
+  });
+});
+
+describe('resolveSettings multiPack (#103)', () => {
+  it('turns multi-pack on and keeps it when omitted', () => {
+    const on = resolveSettings(DEFAULT_SETTINGS, { multiPack: true });
+    expect(on.multiPack).toBe(true);
+    expect(resolveSettings(on, {}).multiPack).toBe(true);
+    expect(resolveSettings(on, { multiPack: false }).multiPack).toBe(false);
   });
 });

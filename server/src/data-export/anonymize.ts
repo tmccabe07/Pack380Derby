@@ -21,6 +21,7 @@ export const ANONYMIZE_RULES: Record<string, Record<string, FieldRule>> = {
     den: 'keep',
     rank: 'keep',
     racerType: 'keep',
+    pack: 'keep',
   },
   car: {
     id: 'keep',

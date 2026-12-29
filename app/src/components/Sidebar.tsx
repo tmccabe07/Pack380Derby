@@ -48,15 +48,8 @@ export default function Sidebar() {
               <Link href="/backup" className="hover:underline">💾 Backup</Link>
               <Link href="/organizer/results" className="hover:underline">📣 Publish Results</Link>
               <Link href="/voting/results" className="hover:underline">📊 Voting Results</Link>
-              {/* The printable role guides in docs/guides (#100). */}
-              <a
-                href="https://github.com/tmccabe07/Pack380Derby/tree/main/docs/guides"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:underline"
-              >
-                ❓ Help
-              </a>
+              {/* The race-day guides from docs/guides (#100). */}
+              <Link href="/help" className="hover:underline">❓ Help</Link>
             </>
           )}
         </nav>

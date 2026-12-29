@@ -58,3 +58,20 @@ body {
     grid-template-columns: repeat(3, 1fr);
   }
 } 
+
+/* Race-day guides on /help (#100). Tailwind resets these elements, so style them again. */
+.guide h1 { font-size: 1.875rem; font-weight: 700; margin-bottom: 0.75rem; }
+.guide h2 { font-size: 1.25rem; font-weight: 700; margin: 1.25rem 0 0.5rem; }
+.guide p, .guide ul, .guide ol, .guide table, .guide blockquote { margin-bottom: 0.75rem; }
+.guide ul { list-style: disc; padding-left: 1.5rem; }
+.guide ol { list-style: decimal; padding-left: 1.5rem; }
+.guide a { color: #2563eb; text-decoration: underline; }
+.guide code { font-family: var(--font-mono), monospace; background: #f3f4f6; padding: 0 0.25rem; }
+.guide blockquote { border-left: 4px solid #f59e0b; background: #fffbeb; padding: 0.5rem 0.75rem; }
+.guide blockquote p { margin: 0; }
+.guide table { border-collapse: collapse; width: 100%; }
+.guide th, .guide td { border: 1px solid #d1d5db; padding: 0.375rem 0.5rem; text-align: left; vertical-align: top; }
+
+@media print {
+  .guide { font-size: 11pt; }
+}

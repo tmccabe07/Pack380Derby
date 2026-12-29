@@ -5,6 +5,7 @@ import { RaceResult, RaceType, fetchResults, isIncomplete } from "@/lib/api/race
 import { divisionLabel, stageLabel } from "@/lib/utils/race-labels";
 import CarCell from "./CarCell";
 import RacerCell from "./RacerCell";
+import { runoffNotes } from "@/lib/utils/runoff-notes";
 import { inPack } from "@/lib/utils/packs";
 import { RankType, RacerType } from "@/lib/api/racers";
 import FinalRunoffNotice from "@/components/races/FinalRunoffNotice";
@@ -83,6 +84,8 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerT
 
   // Every entry carries the stage's progress.
   const { stageHeatsRun = 0, stageHeatsTotal = 0 } = entries[0];
+  // Worked out from every car, so a pack filter can't hide the other half of a tie.
+  const notes = raceType === RaceType.Final ? runoffNotes(entries) : new Map<number, string>();
 
   return (
     <div className={boxClass} data-testid={`leaderboard-${raceType}-${racerType}`}>
@@ -123,6 +126,9 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({ raceType, rank, racerT
                 />
                 <td className="py-2 px-2">
                   {entry.heatsRun === 0 ? "—" : entry.weightedTotal}
+                  {notes.has(entry.carId) && (
+                    <span className="ml-2 text-xs text-gray-500">{notes.get(entry.carId)}</span>
+                  )}
                   {incomplete && (
                     <span className="ml-2 text-xs text-gray-500">
                       {entry.heatsRun} of {entry.heatsScheduled} heats run

@@ -104,6 +104,10 @@ test('final leaderboard shows run-off order and shared places', async ({ page })
   // Car 4 is above car 3 despite the equal score: it won the run-off.
   await expect(rows.nth(2)).toContainText('Car 4');
   await expect(rows.nth(3)).toContainText('Car 3');
+  // The equal scores are explained; cars still tied get no note.
+  await expect(rows.nth(2)).toContainText('won run-off');
+  await expect(rows.nth(3)).toContainText('placed 4th by run-off');
+  await expect(rows.nth(4)).not.toContainText('run-off');
 });
 
 test('final leaderboard tells organizers a run-off is needed', async ({ page }) => {

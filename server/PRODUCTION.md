@@ -6,7 +6,7 @@ This is how the hosted app is deployed (see [decision 0029](../docs/decisions/00
 
 ### Set up once
 
-1. Import the repository into a Vercel project. [`vercel.json`](../vercel.json) defines the two services.
+1. Import the repository into a Vercel project. [`vercel.json`](../vercel.json) defines the two services. Set **Root Directory** to the repository root (`./`) and the framework preset to **Services**, or Vercel ignores them.
 2. Under **Storage**, add Neon and connect it to the project. Give the variables to Production and Preview, and create a database branch for **Preview only**.
 3. Set environment variables:
    - `API_BEARER_TOKEN` and `ORGANIZER_TOKEN`: the two passwords, which must differ.

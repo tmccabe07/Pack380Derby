@@ -1,5 +1,39 @@
 # Production Deployment Guide
 
+## Vercel and Neon
+
+This is how the hosted app is deployed (see [decision 0029](../docs/decisions/0029-host-on-vercel-and-neon.md)). The PM2 sections below are for running the server on your own machine instead.
+
+### Set up once
+
+1. Import the repository into a Vercel project. [`vercel.json`](../vercel.json) defines the two services.
+2. Under **Storage**, add Neon and connect it to the project. Give the variables to Production and Preview, and create a database branch for **Preview only**.
+3. Set environment variables:
+   - `API_BEARER_TOKEN` and `ORGANIZER_TOKEN`: the two passwords, which must differ.
+   - `NEXT_PUBLIC_DERBY_API_URL`, **Production only**: the site address, with no `/api` or trailing slash. It is built into the app, so redeploy after changing it.
+
+### Apply migrations
+
+Do this for a new database, and before deploying a change that adds a migration. Back up first if it holds data.
+
+In the Neon console, choose **Connect**, turn **Connection pooling** off and copy the string from `postgresql://` to the end. Then, from `server/` in PowerShell:
+
+```powershell
+$env:DATABASE_URL = Read-Host "Paste here"
+npx.cmd prisma migrate deploy
+Remove-Item Env:DATABASE_URL
+```
+
+Paste at the `Paste here:` prompt, without quotes. The output must name a `neon.tech` host; `localhost` means the variable was not set. For error `P1001` (the database may be asleep), add `&connect_timeout=30` to the end of the string.
+
+The string contains the database password. Don't commit or share it.
+
+### Check after deploying
+
+- Log in with both passwords.
+- Open **Help**; those pages are built from `docs/guides`.
+- Add a test racer with a car photo, then download a backup. Vercel's body limit of about 4.5 MB can break backup and restore once there are many photos; if so, use the [command-line export](../README.md#export-the-database), with `DATABASE_URL` set to the Neon string as above.
+
 ## Running as a Background Process with PM2
 
 This guide explains how to run the Pinewood Derby server as a background process in production using PM2.

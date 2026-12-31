@@ -1,9 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
-    "app": { "root": "app/" },
+    "app": {
+      "root": "app",
+      "framework": "nextjs"
+    },
     "server": {
-      "root": "server/",
+      "root": "server",
+      "framework": "nestjs",
       "buildCommand": "npx prisma generate && npm run build"
     }
   },

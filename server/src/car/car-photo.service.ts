@@ -1,4 +1,4 @@
-// Car photos are stored as base64 text, far too large to repeat in every list
+// Car photos are far too large to repeat in every list
 // (#111). Responses carry a link to the photo instead. An <img> tag can't send
 // the login password, so the link is signed and the photo route is public.
 // See docs/decisions/0031-car-photo-links.md.
@@ -7,11 +7,8 @@ import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { createHash, createHmac, scryptSync, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
-
-export interface Photo {
-  contentType: string;
-  data: Buffer;
-}
+import { decodePhoto, Photo } from '../photos/photo-data';
+import { PhotoStore } from '../photos/photo-store';
 
 interface PhotoRow {
   id: number;
@@ -20,23 +17,15 @@ interface PhotoRow {
   version: string;
 }
 
-// Only image types a browser can't run scripts from: the photo is served from
-// the app's own address, so stored HTML or SVG must never come back as such.
-const DATA_URI = /^data:(image\/(?:jpeg|png|gif|webp));base64,/;
-
-/** The bytes of a stored photo: a data URI or bare base64, which is JPEG. */
-export function decodePhoto(image: string): Photo | null {
-  const match = DATA_URI.exec(image);
-  if (!match && (image.startsWith('data:') || image.startsWith('http'))) {
-    return null;
-  }
-  const data = Buffer.from(image.slice(match?.[0].length ?? 0), 'base64');
-  return data.length ? { contentType: match?.[1] ?? 'image/jpeg', data } : null;
+export interface PhotoLinks {
+  photoUrl: string;
+  /** A smaller copy for lists; the full photo when there isn't one. */
+  thumbUrl: string;
 }
 
 /** Changes whenever the photo does. Matches md5() in PostgreSQL. */
-export function photoVersion(image: string): string {
-  return createHash('md5').update(image).digest('hex');
+export function photoVersion(stored: string): string {
+  return createHash('md5').update(stored).digest('hex');
 }
 
 @Injectable()
@@ -45,6 +34,7 @@ export class CarPhotoService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly store: PhotoStore,
     config: ConfigService,
   ) {
     // Made from secrets the server already has, so there's nothing new to set
@@ -74,30 +64,36 @@ export class CarPhotoService {
   }
 
   /** Photo links by car ID; a car without a photo isn't in the map. */
-  async photoUrls(carIds: number[]): Promise<Map<number, string>> {
+  async photoUrls(carIds: number[]): Promise<Map<number, PhotoLinks>> {
     if (carIds.length === 0) return new Map();
-    // The database computes the version, so the photos never leave it here.
+    // The database computes the version, so no photo leaves it here.
     const rows = await this.prisma.$queryRaw<PhotoRow[]>`
       SELECT "id",
-             CASE WHEN "image" LIKE 'http%' THEN "image" END AS "url",
-             md5("image") AS "version"
+             CASE WHEN "photoKey" IS NULL AND "image" LIKE 'http%'
+                  THEN "image" END AS "url",
+             md5(COALESCE("photoKey", "image")) AS "version"
       FROM "Car"
-      WHERE "id" IN (${Prisma.join(carIds)}) AND "image" <> ''`;
-    return new Map(
-      rows.map((r) => [
-        r.id,
-        r.url ??
-          `/api/car/${r.id}/photo?v=${r.version}&sig=${this.sign(r.id, r.version)}`,
-      ]),
-    );
+      WHERE "id" IN (${Prisma.join(carIds)})
+        AND ("photoKey" IS NOT NULL OR "image" <> '')`;
+    return new Map(rows.map((r) => [r.id, this.links(r)]));
   }
 
-  /** The cars with `photoUrl` added: a link, or null without a photo. */
+  private links({ id, url, version }: PhotoRow): PhotoLinks {
+    if (url) return { photoUrl: url, thumbUrl: url };
+    const photoUrl = `/api/car/${id}/photo?v=${version}&sig=${this.sign(id, version)}`;
+    return { photoUrl, thumbUrl: `${photoUrl}&size=thumb` };
+  }
+
+  /** The cars with photo links added; both null without a photo. */
   async withPhotoUrls<T extends { id: number }>(
     cars: T[],
-  ): Promise<(T & { photoUrl: string | null })[]> {
+  ): Promise<(T & { photoUrl: string | null; thumbUrl: string | null })[]> {
     const urls = await this.photoUrls(cars.map((c) => c.id));
-    return cars.map((c) => ({ ...c, photoUrl: urls.get(c.id) ?? null }));
+    return cars.map((c) => ({
+      ...c,
+      photoUrl: urls.get(c.id)?.photoUrl ?? null,
+      thumbUrl: urls.get(c.id)?.thumbUrl ?? null,
+    }));
   }
 
   async withPhotoUrl<T extends { id: number }>(car: T) {
@@ -113,13 +109,16 @@ export class CarPhotoService {
     carId: number,
     version: string,
     signature: string,
+    thumbnail = false,
   ): Promise<Photo | null> {
     if (!this.isSigned(carId, version, signature)) return null;
     const car = await this.prisma.car.findUnique({
       where: { id: carId },
-      select: { image: true },
+      select: { image: true, photoKey: true, thumbKey: true },
     });
-    if (!car?.image || photoVersion(car.image) !== version) return null;
-    return decodePhoto(car.image);
+    const stored = car?.photoKey ?? car?.image;
+    if (!car || !stored || photoVersion(stored) !== version) return null;
+    if (!car.photoKey) return decodePhoto(stored);
+    return this.store.get((thumbnail && car.thumbKey) || car.photoKey);
   }
 }

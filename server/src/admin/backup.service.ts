@@ -30,7 +30,12 @@ export class BackupService {
     const [racer, car, race, voteCategory, heatlane, vote, config] =
       await p.$transaction([
         p.racer.findMany(orderById),
-        p.car.findMany({ ...orderById, omit: { image: false } }),
+        // Without photos, which would make the file too big to download or
+        // restore. scripts/export-photos.ts saves those.
+        p.car.findMany({
+          ...orderById,
+          omit: { photoKey: false, thumbKey: false },
+        }),
         p.race.findMany(orderById),
         p.voteCategory.findMany(orderById),
         p.heatLane.findMany(orderById),

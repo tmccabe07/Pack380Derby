@@ -20,6 +20,10 @@ The screen follows the scorer. You don't need to click anything during racing.
 | **RESULTS** | The places just entered. |
 | **ROUND COMPLETE** | The round is over. |
 
+## Car slideshow
+
+Before racing or during a break, change the end of the address to `/display/slideshow` to show every car that has a photo. Change it back to `/display/now-racing` when racing starts.
+
 ## Problems
 
 | Problem | What to do |

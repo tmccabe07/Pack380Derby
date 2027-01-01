@@ -13,8 +13,12 @@ export interface Car {
   carNumber: number;
   // A link to the photo, set by the server. Pass it through getCarImage.
   photoUrl?: string | null;
+  // A smaller copy, for lists.
+  thumbUrl?: string | null;
   // Only sent when saving: a new photo as a data URI, or "" to remove it.
   image?: string;
+  // A smaller copy of `image`, sent with it.
+  thumbnail?: string;
   year: number;
   racerId: string;
   weight: number; // ounces
@@ -130,9 +134,9 @@ export async function enrichCar(car: Car): Promise<Car> {
   return car;
 }
 
-/** The request body for saving a car. The server rejects its own photoUrl. */
+/** The request body for saving a car. The server rejects its own photo links. */
 function carBody(car: CarInput): string {
-  return JSON.stringify({ ...car, photoUrl: undefined });
+  return JSON.stringify({ ...car, photoUrl: undefined, thumbUrl: undefined });
 }
 
 /**

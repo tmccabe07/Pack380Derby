@@ -75,6 +75,9 @@ if (new URL(devEnv.DATABASE_URL).pathname === `/${SMOKE_DB}`) {
 const smokeUrl = withDatabase(devEnv.DATABASE_URL, SMOKE_DB);
 const adminUrl = withDatabase(devEnv.DATABASE_URL, 'postgres');
 const baseEnv = { ...process.env, ...devEnv };
+// Never let the smoke test reach a real photo store.
+delete baseEnv.BLOB_STORE_ID;
+delete baseEnv.BLOB_READ_WRITE_TOKEN;
 
 function dropDatabase() {
   npx(

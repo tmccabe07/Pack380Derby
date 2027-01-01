@@ -9,11 +9,12 @@ This is how the hosted app is deployed (see [decision 0029](../docs/decisions/00
 1. Use one Vercel project for the app and its database. If you added Neon first, the project already exists: connect the repository under **Settings → Git** instead of importing it again.
 2. Under **Settings → Build and Deployment**, set the framework preset to **Services** and leave **Root Directory** empty (the repository root). Otherwise [`vercel.json`](../vercel.json), which defines the `app` and `server` services, is ignored or only partly used.
 3. Under **Storage**, add Neon and connect it to the project. Give the variables to Production and Preview, and create a database branch for **Preview only**.
-4. Set environment variables:
+4. Add photo storage under **Storage → Create → Blob**. Choose **Private** access (it can't be changed later) and the same region as the server. Connect it to the project for **Production** only. Never connect that store to Preview; if previews need photo storage, create a second private store for **Preview**. Redeploy afterwards. Without a store, photos are kept in the database.
+5. Set environment variables:
    - `API_BEARER_TOKEN` and `ORGANIZER_TOKEN`: the two passwords, which must differ.
    - `NEXT_PUBLIC_DERBY_API_URL`, **Production only**: the site address, such as `https://pack380dc.org`, with no `/api` or trailing slash. Turn **Sensitive** off; Vercel refuses a secret `NEXT_PUBLIC_` variable. It is built into the app, so redeploy after changing it.
    - If Vercel says a variable already exists but you don't see it, reload the page and clear the filters.
-5. Under **Settings → Domains**, add the domain and create the DNS records Vercel shows (ours are at Porkbun). `pack380dc.org` must serve **Production**, and `www.pack380dc.org` must redirect to it. The other way round, login fails with "Can't reach the server".
+6. Under **Settings → Domains**, add the domain and create the DNS records Vercel shows (ours are at Porkbun). `pack380dc.org` must serve **Production**, and `www.pack380dc.org` must redirect to it. The other way round, login fails with "Can't reach the server".
 
 ### Deploy
 
@@ -40,24 +41,39 @@ The string contains the database password. Don't commit or share it.
 - Open `/api/docs`; it shows the API documentation if the server is running.
 - Log in with both passwords.
 - Open **Help**; those pages are built from `docs/guides`.
-- Add a test racer with a car photo, then download a backup. Vercel's body limit of about 4.5 MB can break backup and restore once there are many photos; if so, use the [command-line export](../README.md#export-the-database), with `DATABASE_URL` set to the Neon string as above.
+- Add a test racer with a car photo. It should show on **Cars**, and a file should appear in the Blob store.
+
+### Photos
+
+Photos are in Vercel Blob, not in backups. To copy them to or from your machine, you need the Neon connection string and the store's read-write token (**Storage** → the Blob store → the `BLOB_READ_WRITE_TOKEN` value). From `server/` in PowerShell:
+
+```powershell
+$env:DATABASE_URL = Read-Host "Paste the connection string"
+$env:BLOB_READ_WRITE_TOKEN = Read-Host "Paste the Blob token"
+npx.cmd ts-node scripts/export-photos.ts    # saves to ../data/photos
+npx.cmd ts-node scripts/import-photos.ts    # only after restoring a backup
+Remove-Item Env:DATABASE_URL, Env:BLOB_READ_WRITE_TOKEN
+```
+
+Run only the one you need. The folder has real event photos, so keep it out of git. Don't share the token.
 
 ### Clear test data
 
 This erases racers, cars, races, heats, votes and **vote categories** without asking. Competition settings (lanes, dens) stay, and so does the record of which results are published.
 
 1. In the app, **unpublish** any published semifinal, final and Best of the Rest results, so the next event's results don't show early.
-2. **Download backup** if you might want the data again.
+2. **Download backup** and [export the photos](#photos) if you might want the data again.
 3. From `server/` in PowerShell, using the connection string as in [Apply migrations](#apply-migrations):
    ```powershell
    $env:DATABASE_URL = Read-Host "Paste here"
    $env:DATABASE_URL -replace ':[^:@/]+@', ':****@'
    ```
    Check that the second line shows the `neon.tech` host. If it is blank, stop: the script would erase your local database instead.
-4. Erase, then forget the connection string:
+4. Erase, then forget the connection string. The Blob token lets the script delete the photos too:
    ```powershell
+   $env:BLOB_READ_WRITE_TOKEN = Read-Host "Paste the Blob token"
    npx.cmd ts-node scripts/clear-db.ts
-   Remove-Item Env:DATABASE_URL
+   Remove-Item Env:DATABASE_URL, Env:BLOB_READ_WRITE_TOKEN
    ```
 5. Add the vote categories again.
 

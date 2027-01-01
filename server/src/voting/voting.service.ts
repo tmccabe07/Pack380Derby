@@ -259,7 +259,7 @@ export class VotingService {
         carName: car.name,
         carPhotoUrl: await this.photos
           .photoUrls([car.id])
-          .then((urls) => urls.get(car.id) ?? null),
+          .then((urls) => urls.get(car.id)?.photoUrl ?? null),
         racerName: car.racer.name,
       });
     }

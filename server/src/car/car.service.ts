@@ -15,6 +15,13 @@ import {
   isValidCarWeight,
   parseWeightText,
 } from './car-weight';
+import { PhotoStore } from '../photos/photo-store';
+import {
+  InvalidPhotoError,
+  PhotoColumns,
+  photoKeys,
+  savePhoto,
+} from '../photos/save-photo';
 
 /** True when an insert or update broke the unique index on carNumber. */
 function isCarNumberConflict(err: unknown): boolean {
@@ -34,13 +41,59 @@ function isCarNumberConflict(err: unknown): boolean {
 export class CarService {
   private readonly logger = new Logger(CarService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private store: PhotoStore,
+  ) {}
+
+  /** Stores the photo, if one was sent, and returns what to write. */
+  private async storePhoto(
+    image?: string,
+    thumbnail?: string,
+  ): Promise<Partial<PhotoColumns>> {
+    if (image === undefined) return {};
+    try {
+      return await savePhoto(this.store, image, thumbnail);
+    } catch (err) {
+      if (err instanceof InvalidPhotoError) {
+        throw new BadRequestException(err.message);
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Removes photos no car points at any more. A failure only leaves an unused
+   * file behind, so it doesn't fail the request.
+   */
+  private async discard(keys: string[]): Promise<void> {
+    try {
+      await this.store.delete(keys);
+    } catch (err) {
+      this.logger.warn(
+        `Could not delete photos ${keys.join(', ')}: ${errorMessage(err)}`,
+      );
+    }
+  }
 
   /**
    * Creates a car. Without a carNumber it gets the lowest number nobody holds,
    * so deleting a car and registering again reuses the freed number (#93).
    */
   async create(data: CreateCarDto): Promise<CarRecord> {
+    const { image, thumbnail, ...car } = data;
+    const photo = await this.storePhoto(image, thumbnail);
+    try {
+      return await this.insert({ ...car, ...photo });
+    } catch (err) {
+      await this.discard(photoKeys(photo));
+      throw err;
+    }
+  }
+
+  private async insert(
+    data: Omit<CreateCarDto, 'image' | 'thumbnail'> & Partial<PhotoColumns>,
+  ): Promise<CarRecord> {
     const { carNumber: requested, ...rest } = data;
     if (requested !== undefined) {
       try {
@@ -166,50 +219,54 @@ export class CarService {
     id: number,
     updateCarDto: UpdateCarDto,
   ): Promise<CarRecord | null> {
-    const checkIndex = await this.prisma.car.findUnique({
-      where: {
-        id: id,
-      },
+    const existing = await this.prisma.car.findUnique({
+      where: { id },
+      select: { photoKey: true, thumbKey: true },
     });
 
-    if (checkIndex === null) {
+    if (existing === null) {
       return null;
     }
 
+    const { image, thumbnail, ...changes } = updateCarDto;
+    const photo = await this.storePhoto(image, thumbnail);
+    let updated: CarRecord;
     try {
-      return await this.prisma.car.update({
-        where: {
-          id: id,
-        },
-        data: updateCarDto,
+      updated = await this.prisma.car.update({
+        where: { id },
+        data: { ...changes, ...photo },
       });
     } catch (err) {
-      throw await this.duplicateNumberError(err, updateCarDto.carNumber ?? -1);
+      await this.discard(photoKeys(photo));
+      throw await this.duplicateNumberError(err, changes.carNumber ?? -1);
     }
+    if (image !== undefined) await this.discard(photoKeys(existing));
+    return updated;
   }
 
   async remove(id: number): Promise<CarRecord | null> {
-    const checkIndex = await this.prisma.car.findUnique({
-      where: {
-        id: id,
-      },
+    const existing = await this.prisma.car.findUnique({
+      where: { id },
+      select: { photoKey: true, thumbKey: true },
     });
 
-    if (checkIndex === null) {
+    if (existing === null) {
       return null;
     }
 
-    return await this.prisma.car.delete({
-      where: {
-        id: id,
-      },
-    });
+    const removed = await this.prisma.car.delete({ where: { id } });
+    await this.discard(photoKeys(existing));
+    return removed;
   }
 
   async clearCarTable(): Promise<string> {
+    const photos = await this.prisma.car.findMany({
+      select: { photoKey: true, thumbKey: true },
+    });
     await this.prisma.$queryRaw`DELETE FROM public."Car"`;
     await this.prisma
       .$queryRaw`ALTER SEQUENCE public."Car_id_seq" RESTART WITH 1`;
+    await this.discard(photos.flatMap(photoKeys));
     return 'Car table dropped and sequence restarted';
   }
 

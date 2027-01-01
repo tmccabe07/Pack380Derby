@@ -35,7 +35,10 @@ import type { Response } from 'express';
 import { CreateCarDto } from './dto/create-car.dto';
 import { UpdateCarDto } from './dto/update-car.dto';
 
-type CarWithPhoto = CarRecord & { photoUrl: string | null };
+type CarWithPhoto = CarRecord & {
+  photoUrl: string | null;
+  thumbUrl: string | null;
+};
 
 @ApiTags('car')
 @ApiBearerAuth('bearer')
@@ -134,12 +137,14 @@ export class CarController {
     @Param('id', ParseIntPipe) id: number,
     @Query('v') version = '',
     @Query('sig') signature = '',
+    @Query('size') size = '',
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
     const photo = await this.photos.findPhoto(
       id,
       String(version),
       String(signature),
+      size === 'thumb',
     );
     if (!photo) throw new NotFoundException('No such photo.');
     // A new photo gets a new link, so a browser can keep this one.

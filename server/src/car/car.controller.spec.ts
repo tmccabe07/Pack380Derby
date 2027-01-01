@@ -5,20 +5,19 @@ import { CarPhotoService } from './car-photo.service';
 import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { CreateCarDto } from './dto/create-car.dto';
 import { UpdateCarDto } from './dto/update-car.dto';
-import { Car } from '@prisma/client';
+import { CarRecord } from './car-record';
 
 describe('CarController', () => {
   let controller: CarController;
   let service: CarService;
 
-  const mockCar: Car = {
+  const mockCar: CarRecord = {
     id: 1,
     carNumber: 1,
     name: 'Test Car',
     weight: 5,
     racerId: 1,
     year: 2024,
-    image: 'test-image.jpg',
   };
 
   const mockCarService = {
@@ -46,8 +45,8 @@ describe('CarController', () => {
           // Passes cars through; car-photo.service.spec.ts covers the links.
           provide: CarPhotoService,
           useValue: {
-            withPhotoUrl: (car: Car) => Promise.resolve(car),
-            withPhotoUrls: (cars: Car[]) => Promise.resolve(cars),
+            withPhotoUrl: (car: CarRecord) => Promise.resolve(car),
+            withPhotoUrls: (cars: CarRecord[]) => Promise.resolve(cars),
           },
         },
       ],

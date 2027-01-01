@@ -423,9 +423,9 @@ export async function runChecks(base, tokens, { sql, script }) {
   );
   const backup = await call('GET', '/api/admin/backup');
   check(
-    'car photo: the backup still holds the photo',
-    backup.json?.tables?.car?.find((c) => c.id === newId)?.image?.length,
-    photo.length,
+    'car photo: the backup leaves photos out',
+    [backup.status, JSON.stringify(backup.json).includes('AAAAAAAA')],
+    [200, false],
   );
   const cleared = await call('PATCH', `/api/car/${newId}`, {
     image: '',

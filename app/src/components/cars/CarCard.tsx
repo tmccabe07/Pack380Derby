@@ -14,6 +14,8 @@ import { packLabel } from "@/lib/utils/packs";
 
 export default function CarCard({ car, onlyImage = false, showPack = false }: CarCardProps) {
   const racer = car.racer;
+  // The placeholder for a car without a photo has no thumbnail.
+  const photo = car.thumbUrl || car.photoUrl;
   const isCub = racer?.rank === RankType.Cub;
 
   const details = (
@@ -29,9 +31,9 @@ export default function CarCard({ car, onlyImage = false, showPack = false }: Ca
   return onlyImage ? (
     <div className="block hover:bg-gray-50 rounded transition">
       <div className="flex items-center gap-2 p-2">
-        {car.photoUrl && (
+        {photo && (
           <Image
-            src={getCarImage(car.photoUrl)}
+            src={getCarImage(photo)}
             // The optimizer would cache a private photo where anyone can fetch it.
             unoptimized
             alt={car.name}
@@ -46,9 +48,9 @@ export default function CarCard({ car, onlyImage = false, showPack = false }: Ca
   ) : (
     <Link href={`/cars/${car.id}`} className="block hover:bg-gray-50 rounded transition">
       <div className="flex items-center gap-2 p-2">
-        {car.photoUrl && (
+        {photo && (
           <Image
-            src={getCarImage(car.photoUrl)}
+            src={getCarImage(photo)}
             // The optimizer would cache a private photo where anyone can fetch it.
             unoptimized
             alt={car.name}

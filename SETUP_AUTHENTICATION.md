@@ -108,7 +108,7 @@ Decorators in `server/src/common/auth/access.ts` change the defaults:
 
 - `@ParticipantAllowed()` lets participants call a route that changes data.
 - `@OrganizerOnly()` restricts a GET route to organizers.
-- `@Public()` (`server/src/common/decorators/public.decorator.ts`) skips authentication entirely. Nothing uses it today.
+- `@Public()` (`server/src/common/decorators/public.decorator.ts`) skips authentication entirely. Only the car photo route uses it, and checks the signature in the link instead ([decision 0031](docs/decisions/0031-car-photo-links.md)).
 
 `server/src/common/auth/access.spec.ts` lists every route and fails if participants can change data anywhere other than `POST /api/voting`. If you add such a route on purpose, update its expected list. `server/test/auth.e2e-spec.ts` checks the same rules over HTTP.
 

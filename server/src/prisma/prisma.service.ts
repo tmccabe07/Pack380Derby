@@ -3,7 +3,9 @@ import { PrismaClient } from '@prisma/client';
 
 // Car photos are large, so no query returns them unless it asks with
 // `omit: { image: false }` or selects the field (#111).
-const OMIT = { car: { image: true } } as const;
+const OMIT = {
+  car: { image: true, photoKey: true, thumbKey: true },
+} as const;
 
 @Injectable()
 export class PrismaService

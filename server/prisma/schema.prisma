@@ -29,7 +29,10 @@ model Car {
   racer Racer @relation(fields: [racerId], references: [id])
   racerId Int @unique // relation scaler field, the unique decorator means one to one relationship
   year Int?
+  // The photo itself, unless it's in Vercel Blob under photoKey (#111).
   image String?
+  photoKey String?
+  thumbKey String?
   lane HeatLane[]
   votes Vote[]
   winnerOf VoteCategory[] @relation("CategoryWinnerOverride")

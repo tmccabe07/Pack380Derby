@@ -42,11 +42,12 @@ export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSum
     }
     // Downsize image before converting to base64
     try {
-      console.log("Downsizing image file...", file);
-      const downsizedBase64 = await downsizeImageFile(file, 800, 600, 0.25); // max 800x600, 85% quality
-      console.log("Downsized image file...", downsizedBase64);
-
-      onChange({ ...car, image: downsizedBase64 });
+      // A full copy for the projector and a small one for lists (#111).
+      const [image, thumbnail] = await Promise.all([
+        downsizeImageFile(file, 800, 600, 0.7),
+        downsizeImageFile(file, 320, 240, 0.7),
+      ]);
+      onChange({ ...car, image, thumbnail });
     } catch (error) {
       setImageError(`Failed to process image: ${error}`);
     }
@@ -82,7 +83,7 @@ export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSum
   }
 
   function removeImage() {
-    onChange({ ...car, image: "" });
+    onChange({ ...car, image: "", thumbnail: undefined });
   }
 
   function handleInternalSubmit(e: React.FormEvent) {

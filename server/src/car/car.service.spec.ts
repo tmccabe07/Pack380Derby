@@ -1,6 +1,8 @@
+import { CarRecord } from './car-record';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CarService } from './car.service';
-import { Car, Prisma } from '@prisma/client';
+import { PhotoStore } from '../photos/photo-store';
+import { Prisma } from '@prisma/client';
 import { ConflictException } from '@nestjs/common';
 import { CreateCarDto } from './dto/create-car.dto';
 import { UpdateCarDto } from './dto/update-car.dto';
@@ -9,15 +11,17 @@ import { PrismaService } from '../prisma/prisma.service';
 describe('CarService', () => {
   let service: CarService;
 
-  const mockCar: Car = {
+  const mockCar: CarRecord = {
     id: 1,
     carNumber: 1,
     name: 'Test Car',
     weight: 5,
     racerId: 1,
     year: 2024,
-    image: 'string',
   };
+
+  // Without a Blob store the photo stays in the car row.
+  const noBlob = { photoKey: null, thumbKey: null };
 
   const mockPrismaService = {
     car: {
@@ -33,6 +37,7 @@ describe('CarService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CarService,
+        PhotoStore,
         {
           provide: PrismaService,
           useValue: mockPrismaService,
@@ -67,7 +72,7 @@ describe('CarService', () => {
       const result = await service.create(createCarDto);
 
       expect(mockPrismaService.car.create).toHaveBeenCalledWith({
-        data: { ...createCarDto, carNumber: 1 },
+        data: { ...createCarDto, ...noBlob, carNumber: 1 },
       });
       expect(result).toEqual(mockCar);
     });
@@ -102,7 +107,7 @@ describe('CarService', () => {
         await service.create(dto);
 
         expect(mockPrismaService.car.create).toHaveBeenCalledWith({
-          data: { ...dto, carNumber: expected },
+          data: { ...dto, ...noBlob, carNumber: expected },
         });
       },
     );
@@ -118,7 +123,7 @@ describe('CarService', () => {
       await service.create(dto);
 
       expect(mockPrismaService.car.create).toHaveBeenLastCalledWith({
-        data: { ...dto, carNumber: 2 },
+        data: { ...dto, ...noBlob, carNumber: 2 },
       });
     });
 
@@ -126,7 +131,7 @@ describe('CarService', () => {
       mockPrismaService.car.create.mockResolvedValueOnce(mockCar);
       await service.create({ ...dto, carNumber: 7 });
       expect(mockPrismaService.car.create).toHaveBeenCalledWith({
-        data: { ...dto, carNumber: 7 },
+        data: { ...dto, ...noBlob, carNumber: 7 },
       });
 
       mockPrismaService.car.create.mockRejectedValueOnce(numberConflict());
@@ -251,6 +256,7 @@ describe('CarService', () => {
 
       expect(mockPrismaService.car.findUnique).toHaveBeenCalledWith({
         where: { id: 1 },
+        select: { photoKey: true, thumbKey: true },
       });
       expect(mockPrismaService.car.update).toHaveBeenCalledWith({
         where: { id: 1 },
@@ -278,6 +284,7 @@ describe('CarService', () => {
 
       expect(mockPrismaService.car.findUnique).toHaveBeenCalledWith({
         where: { id: 1 },
+        select: { photoKey: true, thumbKey: true },
       });
       expect(mockPrismaService.car.delete).toHaveBeenCalledWith({
         where: { id: 1 },

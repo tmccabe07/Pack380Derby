@@ -39,7 +39,7 @@ export class AdminController {
   @ApiOperation({
     summary: 'Download a full backup as JSON',
     description:
-      'All racers, cars (with photos), races, heats, votes and competition settings.',
+      'All racers, cars (without photos), races, heats, votes and competition settings.',
   })
   async backup(@Res({ passthrough: true }) res: Response) {
     const backup = await this.backups.createBackup();

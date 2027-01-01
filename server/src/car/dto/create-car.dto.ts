@@ -79,4 +79,13 @@ export class CreateCarDto {
   @IsString()
   @IsOptional()
   image: string;
+
+  @ApiProperty({
+    description:
+      'A smaller copy of image, shown in lists. Only used when sent with image.',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  thumbnail?: string;
 }

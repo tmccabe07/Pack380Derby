@@ -97,9 +97,20 @@ npx ts-node scripts/export-db.ts jan30   # writes ../data/<table>_jan30.json
 
 Organizers can use **Backup** in the sidebar (`/backup`) to:
 
-- **Download backup**: one JSON file with everything (racers, cars with photos, races, heats, results, votes, competition settings). It has real names, so keep it out of git, for example in `data/` or the pack's shared drive.
+- **Download backup**: one JSON file with everything except car photos (racers, cars, races, heats, results, votes, competition settings). It has real names, so keep it out of git, for example in `data/` or the pack's shared drive.
 - **Export CSV**: racers, cars (no photos) or results, for spreadsheets.
 - **Restore from backup**: loads a backup file into an **empty** database after you type `RESTORE`. It is refused if the database already has racers, cars or races, and it is all or nothing. To restore over existing data, first run `npx ts-node scripts/clear-db.ts`. See [decision 0016](docs/decisions/0016-backup-and-restore-in-the-app.md).
+
+### Car photos
+
+Backups don't include photos. From `server/`:
+
+```bash
+npx ts-node scripts/export-photos.ts   # saves them to ../data/photos
+npx ts-node scripts/import-photos.ts   # puts them back, after restoring a backup
+```
+
+Both take a folder as an optional argument. Photos are matched to cars by id, so import them only after restoring the backup from the same event. For the hosted site, see "Photos" in [server/PRODUCTION.md](server/PRODUCTION.md#photos).
 
 ### Anonymize an export
 

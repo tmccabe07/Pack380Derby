@@ -86,6 +86,8 @@ Edit it on the heat's page. If a later round was already created from it, editin
 Restore only works into an **empty** database. **This replaces the event's data, so it is the admin's job and a last resort.**
 
 1. If the app still works, **Download backup** first. Keep it separate from the one you're restoring.
-2. In `server/`, check that `server/.env` points at the database you mean to erase, then run `npx ts-node scripts/clear-db.ts`. It erases racers, cars, races, results, votes and vote categories without asking. For the hosted site, `server/.env` is not enough: follow "Clear test data" in `server/PRODUCTION.md`.
-3. In the app: **Backup** → choose the file → type `RESTORE` → **Restore backup**.
-4. Check the racer, car and race counts, then re-enter any heats scored since the backup, from the paper sheets.
+2. Before erasing anything, the admin saves the photos with `scripts/export-photos.ts`. Erasing the database also deletes the stored photos.
+3. In `server/`, check that `server/.env` points at the database you mean to erase, then run `npx ts-node scripts/clear-db.ts`. It erases racers, cars, races, results, votes and vote categories without asking. For the hosted site, `server/.env` is not enough: follow "Clear test data" in `server/PRODUCTION.md`.
+4. In the app: **Backup** → choose the file → type `RESTORE` → **Restore backup**.
+5. Car photos aren't in the backup. If they're missing, the admin restores them with `scripts/import-photos.ts` (see "Photos" in `server/PRODUCTION.md`).
+6. Check the racer, car and race counts, then re-enter any heats scored since the backup, from the paper sheets.

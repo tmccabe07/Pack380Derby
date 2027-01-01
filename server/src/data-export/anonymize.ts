@@ -33,6 +33,8 @@ export const ANONYMIZE_RULES: Record<string, Record<string, FieldRule>> = {
     year: 'keep',
     // Photos can show kids or family members.
     image: () => null,
+    photoKey: () => null,
+    thumbKey: () => null,
   },
   heatlane: {
     id: 'keep',

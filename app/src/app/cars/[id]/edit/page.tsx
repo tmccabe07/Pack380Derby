@@ -61,7 +61,7 @@ export default function EditRegistrationPage({ params }: { params: Promise<{ id:
       // racer change is already saved.
       await updateRacer(car.racerId, racerUpdateBody(racerEdit));
       try {
-        await updateCar(car.id, { name: car.name.trim(), weight: car.weight, image: car.image, year: car.year, racerId: car.racerId, carNumber: car.carNumber });
+        await updateCar(car.id, { name: car.name.trim(), weight: car.weight, image: car.image, thumbnail: car.thumbnail, year: car.year, racerId: car.racerId, carNumber: car.carNumber });
       } catch (err) {
         throw new Error(`The racer was saved, but the car wasn't: ${err instanceof Error ? err.message : "update failed"}`);
       }

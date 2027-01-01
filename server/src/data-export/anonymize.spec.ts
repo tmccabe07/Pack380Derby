@@ -15,7 +15,7 @@ describe('anonymizeTable', () => {
       {
         id: 4,
         name: "Real Scout's Truck",
-        weight: '5oz',
+        weight: 5,
         racerId: 7,
         year: 2026,
         image: 'data:image/jpeg;base64,/9j/4AAQ',
@@ -25,7 +25,7 @@ describe('anonymizeTable', () => {
       {
         id: 4,
         name: 'Car 4',
-        weight: '5oz',
+        weight: 5,
         racerId: 7,
         year: 2026,
         image: null,

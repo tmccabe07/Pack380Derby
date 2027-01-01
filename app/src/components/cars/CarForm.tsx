@@ -167,10 +167,14 @@ export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSum
         </div> */}
 
         <div>
-          <label htmlFor={weightId} className="block text-sm font-bold mb-1">Weight</label>
+          <label htmlFor={weightId} className="block text-sm font-bold mb-1">Weight (oz)</label>
           <input
             id={weightId}
-            type="text"
+            type="number"
+            inputMode="decimal"
+            min={0.001}
+            max={5}
+            step={0.001}
             data-testid="car-weight-input"
             className="border p-2 w-full"
             value={car.weight}
@@ -179,7 +183,7 @@ export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSum
             required
             aria-describedby={`${weightId}-hint`}
           />
-          <p id={`${weightId}-hint`} className="text-xs text-gray-600 mt-1">Required. Enter the weight from weigh-in.</p>
+          <p id={`${weightId}-hint`} className="text-xs text-gray-600 mt-1">Required. Ounces from weigh-in, at most 5.00.</p>
         </div>
 
         {!hideSubmit && (

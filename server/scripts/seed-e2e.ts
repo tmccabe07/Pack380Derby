@@ -49,7 +49,7 @@ async function main() {
           den: String((i % 3) + 1),
           rank: RANKS[i % RANKS.length],
           racerType: 'cub',
-          car: { create: { carNumber: ++carNumber, name: `Cub Car ${NAMES[i]}`, weight: '5.0', year: 2027 } },
+          car: { create: { carNumber: ++carNumber, name: `Cub Car ${NAMES[i]}`, weight: 5, year: 2027 } },
         },
       });
     }
@@ -60,7 +60,7 @@ async function main() {
             name: `${label} ${NAMES[i]}`,
             rank: racerType,
             racerType,
-            car: { create: { carNumber: ++carNumber, name: `${label} Car ${NAMES[i]}`, weight: '5.0', year: 2027 } },
+            car: { create: { carNumber: ++carNumber, name: `${label} Car ${NAMES[i]}`, weight: 5, year: 2027 } },
           },
         });
       }

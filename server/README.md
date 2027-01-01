@@ -138,7 +138,7 @@ POST /api/car
 ```json
 {
     "name": "Speed Demon",
-    "weight": "5.0",
+    "weight": 5.0,
     "racerId": 25,
     "year": 2025,
     "image": "somebase64encodedstringhere"
@@ -147,7 +147,7 @@ POST /api/car
 
 **Fields:**
 - `name` (required): The name of the car
-- `weight` (required): The official weight of the car as a string (e.g., "5.0")
+- `weight` (required): The official weight of the car in ounces, as a number (e.g., 4.98). It must be above 0 and at most 5.00, with no more than 3 decimal places. The same limit applies to CSV import.
 - `racerId` (required): The ID of the racer who owns this car
 - `year` (optional): The 4 digit year that this car raced
 - `image` (optional): Base64 encoded string of the car image
@@ -157,7 +157,7 @@ PATCH /api/car/:id
 ```json
 {
     "name": "Lightning Bolt",
-    "weight": "4.9",
+    "weight": 4.9,
     "racerId": 25,
     "year": 2025,
     "image": "updatedbase64string"

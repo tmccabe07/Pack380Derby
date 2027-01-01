@@ -9,6 +9,11 @@ import { UpdateCarDto } from './dto/update-car.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { Car, Prisma } from '@prisma/client';
 import { errorMessage, errorStack } from '../common/utils/error';
+import {
+  CAR_WEIGHT_RULE,
+  isValidCarWeight,
+  parseWeightText,
+} from './car-weight';
 
 /** True when an insert or update broke the unique index on carNumber. */
 function isCarNumberConflict(err: unknown): boolean {
@@ -249,7 +254,7 @@ export class CarService {
             );
           }
 
-          const [name, weight, racerIdStr, yearStr, image] = fields;
+          const [name, weightStr, racerIdStr, yearStr, image] = fields;
 
           // Validate required name
           if (!name) {
@@ -257,6 +262,13 @@ export class CarService {
           }
 
           // Convert and validate numeric fields
+          const weight = parseWeightText(weightStr);
+          if (weight === undefined || !isValidCarWeight(weight)) {
+            throw new Error(
+              `Invalid weight: "${weightStr}" (${CAR_WEIGHT_RULE})`,
+            );
+          }
+
           const racerId = racerIdStr ? parseInt(racerIdStr) : null;
           if (racerId !== null && isNaN(racerId)) {
             throw new Error(`Invalid racerId: ${racerIdStr}`);

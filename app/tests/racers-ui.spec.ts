@@ -75,6 +75,10 @@ test.describe('Add a car from the racer page (#155)', () => {
     await page.getByRole('button', { name: 'Save Car' }).click();
     await expect(page.getByLabel('Weight')).toBeFocused();
     await expect(page).toHaveURL(/\/add-car$/);
+    // Over the 5.00 oz limit (#221): the browser blocks the save.
+    await page.getByLabel('Weight').fill('5.01');
+    await page.getByRole('button', { name: 'Save Car' }).click();
+    await expect(page).toHaveURL(/\/add-car$/);
     await page.getByLabel('Weight').fill('5.0');
     await page.getByRole('button', { name: 'Save Car' }).click();
     await expect(page).toHaveURL(/\/cars\/\d+/);

@@ -14,7 +14,7 @@ describe('CarController', () => {
     id: 1,
     carNumber: 1,
     name: 'Test Car',
-    weight: '5.0',
+    weight: 5,
     racerId: 1,
     year: 2024,
     image: 'test-image.jpg',
@@ -56,7 +56,7 @@ describe('CarController', () => {
     it('should create a car successfully', async () => {
       const createCarDto: CreateCarDto = {
         name: 'Test Car',
-        weight: '5.0',
+        weight: 5,
         racerId: 1,
         year: 2024,
         image: 'test-image.jpg',
@@ -136,7 +136,7 @@ describe('CarController', () => {
       const id = 1;
       const updateCarDto: UpdateCarDto = {
         name: 'Updated Car',
-        weight: '4.8',
+        weight: 4.8,
       };
       const updatedCar = { ...mockCar, ...updateCarDto };
       mockCarService.update.mockResolvedValue(updatedCar);

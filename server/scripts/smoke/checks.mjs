@@ -294,6 +294,7 @@ export async function runChecks(base, tokens, { sql, script }) {
   for (let i = 1; i <= 9; i++)
     carCsv += `Sib Car ${i},5.0,${racerId[`Smoke Sib ${i}`]},2026,sib${i}.jpg\n`;
   carCsv += 'Orphan Car,5.0,99999,2026,x.jpg\n';
+  carCsv += `Heavy Car,5.01,${racerId['Smoke Cub 11']},2026,x.jpg\n`;
   const carImport = await call(
     'POST',
     '/api/car/import',
@@ -302,7 +303,12 @@ export async function runChecks(base, tokens, { sql, script }) {
   check(
     'car import: good rows imported, bad row reported',
     [carImport.status, carImport.json?.success, carImport.json?.failed],
-    [201, 19, 1],
+    [201, 19, 2],
+  );
+  check(
+    'car import: a car over 5.00 oz is rejected',
+    carImport.json?.errors?.some((e) => e.includes('Invalid weight: "5.01"')),
+    true,
   );
   const carError = carImport.json?.errors?.[0] ?? '';
   check(
@@ -398,9 +404,14 @@ export async function runChecks(base, tokens, { sql, script }) {
   );
   check(
     'car: update weight',
-    (await call('PATCH', `/api/car/${someCar.id}`, { weight: '4.9' })).json
+    (await call('PATCH', `/api/car/${someCar.id}`, { weight: 4.89 })).json
       ?.weight,
-    '4.9',
+    4.89,
+  );
+  check(
+    'car: update over 5.00 oz is rejected',
+    (await call('PATCH', `/api/car/${someCar.id}`, { weight: 5.001 })).status,
+    400,
   );
   for (const p of ['racer', 'car', 'heat-lane', 'race']) {
     check(
@@ -1021,7 +1032,7 @@ export async function runChecks(base, tokens, { sql, script }) {
   check('restore: create a racer afterwards', newRacer.status, 201);
   const newCar = await call('POST', '/api/car', {
     name: 'Smoke Restored Car',
-    weight: '5.0',
+    weight: 5,
     racerId: newRacer.json?.id,
     year: 2026,
     image: '',

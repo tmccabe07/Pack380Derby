@@ -7,7 +7,7 @@ const backupJson = () => ({
   exportedAt: '2027-01-30T00:00:00.000Z',
   tables: {
     racer: [{ id: 1, name: 'A', racerType: 'cub' }],
-    car: [{ id: 1, name: 'Car', weight: '5', racerId: 1 }],
+    car: [{ id: 1, name: 'Car', weight: 5, racerId: 1 }],
     race: [{ id: 1, raceName: 'R' }],
     voteCategory: [],
     heatlane: [{ id: 1, lane: 1, carId: 1, raceId: 1, heatId: 0 }],

@@ -14,7 +14,7 @@ Open the app and log in. You should see **ADMIN** at the top of the menu.
 2. Leave **Cub** selected and type the scout's name in **Search Scout**.
 3. **Found:** click the name. If it says **Editing existing car**, they are already registered: check the details instead of starting over.
 4. **Not found:** check the spelling, then click **Scout not found? Add a new scout** and fill in name, rank and den (or pack).
-5. Enter the car name and the weight from weigh-in. Add a photo if asked to.
+5. Enter the car name and the weight from weigh-in, in ounces. A car over 5.00 oz can't be saved. Add a photo if asked to.
 6. Click **Complete Registration**.
 7. Open **Cars**, find the new car and write its **Car #** on the car.
 

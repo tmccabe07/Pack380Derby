@@ -1,5 +1,17 @@
-import { IsString, IsNotEmpty, IsInt, IsOptional, Min } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsInt,
+  IsOptional,
+  Min,
+  ValidateBy,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import {
+  CAR_WEIGHT_RULE,
+  isValidCarWeight,
+  MAX_CAR_WEIGHT,
+} from '../car-weight';
 
 export class CreateCarDto {
   @ApiProperty({
@@ -23,13 +35,21 @@ export class CreateCarDto {
   name: string;
 
   @ApiProperty({
-    example: '5.0',
-    description: 'The official weight of the car',
+    example: 4.98,
+    description: 'The official weight of the car in ounces',
     required: true,
+    minimum: 0,
+    exclusiveMinimum: true,
+    maximum: MAX_CAR_WEIGHT,
   })
-  @IsString()
-  @IsNotEmpty()
-  weight: string;
+  @ValidateBy({
+    name: 'isCarWeight',
+    validator: {
+      validate: (value) => typeof value === 'number' && isValidCarWeight(value),
+      defaultMessage: () => CAR_WEIGHT_RULE,
+    },
+  })
+  weight: number;
 
   @ApiProperty({
     example: 1,

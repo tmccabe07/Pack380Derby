@@ -13,13 +13,16 @@ export interface Car {
   image: string;
   year: number;
   racerId: string;
-  weight: string;
+  weight: number; // ounces
   name: string;
   racer?: Racer;
 }
 
-/** A car as sent to the server. The number is assigned unless an organizer sets it. */
-export type CarInput = Omit<Car, "id" | "carNumber"> & { carNumber?: number };
+/**
+ * A car as sent to the server. The number is assigned unless an organizer sets
+ * it. Weight may be the text typed in the form; the server converts and checks it.
+ */
+export type CarInput = Omit<Car, "id" | "carNumber" | "weight"> & { carNumber?: number; weight: number | string };
 
 export interface CarRaceEntry {
   raceId: number;

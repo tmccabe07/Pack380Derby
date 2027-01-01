@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import Layout from "@/components/Layout";
 import CarForm from "@/components/cars/CarForm";
 import RacerEditFields from "@/components/racers/RacerEditFields";
-import { Car, fetchCarById, updateCar } from "@/lib/api/cars";
+import { Car, CarInput, fetchCarById, updateCar } from "@/lib/api/cars";
 import { updateRacer } from "@/lib/api/racers";
 import { RacerEdit, racerEditProblem, racerUpdateBody, toRacerEdit } from "@/lib/utils/racer-edit";
 import { useAdmin } from "@/hooks/useAdmin";
@@ -17,7 +17,7 @@ export default function EditRegistrationPage({ params }: { params: Promise<{ id:
   const router = useRouter();
   const { isAdmin } = useAdmin();
   const { multiPack } = useEntrySettings();
-  const [car, setCar] = useState<Car | null>(null);
+  const [car, setCar] = useState<(Omit<Car, "weight"> & Pick<CarInput, "weight">) | null>(null);
   const [racerEdit, setRacerEdit] = useState<RacerEdit | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

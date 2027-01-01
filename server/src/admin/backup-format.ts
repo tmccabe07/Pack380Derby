@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { BACKUP_TABLES } from '../data-export/tables';
+import { convertTextWeight } from '../data-export/car-rows';
 
 export const BACKUP_VERSION = 1;
 /** The word an organizer types to confirm a restore. */
@@ -45,8 +46,11 @@ export function parseBackup(raw: unknown): Backup {
   }
   // Backups from before car numbers existed (#93) have none. Those cars were
   // numbered by their id, so keep them that way.
+  // Backups from before weight was a number (#221) hold it as text.
   tables.car = tables.car.map((car) =>
-    car.carNumber === undefined ? { ...car, carNumber: car.id } : car,
+    convertTextWeight(
+      car.carNumber === undefined ? { ...car, carNumber: car.id } : car,
+    ),
   );
   return {
     version: BACKUP_VERSION,
@@ -79,6 +83,15 @@ export function findBackupProblems(backup: Backup): string[] {
       } else {
         ids[key].add(id);
       }
+    }
+  }
+
+  // Over the limit is allowed here: a restore brings back what was recorded.
+  for (const row of backup.tables.car ?? []) {
+    if (typeof row.weight !== 'number') {
+      problems.push(
+        `Car ${String(row.id)} has a weight that is not a number: ${JSON.stringify(row.weight)}.`,
+      );
     }
   }
 

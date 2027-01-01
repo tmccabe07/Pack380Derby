@@ -58,7 +58,7 @@ test('registration asks for the pack of a scout who has none, and saves it', asy
   await page.getByPlaceholder('Type 2+ characters...').fill('Test');
   await page.getByRole('listitem').filter({ hasText: 'Test Scout' }).click();
   await page.getByLabel('Car Name').fill('Test Car');
-  await page.getByLabel('Weight', { exact: true }).fill('5.0');
+  await page.getByLabel('Weight (oz)', { exact: true }).fill('5.0');
   const submit = page.getByRole('button', { name: 'Complete Registration' });
   await expect(submit).toBeDisabled();
   await page.getByLabel('Pack', { exact: true }).fill('12');

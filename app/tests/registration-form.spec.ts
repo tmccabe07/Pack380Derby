@@ -73,7 +73,7 @@ test.describe('Registration form', () => {
     const scout = { id: 's1', name: 'Test Scout', rank: 'lion', racerType: 'cub', den: '1' };
     await page.route('**/api/racer/search*', (route) => route.fulfill({ json: [scout] }));
     await page.route('**/api/car?racerId=*', (route) =>
-      route.fulfill({ json: [{ id: 'c9', name: 'Old Car', image: '', year, racerId: 's1', weight: '5' }] }),
+      route.fulfill({ json: [{ id: 'c9', name: 'Old Car', image: '', year, racerId: 's1', weight: 5 }] }),
     );
 
     await login(page);

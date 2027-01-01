@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { resetIdSequenceSql, resolveModel } from '../src/data-export/restore';
 import { dropPlaceholderRows } from '../src/data-export/placeholders';
+import { convertTextWeight } from '../src/data-export/car-rows';
 
 const prisma = new PrismaClient();
 
@@ -59,17 +60,32 @@ async function main() {
     );
   }
 
+  // Exports from before car numbers (#93) have none; those cars were
+  // numbered by their id. Exports from before #221 hold weight as text.
+  const toInsert =
+    table === 'car'
+      ? rows.map((r) =>
+          convertTextWeight(
+            r.carNumber === undefined ? { ...r, carNumber: r.id } : r,
+          ),
+        )
+      : rows;
+  // Checked before the table is cleared, so a bad file changes nothing.
+  const badCar =
+    table === 'car'
+      ? toInsert.find((r) => typeof r.weight !== 'number')
+      : undefined;
+  if (badCar) {
+    console.error(
+      `Car ${String(badCar.id)} has a weight that is not a number: ${JSON.stringify(badCar.weight)}`,
+    );
+    process.exit(1);
+  }
+
   console.log(`Loading data from table: ${table}`);
   // Clear table before loading
   // @ts-ignore
   await prisma[table].deleteMany({});
-
-  // Exports from before car numbers (#93) have none; those cars were
-  // numbered by their id.
-  const toInsert =
-    table === 'car'
-      ? rows.map((r) => (r.carNumber === undefined ? { ...r, carNumber: r.id } : r))
-      : rows;
 
   // Insert data
   // @ts-ignore

@@ -13,7 +13,7 @@ describe('CarService', () => {
     id: 1,
     carNumber: 1,
     name: 'Test Car',
-    weight: '5.0',
+    weight: 5,
     racerId: 1,
     year: 2024,
     image: 'string',
@@ -55,7 +55,7 @@ describe('CarService', () => {
     it('should create a new car', async () => {
       const createCarDto: CreateCarDto = {
         name: 'Test Car',
-        weight: '5.0',
+        weight: 5,
         racerId: 1,
         year: 2024,
         image: 'string',
@@ -74,7 +74,7 @@ describe('CarService', () => {
 
     const dto: CreateCarDto = {
       name: 'Test Car',
-      weight: '5.0',
+      weight: 5,
       racerId: 1,
       image: 'string',
     };
@@ -157,7 +157,7 @@ describe('CarService', () => {
     it('should handle database errors during creation', async () => {
       const createCarDto: CreateCarDto = {
         name: 'Test Car',
-        weight: '5.0',
+        weight: 5,
         racerId: 1,
         year: 2024,
         image: 'string',
@@ -240,7 +240,7 @@ describe('CarService', () => {
     it('should update a car', async () => {
       const updateCarDto: UpdateCarDto = {
         name: 'Updated Car',
-        weight: '4.8',
+        weight: 4.8,
       };
       const updatedCar = { ...mockCar, ...updateCarDto };
 

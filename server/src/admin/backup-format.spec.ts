@@ -6,7 +6,7 @@ const valid = () => ({
   exportedAt: '2027-01-30T00:00:00.000Z',
   tables: {
     racer: [{ id: 1, name: 'A', racerType: 'cub' }],
-    car: [{ id: 1, name: 'Car', weight: '5', racerId: 1 }] as Record<
+    car: [{ id: 1, name: 'Car', weight: 5, racerId: 1 }] as Record<
       string,
       unknown
     >[],
@@ -55,7 +55,7 @@ describe('car numbers in backups', () => {
   it('keeps the car numbers a backup has', () => {
     const raw = valid();
     raw.tables.car = [
-      { id: 4, carNumber: 9, name: 'Car', weight: '5', racerId: 1 },
+      { id: 4, carNumber: 9, name: 'Car', weight: 5, racerId: 1 },
     ];
     expect(parseBackup(raw).tables.car[0].carNumber).toBe(9);
   });
@@ -63,11 +63,35 @@ describe('car numbers in backups', () => {
   it('reports two cars sharing a number', () => {
     const raw = valid();
     raw.tables.car = [
-      { id: 1, carNumber: 5, name: 'A', weight: '5', racerId: 1 },
-      { id: 2, carNumber: 5, name: 'B', weight: '5', racerId: 1 },
+      { id: 1, carNumber: 5, name: 'A', weight: 5, racerId: 1 },
+      { id: 2, carNumber: 5, name: 'B', weight: 5, racerId: 1 },
     ];
     expect(findBackupProblems(parseBackup(raw))).toContain(
       'Two cars share car number 5.',
+    );
+  });
+});
+
+describe('car weights in backups', () => {
+  const withWeight = (weight: unknown) => {
+    const raw = valid();
+    raw.tables.car = [{ id: 1, name: 'Car', weight, racerId: 1 }];
+    return parseBackup(raw);
+  };
+
+  it.each([
+    ['5.0', 5],
+    ['4.9oz', 4.9],
+    ['6.2', 6.2],
+  ])('turns the text weight %j from an older backup into %s', (text, n) => {
+    const backup = withWeight(text);
+    expect(backup.tables.car[0].weight).toBe(n);
+    expect(findBackupProblems(backup)).toEqual([]);
+  });
+
+  it('reports a weight it cannot read', () => {
+    expect(findBackupProblems(withWeight('heavy'))).toContain(
+      'Car 1 has a weight that is not a number: "heavy".',
     );
   });
 });

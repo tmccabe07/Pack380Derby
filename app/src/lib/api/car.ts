@@ -12,7 +12,7 @@ export interface Car {
   image: string;
   year: number;
   racerId: number;
-  weight: string;
+  weight: number;
   name: string;
   racer?: Person;
 }

@@ -12,7 +12,7 @@ export class CarResponseDto implements CarModel {
   name: string;
 
   @ApiProperty()
-  weight: string;
+  weight: number;
 
   @ApiProperty()
   racerId: number;

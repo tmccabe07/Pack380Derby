@@ -69,7 +69,7 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
     [cars],
   );
   const rows = useMemo(() => standingsRows(results, carInfo), [results, carInfo]);
-  const withPhotos = useMemo(() => cars.filter((c) => getCarImage(c.image)), [cars]);
+  const withPhotos = useMemo(() => cars.filter((c) => c.photoUrl), [cars]);
 
   const division = divisionLabel(racerType);
   const stage = RACE_TYPE_LABELS[raceType as RaceType] ?? "";
@@ -119,9 +119,9 @@ export default function BetweenRounds({ heat }: BetweenRoundsProps) {
   const caption = standingsHidden ? <div className="mt-[1vh] text-[3vh] text-zinc-400" data-testid="results-pending">{division} {stage} results coming soon</div> : null;
   return (
     <div className="h-full flex flex-col items-center justify-center" data-testid="photo-slide">
-      {/* Car photos are base64 data URIs, which next/image can't optimise. */}
+      {/* Car photos are private, so they don't go through next/image. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={getCarImage(car.image)} alt={car.name} className="max-h-[70%] max-w-[80vw] object-contain rounded-[1vw]" />
+      <img src={getCarImage(car.photoUrl ?? undefined)} alt={car.name} className="max-h-[70%] max-w-[80vw] object-contain rounded-[1vw]" />
       <div className="mt-[2vh] text-[6vh] font-black">#{car.carNumber} {car.name}</div>
       <div className="text-[4vh] text-zinc-300">{racerLine(car.racer?.name, multiPack ? car.racer?.pack : null)}</div>
       {caption}

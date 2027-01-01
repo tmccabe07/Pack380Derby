@@ -97,3 +97,24 @@ test('participant sees no add, edit or delete controls', async ({ page }) => {
   await expect(page.getByRole('link', { name: /^Edit / })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Delete / })).toHaveCount(0);
 });
+
+// #111: a saved photo comes from its link, and saving without choosing a new
+// one must not send a photo, which would replace or remove it.
+test('editing a car keeps its photo', async ({ page }) => {
+  await logIn(page, 'organizer-pw');
+  const photoUrl = '/api/car/7/photo?v=abc&sig=def';
+  let saved: Record<string, unknown> | undefined;
+  await page.route(
+    (url) => url.pathname === '/api/car/7' && url.port === String(API_PORT),
+    (route) => {
+      if (route.request().method() === 'PATCH') saved = route.request().postDataJSON();
+      return route.fulfill({ json: { ...car, image: undefined, photoUrl } });
+    },
+  );
+  await page.getByRole('link', { name: 'Edit Speedy' }).click();
+  await expect(page.getByRole('img', { name: 'Speedy' })).toHaveAttribute('src', new RegExp('/api/car/7/photo\\?v=abc&sig=def$'));
+  await page.getByRole('button', { name: 'Save Registration' }).click();
+  await expect.poll(() => saved).toBeDefined();
+  expect(saved).not.toHaveProperty('image');
+  expect(saved).not.toHaveProperty('photoUrl');
+});

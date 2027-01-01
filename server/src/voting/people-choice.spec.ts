@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { VotingService, pickWinner } from './voting.service';
+import { CarPhotoService } from '../car/car-photo.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 // People's Choice (#189): ties, winner override and publishing.
@@ -39,7 +40,6 @@ describe("People's Choice", () => {
         Promise.resolve({
           id: where.id,
           name: `Car ${where.id}`,
-          image: null,
           racer: { name: `Racer ${where.id}` },
         }),
     );
@@ -47,7 +47,14 @@ describe("People's Choice", () => {
       ({ data }: { data: object }) => Promise.resolve({ ...category, ...data }),
     );
     const module: TestingModule = await Test.createTestingModule({
-      providers: [VotingService, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        VotingService,
+        { provide: PrismaService, useValue: prisma },
+        {
+          provide: CarPhotoService,
+          useValue: { photoUrls: () => Promise.resolve(new Map()) },
+        },
+      ],
     }).compile();
     service = module.get(VotingService);
   });
@@ -124,7 +131,7 @@ describe("People's Choice", () => {
           categoryName: 'Best Design',
           carId: 10,
           carName: 'Car 10',
-          carImage: null,
+          carPhotoUrl: null,
           racerName: 'Racer 10',
         },
       ]);

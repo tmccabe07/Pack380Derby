@@ -29,9 +29,11 @@ export default function CarCard({ car, onlyImage = false, showPack = false }: Ca
   return onlyImage ? (
     <div className="block hover:bg-gray-50 rounded transition">
       <div className="flex items-center gap-2 p-2">
-        {car.image && (
+        {car.photoUrl && (
           <Image
-            src={getCarImage(car.image)}
+            src={getCarImage(car.photoUrl)}
+            // The optimizer would cache a private photo where anyone can fetch it.
+            unoptimized
             alt={car.name}
             width={IMAGE_DIMENSIONS[0] * 0.5}
             height={IMAGE_DIMENSIONS[1] * 0.5}
@@ -44,9 +46,11 @@ export default function CarCard({ car, onlyImage = false, showPack = false }: Ca
   ) : (
     <Link href={`/cars/${car.id}`} className="block hover:bg-gray-50 rounded transition">
       <div className="flex items-center gap-2 p-2">
-        {car.image && (
+        {car.photoUrl && (
           <Image
-            src={getCarImage(car.image)}
+            src={getCarImage(car.photoUrl)}
+            // The optimizer would cache a private photo where anyone can fetch it.
+            unoptimized
             alt={car.name}
             width={IMAGE_DIMENSIONS[0]}
             height={IMAGE_DIMENSIONS[1]}

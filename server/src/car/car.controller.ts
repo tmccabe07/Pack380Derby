@@ -12,6 +12,8 @@ import {
   UploadedFile,
   BadRequestException,
   Query,
+  Res,
+  StreamableFile,
 } from '@nestjs/common';
 import { CarResponseDto } from './dto/car-response.dto';
 import {
@@ -26,15 +28,23 @@ import {
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CarService } from './car.service';
+import { CarRecord } from './car-record';
+import { CarPhotoService } from './car-photo.service';
+import { Public } from '../common/decorators/public.decorator';
+import type { Response } from 'express';
 import { CreateCarDto } from './dto/create-car.dto';
 import { UpdateCarDto } from './dto/update-car.dto';
-import { Car as CarModel } from '@prisma/client';
+
+type CarWithPhoto = CarRecord & { photoUrl: string | null };
 
 @ApiTags('car')
 @ApiBearerAuth('bearer')
 @Controller('car')
 export class CarController {
-  constructor(private readonly carService: CarService) {}
+  constructor(
+    private readonly carService: CarService,
+    private readonly photos: CarPhotoService,
+  ) {}
 
   @Post()
   @ApiOperation({ summary: 'Create car' })
@@ -43,8 +53,9 @@ export class CarController {
     type: CarResponseDto,
   })
   @ApiBadRequestResponse({ description: 'Bad Request' })
-  async create(@Body() createCarDto: CreateCarDto): Promise<CarModel> {
-    return this.carService.create(createCarDto);
+  async create(@Body() createCarDto: CreateCarDto): Promise<CarWithPhoto> {
+    const car = await this.carService.create(createCarDto);
+    return this.photos.withPhotoUrl(car);
   }
 
   @Get()
@@ -60,12 +71,11 @@ export class CarController {
   async findAll(
     @Query('racerId') racerId?: string,
     @Query('include') include?: string,
-  ): Promise<CarModel[]> {
-    if (racerId) {
-      return this.carService.findAllByRacerId(racerId);
-    }
-    const includeRacer = include === 'racer';
-    return this.carService.findAll(includeRacer);
+  ): Promise<CarWithPhoto[]> {
+    const cars = racerId
+      ? await this.carService.findAllByRacerId(racerId)
+      : await this.carService.findAll(include === 'racer');
+    return this.photos.withPhotoUrls(cars);
   }
 
   @Get('byRank/:inputRank')
@@ -78,8 +88,10 @@ export class CarController {
   })
   async findAllByRank(
     @Param('inputRank') inputRank: string,
-  ): Promise<CarModel[]> {
-    return this.carService.findAllByRank(inputRank);
+  ): Promise<CarWithPhoto[]> {
+    return this.photos.withPhotoUrls(
+      await this.carService.findAllByRank(inputRank),
+    );
   }
 
   @Get('byRacerType/:racerType')
@@ -92,8 +104,10 @@ export class CarController {
   })
   async findAllByRacerType(
     @Param('racerType') racerType: string,
-  ): Promise<CarModel[]> {
-    return this.carService.findAllByRacerType(racerType);
+  ): Promise<CarWithPhoto[]> {
+    return this.photos.withPhotoUrls(
+      await this.carService.findAllByRacerType(racerType),
+    );
   }
 
   @Get(':id')
@@ -103,12 +117,37 @@ export class CarController {
     description: 'The found record',
     type: CarResponseDto,
   })
-  async findOne(@Param('id', ParseIntPipe) id: number): Promise<CarModel> {
+  async findOne(@Param('id', ParseIntPipe) id: number): Promise<CarWithPhoto> {
     const oneCar = await this.carService.findOne(+id);
     if (!oneCar) {
       throw new NotFoundException(`Car with ${id} does not exist.`);
     }
-    return oneCar;
+    return this.photos.withPhotoUrl(oneCar);
+  }
+
+  @Public() // The signature in the link stands in for the password.
+  @Get(':id/photo')
+  @ApiOperation({
+    summary: 'Get a car photo, using the signed photoUrl from a car',
+  })
+  async findPhoto(
+    @Param('id', ParseIntPipe) id: number,
+    @Query('v') version = '',
+    @Query('sig') signature = '',
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const photo = await this.photos.findPhoto(
+      id,
+      String(version),
+      String(signature),
+    );
+    if (!photo) throw new NotFoundException('No such photo.');
+    // A new photo gets a new link, so a browser can keep this one.
+    res.set({
+      'Cache-Control': 'private, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    return new StreamableFile(photo.data, { type: photo.contentType });
   }
 
   @Patch(':id')
@@ -121,12 +160,12 @@ export class CarController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateCarDto: UpdateCarDto,
-  ): Promise<CarModel> {
+  ): Promise<CarWithPhoto> {
     const updateCar = await this.carService.update(+id, updateCarDto);
     if (!updateCar) {
       throw new NotFoundException(`Car with ${id} does not exist.`);
     }
-    return updateCar;
+    return this.photos.withPhotoUrl(updateCar);
   }
 
   @Delete(':id')
@@ -137,7 +176,7 @@ export class CarController {
     type: CarResponseDto,
   })
   @ApiBadRequestResponse({ description: 'Bad Request' })
-  async remove(@Param('id', ParseIntPipe) id: number): Promise<CarModel> {
+  async remove(@Param('id', ParseIntPipe) id: number): Promise<CarRecord> {
     const deleteCar = await this.carService.remove(+id);
     if (!deleteCar) {
       throw new NotFoundException(`Car with ${id} does not exist.`);

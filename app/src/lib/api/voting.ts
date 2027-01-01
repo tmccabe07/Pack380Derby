@@ -78,7 +78,7 @@ export interface PublishedWinner {
   carId: number;
   carNumber: number;
   carName: string;
-  carImage: string | null;
+  carPhotoUrl: string | null;
   racerName: string;
 }
 

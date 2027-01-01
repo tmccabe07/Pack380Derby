@@ -6,7 +6,8 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { CompetitionService } from '../../competition/competition.service';
 import { RaceStage, RacerType } from '../../common/types/race.types';
-import { Race, Car, Prisma } from '@prisma/client';
+import { Race, Prisma } from '@prisma/client';
+import { CarRecord } from '../../car/car-record';
 import {
   scheduleLaneRotation,
   ScheduledRound,
@@ -199,7 +200,7 @@ export class RaceGenerationService {
    */
   async createRace(
     stage: RaceStage,
-    cars: Car[],
+    cars: CarRecord[],
     racerType: RacerType,
   ): Promise<Race> {
     // Shuffle who races together and spread cars evenly across heats.
@@ -217,7 +218,7 @@ export class RaceGenerationService {
    */
   private async createRaceWithHeats(
     stage: RaceStage,
-    heats: Car[][],
+    heats: CarRecord[][],
     racerType: RacerType,
   ): Promise<Race> {
     const usableLanes = this.competitionService.getUsableLanes();
@@ -315,7 +316,7 @@ export class RaceGenerationService {
       buildBalancedHeats(
         this.shuffleCars(group)
           .map((id) => byId.get(id))
-          .filter((c): c is Car => c !== undefined),
+          .filter((c): c is CarRecord => c !== undefined),
         lanesPerHeat,
       ),
     );

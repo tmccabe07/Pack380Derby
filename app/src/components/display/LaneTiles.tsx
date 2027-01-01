@@ -32,7 +32,7 @@ export default function LaneTiles({ heat, usableLanes, photos }: LaneTilesProps)
             <>
               <div className="flex-1 w-full min-h-0 flex items-center justify-center my-[1vh]">
                 {photos.get(entry.carId) ? (
-                  // Car photos are base64 data URIs, which next/image can't optimise.
+                  // Car photos are private, so they don't go through next/image.
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={photos.get(entry.carId)} alt={entry.carName} className="max-h-full max-w-full object-contain rounded" />
                 ) : (

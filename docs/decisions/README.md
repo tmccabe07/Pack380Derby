@@ -38,3 +38,4 @@ Short records of significant project decisions and why they were made.
 | [0028](0028-multi-pack-events.md) | In a multi-pack event, pack replaces den | Accepted |
 | [0029](0029-host-on-vercel-and-neon.md) | Host on Vercel with a Neon database | Accepted |
 | [0030](0030-car-weight-number.md) | Car weight is a number, at most 5.00 ounces | Accepted |
+| [0031](0031-car-photo-links.md) | Responses carry signed links to car photos, not the photos | Accepted |

@@ -89,7 +89,7 @@ export default function RegistrationForm({ onRegistered }: { onRegistered?: () =
           setExistingCarId(existing.id);
           setCar({
             name: existing.name,
-            image: existing.image,
+            photoUrl: existing.photoUrl,
             year: existing.year,
             racerId: existing.racerId,
             weight: existing.weight,

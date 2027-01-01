@@ -1,4 +1,5 @@
 import { fetchPinewoodAPI } from "./api";
+import { DERBY_API_URL } from "../config/apiConfig";
 import { errorFromResponse } from "./errors";
 import { RacerType, fetchRacerById } from "./racers";
 import { Racer } from "./racers";
@@ -10,7 +11,10 @@ export interface Car {
   // The number written on the car. Show this, not id, wherever a person sees a
   // number; id is for URLs and API calls only (#93).
   carNumber: number;
-  image: string;
+  // A link to the photo, set by the server. Pass it through getCarImage.
+  photoUrl?: string | null;
+  // Only sent when saving: a new photo as a data URI, or "" to remove it.
+  image?: string;
   year: number;
   racerId: string;
   weight: number; // ounces
@@ -118,18 +122,17 @@ export async function enrichCar(car: Car): Promise<Car> {
   if (!car.racer && car.racerId) {
     try {
       car.racer = await fetchRacerById(car.racerId);
-      car.image = car.image || pinewoodKit;
+      car.photoUrl = car.photoUrl || pinewoodKit;
     } catch {
       car.racer = undefined;
     }
   }
-  if (car.image && car.image.startsWith("data:")) {
-    const commaIndex = car.image.indexOf(",");
-    if (commaIndex !== -1) {
-      car.image = car.image.slice(commaIndex + 1);
-    }
-  }
   return car;
+}
+
+/** The request body for saving a car. The server rejects its own photoUrl. */
+function carBody(car: CarInput): string {
+  return JSON.stringify({ ...car, photoUrl: undefined });
 }
 
 /**
@@ -143,7 +146,7 @@ export async function createCar(newCar: CarInput): Promise<Car> {
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(newCar),
+    body: carBody(newCar),
   });
 
   if (!res.ok) {
@@ -166,7 +169,7 @@ export async function updateCar(id: string, car: CarInput): Promise<Car> {
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(car),
+    body: carBody(car),
   });
   if (!res.ok) {
     throw await errorFromResponse(res, "Failed to update car");
@@ -187,12 +190,15 @@ export async function fetchCarRaces(carId: string | number): Promise<CarRaceEntr
 
 // Normalize car image: if base64 without data URI prefix, add jpeg prefix.
 /**
- * Normalize car image string to a valid data URI or external URL.
+ * Normalize a car photo to something an <img> can load: a photo link from the
+ * API, a data URI or an external URL.
  * @param image - Car image string
  * @returns Valid image URI string
  */
 export function getCarImage(image?: string): string {
   if (!image) return "";
+  // A photo link is relative to the API, which may not be the app's address.
+  if (image.startsWith("/api/")) return `${DERBY_API_URL}${image}`;
   // If already a data URI or external URL, return unchanged
   if (image.startsWith("data:") || image.startsWith("http")) return image;
   // Heuristic: base64 strings often contain / or + and are long; just prefix.

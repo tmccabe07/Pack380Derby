@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { CarController } from './car.controller';
 import { CarService } from './car.service';
+import { CarPhotoService } from './car-photo.service';
 import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { CreateCarDto } from './dto/create-car.dto';
 import { UpdateCarDto } from './dto/update-car.dto';
@@ -40,6 +41,14 @@ describe('CarController', () => {
         {
           provide: CarService,
           useValue: mockCarService,
+        },
+        {
+          // Passes cars through; car-photo.service.spec.ts covers the links.
+          provide: CarPhotoService,
+          useValue: {
+            withPhotoUrl: (car: Car) => Promise.resolve(car),
+            withPhotoUrls: (cars: Car[]) => Promise.resolve(cars),
+          },
         },
       ],
     }).compile();

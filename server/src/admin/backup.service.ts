@@ -30,7 +30,7 @@ export class BackupService {
     const [racer, car, race, voteCategory, heatlane, vote, config] =
       await p.$transaction([
         p.racer.findMany(orderById),
-        p.car.findMany(orderById),
+        p.car.findMany({ ...orderById, omit: { image: false } }),
         p.race.findMany(orderById),
         p.voteCategory.findMany(orderById),
         p.heatLane.findMany(orderById),

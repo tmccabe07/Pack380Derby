@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { CarPhotoService } from '../car/car-photo.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateVoteDto } from './dto/create-vote.dto';
 import { CreateVoteCategoryDto } from './dto/create-vote-category.dto';
@@ -11,7 +12,10 @@ import { Vote, VoteCategory } from '@prisma/client';
 
 @Injectable()
 export class VotingService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private photos: CarPhotoService,
+  ) {}
 
   async createCategory(
     createVoteCategoryDto: CreateVoteCategoryDto,
@@ -253,7 +257,9 @@ export class VotingService {
         carId: car.id,
         carNumber: car.carNumber,
         carName: car.name,
-        carImage: car.image,
+        carPhotoUrl: await this.photos
+          .photoUrls([car.id])
+          .then((urls) => urls.get(car.id) ?? null),
         racerName: car.racer.name,
       });
     }
@@ -353,7 +359,7 @@ export interface PublishedWinner {
   carId: number;
   carNumber: number;
   carName: string;
-  carImage: string | null;
+  carPhotoUrl: string | null;
   racerName: string;
 }
 

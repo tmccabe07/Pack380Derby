@@ -71,7 +71,8 @@ export class CreateCarDto {
 
   @ApiProperty({
     example: '...',
-    description: 'The base64 encoding ofthe image of the car',
+    description:
+      'The photo as a base64 data URI. When updating, leave out to keep the photo or send "" to remove it. Responses have photoUrl instead.',
     required: false,
     nullable: true,
   })

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import Image from "next/image";
 import { CarInput, getCarImage } from "@/lib/api/cars";
 import { Racer } from "@/lib/api/racers";
@@ -27,15 +27,12 @@ export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSum
     onChange({ ...car, [field]: value });
   }
 
-  const [imagePreview, setImagePreview] = useState<string>(car.image || "");
+  // `image` is set once a photo is chosen or removed; until then show the
+  // saved one.
+  const imagePreview = car.image ?? car.photoUrl ?? "";
 
   const { multiPack } = useEntrySettings();
   const [imageError, setImageError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setImagePreview(car.image || "");
-  }, [car.image]);
-
 
   async function handleImageFile(file: File) {
     setImageError(null);
@@ -47,7 +44,6 @@ export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSum
     try {
       console.log("Downsizing image file...", file);
       const downsizedBase64 = await downsizeImageFile(file, 800, 600, 0.25); // max 800x600, 85% quality
-      setImagePreview(downsizedBase64);
       console.log("Downsized image file...", downsizedBase64);
 
       onChange({ ...car, image: downsizedBase64 });
@@ -86,8 +82,7 @@ export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSum
   }
 
   function removeImage() {
-    setImagePreview("");
-  onChange({ ...car, image: "" });
+    onChange({ ...car, image: "" });
   }
 
   function handleInternalSubmit(e: React.FormEvent) {
@@ -135,7 +130,7 @@ export default function CarForm({ car, onChange, racer, hideSubmit, hideRacerSum
           <label className="block text-sm font-bold mb-1">Car Image</label>
           {imagePreview ? (
             <div className="mb-2">
-              <Image src={getCarImage(imagePreview)} alt={car.name || "Car"} width={160} height={120} className="h-32 w-auto object-cover rounded border" />
+              <Image src={getCarImage(imagePreview)} alt={car.name || "Car"} unoptimized width={160} height={120} className="h-32 w-auto object-cover rounded border" />
             </div>
           ) : (
             <div className="h-32 w-full flex items-center justify-center bg-gray-100 text-gray-500 rounded mb-2 border">No Image</div>

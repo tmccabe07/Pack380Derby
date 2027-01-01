@@ -379,12 +379,63 @@ export async function runChecks(base, tokens, { sql, script }) {
   // A detailed car photo is well over Express's 100 KB default request limit.
   const photo = `data:image/jpeg;base64,${'A'.repeat(500 * 1024)}`;
   const withPhoto = await call('PATCH', `/api/car/${newId}`, { image: photo });
+  const photoUrl = withPhoto.json?.photoUrl ?? '';
+  const fetchPhoto = async (url) => {
+    // No password: this is what an <img> tag does.
+    const res = await fetch(base + url);
+    return [
+      res.status,
+      res.headers.get('content-type'),
+      (await res.arrayBuffer()).byteLength,
+    ];
+  };
+  const photoBytes = Buffer.from(photo.split(',')[1], 'base64').length;
   check(
-    'car photo: a large photo is saved',
-    [withPhoto.status, withPhoto.json?.image?.length],
-    [200, photo.length],
+    'car photo: a large photo is saved and its signed link serves it',
+    [withPhoto.status, ...(await fetchPhoto(photoUrl))],
+    [200, 200, 'image/jpeg', photoBytes],
   );
-  await call('PATCH', `/api/car/${newId}`, { image: '' });
+  check(
+    'car photo: a changed signature is refused',
+    (await fetchPhoto(`${photoUrl}x`))[0],
+    404,
+  );
+  await call('PATCH', `/api/car/${newId}`, { name: 'Renamed' });
+  const lists = await Promise.all(
+    [
+      '/api/car',
+      '/api/car?include=racer',
+      '/api/car/byRacerType/cub',
+      '/api/car/byRacerType/sibling',
+      '/api/heat-lane',
+      '/api/voting',
+    ].map((path) => call('GET', path)),
+  );
+  check(
+    'car photo: lists carry links, never the photo',
+    lists.map((r) => [r.status, JSON.stringify(r.json).includes('AAAAAAAA')]),
+    lists.map(() => [200, false]),
+  );
+  check(
+    'car photo: saving other fields keeps the photo',
+    (await fetchPhoto(photoUrl))[0],
+    200,
+  );
+  const backup = await call('GET', '/api/admin/backup');
+  check(
+    'car photo: the backup still holds the photo',
+    backup.json?.tables?.car?.find((c) => c.id === newId)?.image?.length,
+    photo.length,
+  );
+  const cleared = await call('PATCH', `/api/car/${newId}`, {
+    image: '',
+    name: victim.name,
+  });
+  check(
+    'car photo: removing it ends the link',
+    [cleared.json?.photoUrl, (await fetchPhoto(photoUrl))[0]],
+    [null, 404],
+  );
 
   // Put it back so later checks see the numbers they expect.
   await call('PATCH', `/api/car/${newId}`, { carNumber: victim.carNumber });

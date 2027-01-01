@@ -39,9 +39,10 @@ export default function PeoplesChoiceSection() {
         {winners.map((w) => (
           <div key={w.categoryId} className="rounded-xl border border-gray-200 bg-white/70 p-6 shadow-sm">
             <h3 className="text-xl font-semibold mb-3">{w.categoryName}</h3>
-            {w.carImage && (
+            {w.carPhotoUrl && (
               <Image
-                src={getCarImage(w.carImage)}
+                src={getCarImage(w.carPhotoUrl)}
+                unoptimized
                 alt={w.carName}
                 width={160}
                 height={120}

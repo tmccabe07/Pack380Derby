@@ -7,7 +7,8 @@ import {
 import { CreateCarDto } from './dto/create-car.dto';
 import { UpdateCarDto } from './dto/update-car.dto';
 import { PrismaService } from '../prisma/prisma.service';
-import { Car, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { CarRecord } from './car-record';
 import { errorMessage, errorStack } from '../common/utils/error';
 import {
   CAR_WEIGHT_RULE,
@@ -39,7 +40,7 @@ export class CarService {
    * Creates a car. Without a carNumber it gets the lowest number nobody holds,
    * so deleting a car and registering again reuses the freed number (#93).
    */
-  async create(data: CreateCarDto): Promise<Car> {
+  async create(data: CreateCarDto): Promise<CarRecord> {
     const { carNumber: requested, ...rest } = data;
     if (requested !== undefined) {
       try {
@@ -93,7 +94,7 @@ export class CarService {
     );
   }
 
-  async findAll(includeRacer: boolean = false): Promise<Car[]> {
+  async findAll(includeRacer: boolean = false): Promise<CarRecord[]> {
     return await this.prisma.car.findMany({
       ...(includeRacer && {
         include: {
@@ -108,7 +109,7 @@ export class CarService {
     });
   }
 
-  async findAllByRank(inputRank: string): Promise<Car[]> {
+  async findAllByRank(inputRank: string): Promise<CarRecord[]> {
     return await this.prisma.car.findMany({
       where: {
         racer: {
@@ -126,7 +127,7 @@ export class CarService {
     });
   }
 
-  async findAllByRacerType(racerType: string): Promise<Car[]> {
+  async findAllByRacerType(racerType: string): Promise<CarRecord[]> {
     return await this.prisma.car.findMany({
       where: {
         racer: {
@@ -144,7 +145,7 @@ export class CarService {
     });
   }
 
-  async findOne(id: number): Promise<Car | null> {
+  async findOne(id: number): Promise<CarRecord | null> {
     const oneValue = await this.prisma.car.findUnique({
       where: {
         id: id,
@@ -161,7 +162,10 @@ export class CarService {
     return oneValue;
   }
 
-  async update(id: number, updateCarDto: UpdateCarDto): Promise<Car | null> {
+  async update(
+    id: number,
+    updateCarDto: UpdateCarDto,
+  ): Promise<CarRecord | null> {
     const checkIndex = await this.prisma.car.findUnique({
       where: {
         id: id,
@@ -184,7 +188,7 @@ export class CarService {
     }
   }
 
-  async remove(id: number): Promise<Car | null> {
+  async remove(id: number): Promise<CarRecord | null> {
     const checkIndex = await this.prisma.car.findUnique({
       where: {
         id: id,
@@ -325,7 +329,7 @@ export class CarService {
     return results;
   }
 
-  async findAllByRacerId(racerId: string): Promise<Car[]> {
+  async findAllByRacerId(racerId: string): Promise<CarRecord[]> {
     return await this.prisma.car.findMany({
       where: {
         racerId: Number(racerId),

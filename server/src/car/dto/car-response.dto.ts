@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Car as CarModel } from '@prisma/client';
 
-export class CarResponseDto implements CarModel {
+export class CarResponseDto implements Omit<CarModel, 'image'> {
   @ApiProperty()
   id: number;
 
@@ -20,6 +20,10 @@ export class CarResponseDto implements CarModel {
   @ApiProperty()
   year: number;
 
-  @ApiProperty()
-  image: string;
+  @ApiProperty({
+    nullable: true,
+    description:
+      'Signed link to the photo, relative to the API address. Null without a photo.',
+  })
+  photoUrl: string | null;
 }

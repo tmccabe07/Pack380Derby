@@ -2,15 +2,15 @@
 import { useEffect, useState } from "react";
 import { fetchCarById, getCarImage } from "@/lib/api/cars";
 
-// Car photos are stored as large base64 strings, so the display loads each
-// car once and keeps it for as long as the page is open (#90).
+// The display asks for each car's photo link once and keeps it for as long as
+// the page is open (#90), so the browser loads each photo only once.
 const photoCache = new Map<number, Promise<string>>();
 
 function loadPhoto(carId: number): Promise<string> {
   let photo = photoCache.get(carId);
   if (!photo) {
     photo = fetchCarById(String(carId))
-      .then((car) => getCarImage(car?.image))
+      .then((car) => getCarImage(car?.photoUrl ?? undefined))
       .catch(() => "");
     photoCache.set(carId, photo);
   }

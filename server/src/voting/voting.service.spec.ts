@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { VotingService } from './voting.service';
+import { CarPhotoService } from '../car/car-photo.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 // The category routes rely on the service to throw NotFoundException (the
@@ -27,6 +28,7 @@ describe('VotingService', () => {
       providers: [
         VotingService,
         { provide: PrismaService, useValue: mockPrismaService },
+        { provide: CarPhotoService, useValue: {} },
       ],
     }).compile();
 
